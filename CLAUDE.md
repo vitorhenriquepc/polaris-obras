@@ -3363,6 +3363,10 @@ Conferido no banco em **22/09/2026**.
 - [ ] **Fast Track e travas: esperando as quatro decisões do Vitor** (proposta de
       02/12, https://claude.ai/artifact/9H8G2xJoT7AwfRLHhpBSiX). Antes de gravar,
       simular nas obras em andamento quais mudariam de selo ou de pergunta.
+- [ ] **Visita técnica do vendedor: esperando as quatro decisões do Vitor** (proposta
+      de 02/12, https://claude.ai/artifact/24qqAvSPN4DKDpwTPNqbXH). É o começo do
+      comercial: a visita vira uma oportunidade antes da venda, com 8 fotos guiadas
+      obrigatórias, e o card da obra nasce dela. Quem instala vê as fotos no link da obra.
 - [ ] **Conferir o `via_api` nas primeiras mensagens nossas** (02/12): a Z-API não
       documenta o `fromApi`. Se ele vier `true` também no que alguém digita no WhatsApp
       da Isabela, a resposta digitada deixaria de fechar a espera.
