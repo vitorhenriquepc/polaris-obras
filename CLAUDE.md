@@ -70,7 +70,8 @@ Anotação e linha do tempo se corrigem, não se apagam.
 ### Obras
 `obras` (contrato, cliente TEXTO, cliente_id, etapa_numero, trilha, valor_projeto,
 distancia_km, vendedor_id, origem_lead, tipo_telhado, endereco, whatsapp_grupo_id,
-optout_em) · `etapas` + `etapas_historico` · `travas_historico` ·
+optout_em, autoconsumo_remoto, projeto_enviado_em, projeto_aprovado_em, e as calculadas
+inversor_kw e fast_track) · `etapas` + `etapas_historico` · `travas_historico` ·
 `obra_relatorios` · `obra_nota`
 
 ⚠️ A tela grava **`cliente` (texto)**. O `cliente_id` vem depois, por outro
@@ -219,6 +220,47 @@ painel velho, a obra que fica na 6 não recebe aviso nenhum e a tela diz "Obra s
 (provado no Chromium contra o painel de antes). ⚠️ A CPFL pode vir em qualquer dos 5
 dias úteis, inclusive antes da instalação — é o risco que o Vitor escolheu; o texto
 diz as duas datas.
+
+### Fast Track: comprar junto com o pedido ou depois da aprovação
+Decisão do Vitor em 02/12 (*"tem carta branca"*; `migrations/2026-12-02_fast_track.sql`).
+No ar em 02/12: o banco às 18h09, a tela depois das 18h. A regra, nas palavras dele: com
+**inversor de até 7,5 kW e a energia ficando no próprio imóvel** (autoconsumo local),
+*"a gente já compra o material e já entra com o projeto"*; fora disso, **a compra só
+depois da aprovação** da concessionária. "Fast Track" é o art. 73-A, III da REN 1.000
+(REN 1.098/2024), não a Lei 14.300.
+
+- **A potência sai da descrição do inversor** que já se escreve no card.
+  `inversor_kw_da_descricao()` lê "1x HUAWEI 5kW" = 5, "2x HUAWEI 10kW" = 20 e
+  "3x MICRO HOYMILES 2kW" = 6. A bateria não conta ("1x GOODWE 6kW + 5kW de Bateria" =
+  6). Descrição sem potência legível ("3x micro Hoymiles", "Inversor 5000W",
+  "SUN2000-5KTL") deixa o Fast Track **em aberto**, nunca "sim". O painel faz a mesma
+  conta (`inversorKw`), conferida contra o banco em 74 descrições, sem diferença.
+- **A equipe só marca o autoconsumo remoto** (`obras.autoconsumo_remoto`), no bloco
+  **"📄 Projeto na concessionária"** do card. `obras.fast_track` (true, false ou nulo) e
+  `obras.inversor_kw` são **colunas calculadas**: não se gravam, e a tela não as manda.
+- **O envio do projeto se anota sozinho** (`projeto_enviado_em`) quando a obra entra em
+  "Aprovação na Concessionária", ou na compra no Fast Track. **A aprovação, a equipe
+  preenche** (`projeto_aprovado_em`), porque é ela que conta ao cliente (Vitor). **Nenhuma
+  mensagem nova**: o "projeto enviado, em análise" continua sendo a da etapa 3.
+- **A trava:** sem Fast Track (ou sem saber) e sem a data da aprovação, a obra **não
+  entra na Compra do Material nem depois**, por nenhum caminho (quadro, card,
+  "Avançar ▶"). Quem recusa é o gatilho **`trg_trava_compra`**. A tela diz antes, com o
+  motivo, e oferece abrir o card na data da aprovação. Vale só na trilha padrão e só na
+  passagem de antes da 4 para a 4 ou depois. Não afeta a obra que já passou da compra, a
+  obra nova cadastrada já adiante, nem a volta de etapa. As duas datas passam pela
+  trava de data impossível.
+- **No quadro**, até a compra, o cartão diz *"⏩ Fast Track: pode comprar"*, *"🔒 Compra
+  após aprovação"* (na Aprovação, com *"· em análise há 5d"*), *"✅ Projeto aprovado
+  01/12"* ou *"❔ Fast Track? falta a potência"*. A lista (Cartões) mostra o mesmo.
+
+Medido em 02/12, na trilha padrão: 78 obras são Fast Track, 12 não e 5 ficam em aberto.
+Nenhuma estava antes da compra, então a trava começa a valer nas obras novas. A trava
+"aguardando concessionária" do card continua como era: o Vitor disse que nunca a usaram
+(*"bem raro"*), e nada a liga ao Fast Track.
+
+⚠️ Coluna calculada ainda não existe no `NEW` de um gatilho `BEFORE`: o `trg_trava_compra`
+refaz a conta da descrição. E, se a leitura da descrição mudar, as colunas calculadas das
+obras antigas só se refazem quando a linha for alterada.
 
 ### Obra cancelada: sai de tudo, não se apaga
 Cliente que desistiu **se cancela, não se exclui** (23/10, BARBARA EDEN BINE 4756 —
@@ -1373,9 +1415,9 @@ Pedidos novos do mesmo dia (Vitor):
   *"Entrega era 01/12 · chegou?"*. A agenda geral mostra a entrega no dia, em roxo, e a
   de cada equipe não mostra. Ninguém é avisado. A data passa pela trava de datas
   impossíveis (armadilha 52).
-- **Fast Track e travas: proposta, nada aplicado.** O desenho e as quatro decisões
-  estão em https://claude.ai/artifact/9H8G2xJoT7AwfRLHhpBSiX. Os números que a
-  sustentam (02/12):
+- **Fast Track no fluxo da obra.** No ar na mesma noite (ver "Fast Track", acima). A
+  proposta está em https://claude.ai/artifact/9H8G2xJoT7AwfRLHhpBSiX, e o Vitor
+  respondeu às quatro decisões no chat. Os números que a sustentam (02/12):
   - 69 das 94 vendas de 12 meses têm até 7,5 kWp;
   - 21 das 40 entradas na "Entrega do Material" em 240 dias pularam a "Compra", e quem
     pula não lê a mensagem das etapas do meio;
@@ -1453,6 +1495,8 @@ Pedidos novos do mesmo dia (Vitor):
 | `get_brinde_google()` | **quem avaliou no Google e quem recebeu o brinde**, lido direto de `nps` — inclui obra de manutenção, que a Lista não vê. Devolve `entregue_no_cadastro` para separar retirada de verdade de marcação em lote |
 | `usina_editar(json, simular)` | **corrige** uma usina que já existe — nome, potência, cidade, endereço, data de instalação e o vínculo com o SolarView, num caminho só. Chave ausente no json não sobrescreve nada. Devolve `mudancas` e `avisos` em português (potência mexe no kWh/kWp que o cliente lê; endereço mexe em visita e cobrança do Completo), e recusa roubar o id do SolarView de outra usina |
 | `cpfl_texto(obra)` | **o texto único da vistoria da concessionária**: conta a partir do próximo dia útil, prazo com dia da semana, link do cliente; vira *"Atualização da vistoria"* quando o prazo que o cliente leu mudou. Devolve `ja_avisado` e `mesmo_prazo` para a tela não mandar duas vezes. Só trilha padrão. **Desde 05/10, se o relatório do instalador saiu nas últimas 48 h, vai a versão curta** (prazo + acesso ao padrão, sem repetir "instalação concluída", link e assinatura) e devolve `curta: true` — o MURILO (4804) recebeu as duas mensagens longas com 2 minutos de diferença. **Desde 05/11, com a instalação por fazer, vai o texto da vistoria pedida antes da instalação** (as duas datas) e devolve `instalacao_pendente` |
+| `inversor_kw_da_descricao(texto)` | a potência total dos inversores lida da descrição do card ("2x HUAWEI 10kW" = 20; a bateria não conta); nula quando não dá para ler. É dela que saem as colunas calculadas `obras.inversor_kw` e `obras.fast_track`. O painel tem a mesma conta (`inversorKw`) (02/12) |
+| `trava_compra_sem_aprovacao()` (gatilho `trg_trava_compra`) | sem Fast Track e sem `projeto_aprovado_em`, recusa a obra da trilha padrão entrar na Compra do Material (etapa 4) ou depois, com o motivo em português; anota `projeto_enviado_em` quando a obra entra na Aprovação (02/12) |
 | `instalacao_pendente(relatorio_em, inicio, fim)` | **a instalação ainda vai acontecer?** Relatório do instalador não enviado e o último dia marcado (instalação ou término) é hoje ou depois, no dia de Brasília; sem data, `false`. Escolhe o texto da `cpfl_texto` e segura a obra na Execução no `trg_cpfl` (05/11) |
 | `resumo_mensal_obra(obra, mes)` | **o resumo do mês de um cliente**, todas as usinas juntas, com o texto pronto para o grupo e os números em json — geração, economia, tempo, dias sem geração com o previsto, retorno do investimento, bandeira. Sem IA, não grava. Recusa mês aberto e mês da instalação |
 | `usina_geracao_manual(usina, mes, kwh, parcial_ate, nota, simular)` | lança o mês de uma usina **sem API**, lido no app do fabricante. Recusa sobrescrever mês da plataforma e "até o dia" fora do mês |
@@ -3369,9 +3413,10 @@ Conferido no banco em **22/09/2026**.
       "💬 N para tratar" e o "marcar tratada" da ficha. Trocar isso pelo "esperando
       resposta" da Isabela é decisão do Vitor.
 
-- [ ] **Fast Track e travas: esperando as quatro decisões do Vitor** (proposta de
-      02/12, https://claude.ai/artifact/9H8G2xJoT7AwfRLHhpBSiX). Antes de gravar,
-      simular nas obras em andamento quais mudariam de selo ou de pergunta.
+- [ ] **Fast Track: ver a primeira obra passar** (no ar em 02/12, §4). Nenhuma obra
+      estava antes da compra, então ainda não houve recusa de verdade nem envio anotado
+      sozinho. Conferir na primeira obra nova que entrar em "Aprovação na
+      Concessionária": o `projeto_enviado_em` e o selo do cartão.
 - [ ] **Visita técnica do vendedor: esperando as quatro decisões do Vitor** (proposta
       de 02/12, https://claude.ai/artifact/24qqAvSPN4DKDpwTPNqbXH). É o começo do
       comercial: a visita vira uma oportunidade antes da venda, com 8 fotos guiadas

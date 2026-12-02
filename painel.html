@@ -446,6 +446,20 @@ border-radius:6px;padding:3px 7px;display:inline-block}
 background:rgba(180,138,222,.12);border:1px solid rgba(180,138,222,.35);
 border-radius:6px;padding:3px 7px;display:inline-block}
 .kentr.passou{color:#e0a33e;background:rgba(224,163,62,.12);border-color:rgba(224,163,62,.35)}
+/* Fast Track (02/12): até a compra, o cartão diz se o material pode ser comprado já */
+.kft{margin-top:6px;font-size:10.5px;font-weight:800;border-radius:6px;padding:3px 7px;display:inline-block;
+color:#8fa6b8;background:rgba(143,166,184,.12);border:1px solid rgba(143,166,184,.3)}
+.kft.ok{color:#58b868;background:rgba(88,184,104,.12);border-color:rgba(88,184,104,.3)}
+.kft.trava{color:#e0a33e;background:rgba(224,163,62,.12);border-color:rgba(224,163,62,.35)}
+.ftres{border-radius:10px;padding:10px 12px;font-size:12.5px;line-height:1.5;margin:4px 0 12px;
+color:var(--txt);background:rgba(143,166,184,.10);border:1px solid rgba(143,166,184,.28)}
+.ftres.ok{background:rgba(88,184,104,.10);border-color:rgba(88,184,104,.35)}
+.ftres.trava{background:rgba(224,163,62,.10);border-color:rgba(224,163,62,.4)}
+.ftres small{display:block;color:var(--muted);font-size:11.5px;margin-top:3px}
+.ftres .ftalerta{display:block;margin-top:6px;color:#e07070;font-weight:700}
+.bloco>summary .ftsum{font-size:11px;font-weight:800;color:#8fa6b8}
+.bloco>summary .ftsum.ok{color:#58b868}
+.bloco>summary .ftsum.trava{color:#e0a33e}
 /* o selo da data que ordena a coluna (quadroSelo) */
 .kcol .kh .nm small{display:block;font-size:10px;font-weight:700;color:var(--muted);letter-spacing:0;margin-top:1px}
 .kprazo{margin-top:6px;display:flex;flex-wrap:wrap;align-items:center;gap:3px 7px;font-size:10.5px;color:var(--muted);line-height:1.35}
@@ -1499,6 +1513,7 @@ h+='<div class="kcard '+(n===nEt?'fim':(late?'late':''))+(s&&s.alerta?' parado':
  +tarjaRel(o)
  +(o.trilha==='manutencao'?tarjaMan(o):'')
  +((o.cpfl_prazo_em&&o.etapa_numero<8&&papel!=='vistoria')?'<div class="kcpfl'+(cpflVenceu(o)?' venceu':'')+'">⚡ Vistoria até '+fmtD(o.cpfl_prazo_em)+(cpflVenceu(o)?' · venceu':'')+'</div>':'')
+ +tarjaFT(o)
  +tarjaEntrega(o)
  +'<div class="kacts">'
  +'<button class="kmais" onclick="event.stopPropagation();abrirAcoes(\''+o.id+'\')" title="Ações" aria-label="Ações">···</button>'
@@ -1609,6 +1624,137 @@ function tarjaEntrega(o){
   return '<div class="kentr'+(passou?' passou':'')+'"'+(o.entrega_material_obs?' title="'+esc(o.entrega_material_obs)+'"':'')+'>📦 '
     +(passou?'Entrega era '+diaMesAno(o.entrega_material_em)+' · chegou?':'Entrega '+diaMesAno(o.entrega_material_em))+'</div>';
 }
+/* Fast Track (02/12, Vitor: "se for autoconsumo local, potência do inversor até 7,5, a
+   gente já compra o material e já entra com o projeto"). Fora disso, a compra só depois da
+   aprovação da concessionária (REN 1.000, art. 73-A, III). A potência sai da descrição do
+   inversor que já se escreve no card, com a MESMA conta do banco
+   (inversor_kw_da_descricao): "2x HUAWEI 10kW" = 20 kW, a bateria não conta. A equipe só
+   marca quando a energia vai para outro imóvel. Quem segura a compra é o gatilho
+   trg_trava_compra; a tela avisa antes, com o que fazer. Nenhuma mensagem nova ao cliente:
+   a aprovação a equipe conta para ele (Vitor). */
+const FT_LIMITE_KW = 7.5, ETAPA_APROVACAO = 3, ETAPA_COMPRA = 4;
+function inversorKw(desc){
+  if(desc==null) return null;
+  var s='', tot=0, achou=false;
+  var p=String(desc).toLowerCase().replace(/(\d),(\d)/g,'$1.$2');
+  p.split(/\s*\+\s*/).forEach(function(g){ if(!/bateri/.test(g)) s+=' / '+g; });
+  var partes=s.split(/\s*\/\s*|\s+-\s+/);
+  for(var i=0;i<partes.length;i++){
+    var parte=partes[i], re=/(\d+(?:\.\d+)?)\.?\s*kw(?!h)/g, m, kws=[];
+    while((m=re.exec(parte))) kws.push(m[1]);
+    if(!kws.length) continue;
+    if(kws.length>1) return null;   // duas potências no mesmo grupo: não dá para saber
+    var q=/^\s*(\d+)\s*(x|inv|micro)/.exec(parte);
+    tot+=(q?parseInt(q[1],10):1)*parseFloat(kws[0]);
+    achou=true;
+  }
+  return (achou && tot>0) ? Math.round(tot*1000)/1000 : null;
+}
+function kwBR(x){ return String(Math.round(x*100)/100).replace('.',','); }
+/* a mesma regra da coluna obras.fast_track: true, false ou null (não deu para saber) */
+function ftDe(desc, remoto){
+  var kw=inversorKw(desc);
+  return {kw:kw, remoto:!!remoto, ft: remoto ? false : (kw==null ? null : kw<=FT_LIMITE_KW)};
+}
+function ftMotivo(f){
+  if(f.remoto) return 'a energia vai para outro imóvel (autoconsumo remoto)';
+  if(f.kw==null) return 'não deu para ler a potência do inversor';
+  return 'o inversor tem '+kwBR(f.kw)+' kW'+(f.ft?'':', e o limite é 7,5 kW');
+}
+/* Entrar na Compra do Material (ou depois) sem Fast Track e sem a data da aprovação: a
+   mesma recusa do banco, dita antes. `c` traz os campos do card quando vem do formulário. */
+function bloqueioCompra(o, etapaNova, c){
+  c=c||{};
+  var tr=('trilha' in c)?c.trilha:((o&&o.trilha)||'padrao');
+  if((tr||'padrao')!=='padrao') return null;
+  var antes=(o&&o.etapa_numero)||0, n=parseInt(etapaNova,10);
+  if(!(antes<ETAPA_COMPRA && n>=ETAPA_COMPRA)) return null;
+  var aprov=('aprovado' in c)?c.aprovado:(o&&o.projeto_aprovado_em);
+  if(aprov) return null;
+  var f=ftDe(('desc' in c)?c.desc:(o&&o.inversor_descricao), ('remoto' in c)?c.remoto:(o&&o.autoconsumo_remoto));
+  if(f.ft===true) return null;
+  if(f.remoto) return 'Sem Fast Track: a energia vai para outro imóvel. A compra do material só depois da aprovação do projeto: preencha no card a data em que a concessionária aprovou.';
+  if(f.kw==null) return 'Não deu para saber se é Fast Track: escreva a potência do inversor no card (ex.: 1x HUAWEI 5kW) ou preencha a data em que a concessionária aprovou o projeto.';
+  return 'Sem Fast Track: o inversor tem '+kwBR(f.kw)+' kW, e o limite é 7,5 kW. A compra do material só depois da aprovação do projeto: preencha no card a data em que a concessionária aprovou.';
+}
+/* o que o cartão mostra até a compra: pode comprar já, espera a aprovação, ou falta o inversor */
+function ftCartao(o){
+  if(!o || ((o.trilha||'padrao')!=='padrao') || (o.etapa_numero||0)>=ETAPA_COMPRA || o.cancelada_em) return null;
+  var f=ftDe(o.inversor_descricao, o.autoconsumo_remoto);
+  if(o.projeto_aprovado_em) return {cls:'ok', txt:'✅ Projeto aprovado '+diaMesAno(o.projeto_aprovado_em),
+    dica:'A concessionária aprovou o projeto em '+dataBRs(o.projeto_aprovado_em)+': pode comprar o material. Quem avisa o cliente é a equipe.'};
+  if(f.ft===true) return {cls:'ok', txt:'⏩ Fast Track: pode comprar',
+    dica:'Fast Track: '+ftMotivo(f)+' e a energia fica no imóvel. O material pode ser comprado junto com o pedido do projeto.'};
+  if(f.ft===false){
+    var dias=(o.etapa_numero===ETAPA_APROVACAO && o.projeto_enviado_em) ? diffDays(parseDate(o.projeto_enviado_em), parseDate(hojeLocal())) : null;
+    return {cls:'trava', txt:'🔒 Compra após aprovação'+(dias!=null?' · em análise há '+dias+'d':''),
+      dica:'Sem Fast Track: '+ftMotivo(f)+'. A compra do material só depois da aprovação: quando a concessionária aprovar, preencha a data no card.'
+        +(o.projeto_enviado_em?' Projeto enviado em '+dataBRs(o.projeto_enviado_em)+'.':'')};
+  }
+  return {cls:'', txt:'❔ Fast Track? falta a potência',
+    dica:'Escreva a potência do inversor no card (ex.: 1x HUAWEI 5kW) para o sistema saber se o material pode ser comprado já.'};
+}
+function tarjaFT(o){
+  var c=ftCartao(o); if(!c) return '';
+  return '<div class="kft '+c.cls+'" title="'+esc(c.dica)+'">'+esc(c.txt)+'</div>';
+}
+/* o bloco "Projeto na concessionária" do card, refeito a cada mudança dos campos */
+function ftRemoto(v){
+  var h=document.getElementById('f_remoto'); if(!h) return;
+  h.value=v?'1':'0';
+  document.querySelectorAll('#ftEsc .tbtn').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-v')===h.value); });
+  ftAtualiza();
+}
+function ftAtualiza(){
+  var inv=document.getElementById('f_inv'), dica=document.getElementById('invKw');
+  var box=document.getElementById('ftRes'), sum=document.getElementById('ftSum');
+  var tr=((document.getElementById('f_trilha')||{}).value)||'padrao';
+  var bp=document.getElementById('blocoProjeto'); if(bp) bp.style.display=(tr==='padrao')?'':'none';
+  if(dica) dica.style.display=(tr==='padrao')?'':'none';
+  if(!inv) return;
+  var remoto=((document.getElementById('f_remoto')||{}).value)==='1';
+  var aprov=((document.getElementById('f_papr')||{}).value)||'';
+  var f=ftDe(inv.value, remoto);
+  if(dica){
+    dica.innerHTML = f.kw!=null
+      ? 'O sistema leu <b>'+kwBR(f.kw)+' kW</b> de inversor: '+(f.kw<=FT_LIMITE_KW?'dentro':'acima')+' do limite do Fast Track (7,5 kW).'
+      : 'Escreva a potência para o sistema saber se é Fast Track: <b>1x HUAWEI 5kW</b>, <b>2x HUAWEI 10kW</b>. A bateria não conta.';
+  }
+  if(!box) return;
+  var cls, txt, curto;
+  if(aprov){
+    cls='ok'; curto='✅ aprovado';
+    txt='✅ <b>Projeto aprovado em '+dataBRs(aprov)+'</b>: pode comprar o material.'
+      +'<small>'+(f.ft===true?'Também é Fast Track: '+ftMotivo(f)+'.':'Quem avisa o cliente da aprovação é a equipe.')+'</small>';
+  } else if(f.ft===true){
+    cls='ok'; curto='⏩ Fast Track';
+    txt='⏩ <b>Fast Track</b>: '+ftMotivo(f)+' e a energia fica neste imóvel. O material pode ser comprado junto com o pedido do projeto.'
+      +'<small>A data da aprovação é opcional aqui; quem avisa o cliente é a equipe.</small>';
+  } else if(f.ft===false){
+    cls='trava'; curto='🔒 sem Fast Track';
+    txt='🔒 <b>Sem Fast Track</b>: '+ftMotivo(f)+'. A compra do material só depois da aprovação: quando a concessionária aprovar, preencha a data abaixo.';
+  } else {
+    cls=''; curto='❔ falta o inversor';
+    txt='❔ <b>Não deu para saber se é Fast Track</b>: escreva a potência do inversor em ⚙️ Dados técnicos (ex.: 1x HUAWEI 5kW).';
+  }
+  // a etapa escolhida no card entra na compra e o banco vai recusar: diz agora
+  // (obra nova pode nascer depois da compra: o banco só segura quem muda de etapa)
+  var o=FORM_ID?getObra(FORM_ID):null;
+  var bl=o && bloqueioCompra(o, ((document.getElementById('f_et')||{}).value),
+                             {trilha:tr, desc:inv.value, remoto:remoto, aprovado:aprov||null});
+  if(bl) txt+='<span class="ftalerta">⚠️ A etapa escolhida é a compra do material: sem a data da aprovação, o card não salva.</span>';
+  box.className='ftres '+cls; box.innerHTML=txt;
+  if(sum){ sum.className='ftsum '+cls; sum.textContent='· '+curto; }
+}
+/* o banco recusou (ou ia recusar) a compra: abre o card na data da aprovação */
+function abrirNaAprovacao(id){
+  openForm(id);
+  setTimeout(function(){
+    var bp=document.getElementById('blocoProjeto'); if(bp) bp.open=true;
+    var e=document.getElementById('f_papr');
+    if(e){ e.classList.add('faltando'); if(e.scrollIntoView) e.scrollIntoView({block:'center',behavior:'smooth'}); e.focus(); }
+  }, 80);
+}
 function cpflVenceu(o){
   if(!o.cpfl_prazo_em) return false;
   const p=parseDate(o.cpfl_prazo_em); if(!p) return false;
@@ -1716,6 +1862,8 @@ if(o.potencia_kwp) metaBits.push(esc(String(o.potencia_kwp).replace('.',','))+' 
 if(o.data_instalacao){metaBits.push('📅 instalação '+diaMesAno(o.data_instalacao));}
 else if(semDataInstalacao(o)){metaBits.push('<span style="color:#d99a3a;font-weight:700">📅 sem data de instalação</span>');}
 if(esperaMaterial(o)){metaBits.push('<span style="color:'+(o.entrega_material_em<hojeLocal()?'#e0a33e':'#b48ade')+';font-weight:700">📦 entrega '+diaMesAno(o.entrega_material_em)+(o.entrega_material_em<hojeLocal()?' · chegou?':'')+'</span>');}
+{ const _ft=ftCartao(o);
+  if(_ft) metaBits.push('<span title="'+esc(_ft.dica)+'" style="color:'+(_ft.cls==='ok'?'#58b868':(_ft.cls==='trava'?'#e0a33e':'#8fa6b8'))+';font-weight:700">'+esc(_ft.txt)+'</span>'); }
 if(o.aceite_em){metaBits.push('✍️ termo assinado');}
 if(o.trilha&&o.trilha!=='padrao'){metaBits.push(trilhaNome(o.trilha));}
 const _ci=catInfo(o.categoria);
@@ -1904,6 +2052,12 @@ async function mudarEtapa(id,n){
 n=parseInt(n,10);
 const o=getObra(id);
 const mudou = n!==o.etapa_numero;
+// Fast Track (02/12): sem ele, a compra do material espera a aprovação do projeto
+const blC = mudou ? bloqueioCompra(o, n) : null;
+if(blC){
+  if(confirm('🔒 '+blC+'\n\nAbrir o card de '+o.cliente+' na data da aprovação?')) abrirNaAprovacao(id);
+  return;
+}
 const patch={etapa_numero:n};
 const dConc=dataDeConclusao(n,o); if(dConc) patch.data_conclusao=dConc;
 // Passou da execução sem data de instalação (TANAKA 4745, 16/10: foi da 6 para
@@ -2049,6 +2203,7 @@ if(m){ document.getElementById('f_qtm').value=m[1]; n++; }
   if(pot){
     document.getElementById('f_inv').value=qi+'x '+(marca?marca+' ':'')+pot[1].replace('.',',')+'kW';
     n++;
+    ftAtualiza();
   }
 })();
 // Estrutura -> tipo de telhado
@@ -2217,6 +2372,7 @@ let atual=parseInt(sel.value,10); if(isNaN(atual)) atual=lista[0];
 // se a etapa atual não existe na trilha nova, cai na mais próxima válida
 if(lista.indexOf(atual)<0) atual=lista.reduce((a,b)=>Math.abs(b-atual)<Math.abs(a-atual)?b:a, lista[0]);
 sel.innerHTML=lista.map(n=>`<option value="${n}" ${n===atual?'selected':''}>${n} - ${((m[n]||{}).nome||'').replace('!','')}</option>`).join('');
+ftAtualiza();   // o Fast Track só existe na trilha padrão
 }
 function dataBRs(iso){ if(!iso) return ''; const p=String(iso).split('-'); return p[2]+'/'+p[1]+'/'+p[0]; }
 /* O período da obra nas mensagens: "04/11/2026" ou, com término previsto,
@@ -2587,7 +2743,7 @@ function buscarCadastrado(){
   set('f_qtm',c.qtd_modulos); set('f_grp',c.whatsapp_grupo_id);
   set('f_km',c.distancia_km); set('f_cidade',c.cidade); set('f_valor',c.valor_projeto);
   set('f_conc',c.concessionaria);
-  set('f_mdm',c.modelo_modulo); set('f_inv',c.inversor_descricao);
+  set('f_mdm',c.modelo_modulo); set('f_inv',c.inversor_descricao); ftAtualiza();
   const sel=(id,v)=>{const e=document.getElementById(id); if(e&&v) e.value=v;};
   sel('f_org',c.origem_lead); sel('f_tel2',c.tipo_telhado);
   sel('f_vend',c.vendedor_id); sel('f_cat',c.categoria); sel('f_inst',c.instalador_id);
@@ -2730,7 +2886,7 @@ ${novo?`<button class="act act-gh" style="margin:-4px 0 12px 6px" onclick="fecha
 <div class="fld"><label>Vendedor</label><select id="f_vend">${vendOpts}</select></div>
 <div class="fld"><label>Origem do lead</label><select id="f_org">${origOpts}</select></div>
 </div>
-<div class="fld"><label>Etapa</label><select id="f_et">${etOpts}</select></div>
+<div class="fld"><label>Etapa</label><select id="f_et" onchange="ftAtualiza()">${etOpts}</select></div>
 ${o.trilha==='manutencao'?`
 <div class="grid2">
 <div class="fld"><label>Tipo de manutenção</label><select id="f_tipoman">
@@ -2765,6 +2921,25 @@ ${(!temVistoria(o) || (o.etapa_numero||0) < ETAPA_MOSTRA_VISTORIA)?'':`
 <div id="cpflAcao">${o.cpfl_avisado_em?'<div class="okAviso">✅ Cliente avisado no grupo em '+fmtD(o.cpfl_avisado_em)+'</div>':(o.cpfl_solicitado_em?'<div class="okAviso" style="color:#8fa6b8">Salve para avisar o cliente no grupo.</div>':'')}</div>
 </div>`}
 <div class="fld"><label>Observações</label><input id="f_obs" value="${esc(o.observacoes||'')}" placeholder="opcional"></div>
+${ehMan?'':`
+<details class="bloco" id="blocoProjeto" ${(o.etapa_numero??1)<ETAPA_COMPRA?'open':''} style="${_tr==='padrao'?'':'display:none'}">
+<summary>📄 Projeto na concessionária <span class="ftsum" id="ftSum"></span><span class="qt">3 campos</span><span class="seta">▶</span></summary>
+<div class="blocoIn">
+<div class="ftres" id="ftRes"></div>
+<div class="fld"><label>A energia fica neste imóvel?</label>
+<div class="travasel" id="ftEsc">
+<button type="button" class="tbtn livre ${o.autoconsumo_remoto?'':'on'}" data-v="0" onclick="ftRemoto(0)">🏠 Fica neste imóvel</button>
+<button type="button" class="tbtn ${o.autoconsumo_remoto?'on':''}" data-v="1" onclick="ftRemoto(1)">↗️ Vai para outro imóvel (autoconsumo remoto)</button>
+</div>
+<input type="hidden" id="f_remoto" value="${o.autoconsumo_remoto?'1':'0'}">
+<div class="flddica">Só muda se a energia for compensada em outro endereço: aí não é Fast Track.</div></div>
+<div class="grid2">
+<div class="fld"><label>Projeto enviado em</label><input id="f_penv" type="date" value="${o.projeto_enviado_em||''}">
+<div class="flddica">Anotado sozinho quando a obra entra em Aprovação na Concessionária.</div></div>
+<div class="fld"><label>Projeto aprovado em</label><input id="f_papr" type="date" value="${o.projeto_aprovado_em||''}" onchange="ftAtualiza()">
+<div class="flddica">Quem avisa o cliente da aprovação é a equipe.</div></div>
+</div>
+</div></details>`}
 <details class="bloco" ${o.data_instalacao||o.entrega_material_em?'open':''}>
 <summary>📅 Agenda e equipe ${o.data_instalacao||o.instalador_id||o.entrega_material_em?'<span class="pt"></span>':''}<span class="qt">${ehMan?4:8} campos</span><span class="seta">▶</span></summary>
 <div class="blocoIn">
@@ -2823,7 +2998,8 @@ ${ehMan?'':`
 <div class="fld"><label>Qtd. módulos</label><input id="f_qtm" value="${o.qtd_modulos||''}" placeholder="28"></div>
 <div class="fld"><label>Modelo do módulo</label><input id="f_mdm" value="${esc(o.modelo_modulo||'')}" placeholder="ERA RC66HD 620W"></div>
 </div>
-<div class="fld"><label>Inversor(es)</label><input id="f_inv" value="${esc(o.inversor_descricao||'')}" placeholder="2x Huawei 6kW"></div>
+<div class="fld"><label>Inversor(es)</label><input id="f_inv" value="${esc(o.inversor_descricao||'')}" placeholder="2x Huawei 6kW" oninput="ftAtualiza()">
+${ehMan?'':'<div class="flddica" id="invKw"></div>'}</div>
 </div></details>
 <div class="row">
 <button class="cancel" onclick="fecharForm()">Cancelar</button>
@@ -2839,6 +3015,7 @@ ${ehMan?'':`
 document.body.appendChild(ov);
 if(o.cancelada_em) travarCancelada(ov,o);
 limitaDatas(ov);
+ftAtualiza();
 ov.addEventListener('click',e=>{ if(e.target===ov) ov.remove(); });
 if(focoFone) setTimeout(()=>document.getElementById('f_tel').focus(),50);
 
@@ -2885,7 +3062,8 @@ async function salvarForm(id){
   // data impossível não sai daqui (RINALDO 4519: 01/01/0001); o banco recusa a mesma faixa
   var DATAS=[['f_dti','data de instalação'],['f_dfim','término previsto'],['f_dtf','data de fechamento'],
              ['f_dtc','data de conclusão'],['f_cpfl','solicitação da vistoria'],
-             ['f_entmat','entrega do material']];
+             ['f_entmat','entrega do material'],['f_penv','envio do projeto'],
+             ['f_papr','aprovação do projeto']];
   for(var di=0;di<DATAS.length;di++){
     var de=document.getElementById(DATAS[di][0]);
     if(de && !de.disabled && dataImpossivel(de.value)){
@@ -2940,6 +3118,10 @@ entrega_material_obs: document.getElementById('f_entobs')
   ? ((document.getElementById('f_entobs').value||'').trim()||null)
   : (_oA?(_oA.entrega_material_obs||null):null),
 instalador_id:document.getElementById('f_inst').value||null,
+autoconsumo_remoto: document.getElementById('f_remoto')
+  ? (document.getElementById('f_remoto').value==='1') : !!(_oA&&_oA.autoconsumo_remoto),
+projeto_enviado_em:vOuMantem('f_penv','projeto_enviado_em'),
+projeto_aprovado_em:vOuMantem('f_papr','projeto_aprovado_em'),
 qtd_modulos:parseInt(document.getElementById('f_qtm').value,10)||null,
 modelo_modulo:document.getElementById('f_mdm').value.trim()||null,
 inversor_descricao:document.getElementById('f_inv').value.trim()||null,
@@ -2953,6 +3135,20 @@ tem_estrutura:ckOuMantem('f_est','tem_estrutura'),
 tem_cabo:ckOuMantem('f_cab','tem_cabo'),
 whatsapp_grupo_id:document.getElementById('f_grp').value.trim()||null
 };
+// Fast Track (02/12): sem Fast Track e sem a data da aprovação, a obra não entra na
+// compra do material. O banco recusa (trg_trava_compra); aqui a tela diz antes e leva
+// até o campo. Obra nova não passa por isso: pode nascer depois da compra.
+if(id && _oA){
+  const blC = bloqueioCompra(_oA, rec.etapa_numero, {trilha:rec.trilha, desc:rec.inversor_descricao,
+                             remoto:rec.autoconsumo_remoto, aprovado:rec.projeto_aprovado_em});
+  if(blC){
+    const fa=document.getElementById('f_papr');
+    if(fa){ fa.classList.add('faltando'); const bd=fa.closest('details'); if(bd) bd.open=true;
+            if(fa.scrollIntoView) fa.scrollIntoView({block:'center',behavior:'smooth'}); }
+    toast('🔒 '+blC, 9000);
+    return;
+  }
+}
 // Etapa 7 escolhida aqui sem data da solicitação: a vistoria foi pedida hoje,
 // igual a arrastar no kanban. (O contrario -- data preenchida com a obra antes
 // da 7 -- o banco resolve: o trg_cpfl leva a obra para a 7.)
