@@ -2839,12 +2839,11 @@ Conferido no banco em **22/09/2026**.
       (`trg_dre_from_obra`): a receita de R$ 19.000 saiu de julho e foi para
       abril. Corrigir data de instalação é corrigir o mês da venda.
       **Reconfirmado pelo Vitor em 26/09**, inclusive a mudança no DRE.
-- [ ] **A corretiva não tem onde dizer o motivo da visita.** A `enviar-os`
-      agora manda ficha própria de manutenção, mas o instalador vai à
-      corretiva sem saber o que foi relatado. `obras.observacoes` **não serve**
-      — é campo livre e hoje carrega nota comercial (a obra 4599 tem
-      "Proposta: R$ 15.600,00"), então mandar para o grupo do instalador
-      vazaria preço. Precisa de campo próprio.
+- [x] ~~**A corretiva não tem onde dizer o motivo da visita.**~~ **O campo
+      existe desde 05/10** (no ar em 16/10): `obras.motivo_manutencao`, no card da
+      manutenção (até 180 caracteres). O aviso à equipe o manda como *"📝 Relatado pelo
+      cliente"*. `obras.observacoes` continua fora de propósito, porque carrega nota
+      comercial (armadilha 20). Em 02/12 nenhuma obra tinha o motivo preenchido.
 - [x] ~~Decidir se o Bruno (3655) recebe a mensagem corrigida.~~
       **Reenviada em 22/09** para a **CJP Solar**, já como "Manutenção
       preventiva agendada para vocês!". Correção de um erro meu ao relatar:
@@ -3072,6 +3071,11 @@ Conferido no banco em **22/09/2026**.
       o print do app (Vitor); depois de lançar, refazer o texto do 777. E a função
       devia parar e avisar quando falta o mês de uma usina, em vez de escrever 0
       (armadilha 16) — não mexido.
+      **Em 02/12:** o 777 não saiu. Ficou `aguardando` e foi pulado em 15/11 ("passou da
+      janela"), então o Júnior não recebeu o resumo de outubro. As duas usinas da
+      fazenda continuam sem outubro e sem novembro. O resumo de novembro entra na régua
+      em 03/12 às 9h, porque o das 9h de 02/12 caiu no bloqueio, e vai dizer 0 kWh nas
+      duas.
 - [x] ~~**Usina que cai e volta: aviso de internet só depois de 48 h**~~ **No ar em
       05/11** (Vitor: "pode fazer a regra das 48h"; §4, "Usina sem internet"). No
       teste com os dados do dia, a rodada de problemas escreveria **0** avisos (a
@@ -3170,13 +3174,12 @@ Conferido no banco em **22/09/2026**.
       inversor) que o cliente mandou no grupo. A Isabela já mascara antes de
       mandar para a IA e para os avisos; o que está gravado continua aberto.
       Existe `mensagem_mascarada` (6 linhas), mas ela não pegou esses casos.
-- [ ] **WhatsApp depois do bloqueio de 24/11 a 02/12** (armadilha 50). A Z-API
-      chamou o webhook pela última vez às 11h52 (402), e até as 13h35 não tinha
-      chegado nenhuma mensagem desde a volta (12h15). O número da Isabela estava
-      conectado às 13h35 (`connected` e `smartphoneConnected`). O almoço costuma ser
-      quieto: em 01/12 houve 1 chamada das 13h às 14h e 54 das 14h às 15h. Conferir se
-      as chamadas voltam à tarde e se a cópia da régua das 17h volta. Se não voltarem,
-      olhar o painel da Z-API › POS-VENDA › Webhooks.
+- [x] ~~**WhatsApp depois do bloqueio de 24/11 a 02/12**~~ (armadilha 50). **Voltou
+      sozinho.** A Z-API chamou o webhook pela última vez às 11h52 (402), e das 12h15
+      às 13h38 não chegou nada: era o almoço (em 01/12 houve 1 chamada das 13h às 14h).
+      Às 13h38 o Vitor passou quatro obras para a etapa 8, e a cópia das mensagens
+      voltou em segundos (200). Depois disso as mensagens dos clientes voltaram a
+      entrar. O número da Isabela estava conectado (`connected` e `smartphoneConnected`).
 - [ ] **Sete usinas sem comunicar desde 25/11:** ENI, LUZIA, SANDRA e quatro do
       Sabino (PONCIANO, OLIONI, EDVALDO e Ismael). Na leitura das 13h15 de 02/12 as
       sete estavam `datalogger offline`, e o SolarView devolveu zero para elas em todos
