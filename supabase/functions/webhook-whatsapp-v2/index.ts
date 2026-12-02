@@ -42,6 +42,10 @@ const mascara = (t: string) => String(t || '')
   .replace(/(senha\s*[:=]?\s*)\S+/gi, '$1***')
   .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[e-mail]');
 
+// v7 (02/12): o PRIVADO da Isabela também entra. Telefone de obra → a mensagem vai
+// para a obra (grupo_id = o telefone) e segue o caminho de sempre, e a escada passa a
+// vê-la; telefone da equipe é ignorado; número desconhecido fica em contato_privado e
+// avisa a pós-venda. ?simular=1 devolve a rota sem gravar nem mandar nada.
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   // solta a trava de mensagem repetida se a gravação falhar, para a Z-API poder
@@ -55,21 +59,58 @@ Deno.serve(async (req: Request) => {
     if (!tk || url.searchParams.get('t') !== tk.valor) return json({ error: 'Não autorizado.' }, 403);
 
     const body = await req.json().catch(() => ({}));
-    const grupo: string = body.phone || body.chatId || body.groupId || '';
-    if (!grupo || !grupo.includes('-group')) return json({ ok: true, ignorado: 'não é grupo' });
+    // ?simular=1: diz o que faria com a mensagem, sem gravar, sem IA e sem mandar nada
+    const simular = url.searchParams.get('simular') === '1';
+    const grupo: string = String(body.phone || body.chatId || body.groupId || '');
+    if (!grupo) return json({ ok: true, ignorado: 'sem conversa' });
+    if (body.isNewsletter === true || body.broadcast === true || grupo.includes('@broadcast') || grupo.includes('@newsletter')) {
+      return json({ ok: true, ignorado: 'canal ou lista de transmissão' });
+    }
+    const ehGrupo = grupo.includes('-group');
+    if (!ehGrupo && body.isGroup === true) return json({ ok: true, ignorado: 'grupo sem id' });
 
-    // Um grupo pode estar em mais de uma obra: a da visita do plano herda o grupo
-    // do cliente, e a manutenção nova que "puxa o cadastro" também. Com duas, o
-    // maybeSingle() direto em `obras` dava erro e a mensagem era descartada como
+    const cfg = async (k: string, d: string) => {
+      const { data } = await admin.from('config').select('valor').eq('chave', k).maybeSingle();
+      return data?.valor ?? d;
+    };
+    const fromMe = body.fromMe === true;
+    const CAMPOS_OBRA = 'id, cliente, contrato, vendedor_id, iptu_avisado_em, iptu_respondido_em, optin_pedido_em, optin_em, optout_em, aceite_em, aceite_pedido_em, nps_enviado_em';
+
+    // ===== De quem é a conversa =====
+    // Grupo: um grupo pode estar em mais de uma obra (a da visita do plano herda o
+    // grupo do cliente, e a manutenção nova que "puxa o cadastro" também). Com duas,
+    // o maybeSingle() direto em `obras` dava erro e a mensagem era descartada como
     // "grupo interno" — a Tays e o Júnior ficaram invisíveis de 26/09 e 02/10 a
     // 15/10. Quem escolhe a obra dona é o banco (obra_do_grupo).
-    const { data: donaId } = await admin.rpc('obra_do_grupo', { p_grupo: grupo });
+    // Privado (02/12): a conversa é o telefone. Telefone da equipe é aviso da Isabela
+    // ou resposta da equipe a ele (ignorado); telefone de obra entra na obra
+    // (obra_por_fone); número desconhecido vira aviso à pós-venda, logo abaixo.
+    const privado = !ehGrupo;
+    let donaId: string | null = null;
+    let desconhecido = false;
+    if (ehGrupo) {
+      const { data } = await admin.rpc('obra_do_grupo', { p_grupo: grupo });
+      donaId = data || null;
+      if (!donaId) return json({ ok: true, ignorado: 'grupo interno' });
+    } else {
+      if ((await cfg('privado_ativo', '0')) !== '1') return json({ ok: true, ignorado: 'não é grupo' });
+      const temFone = !grupo.includes('@') && grupo.replace(/\D/g, '').length >= 10;
+      if (temFone) {
+        const { data: membro } = await admin.rpc('equipe_por_fone', { p_fone: grupo });
+        if (membro?.id) return json({ ok: true, ignorado: 'privado da equipe', simular });
+        const { data } = await admin.rpc('obra_por_fone', { p_fone: grupo });
+        donaId = data || null;
+      }
+      if (!donaId) {
+        // o que a Isabela manda para quem não é cliente nem da equipe não interessa aqui
+        if (fromMe) return json({ ok: true, ignorado: 'enviada para quem não é cliente', simular });
+        desconhecido = true;
+      }
+    }
     const { data: obra } = donaId
-      ? await admin.from('obras')
-        .select('id, cliente, contrato, vendedor_id, iptu_avisado_em, iptu_respondido_em, optin_pedido_em, optin_em, optout_em, aceite_em, aceite_pedido_em, nps_enviado_em')
-        .eq('id', donaId).maybeSingle()
+      ? await admin.from('obras').select(CAMPOS_OBRA).eq('id', donaId).maybeSingle()
       : { data: null };
-    if (!obra) return json({ ok: true, ignorado: 'grupo interno' });
+    if (!obra && !desconhecido) return json({ ok: true, ignorado: 'obra não encontrada' });
 
     let texto = '';
     let tipo = 'texto';
@@ -115,9 +156,17 @@ Deno.serve(async (req: Request) => {
 
     const zapiId: string | null = body.messageId || body.id || null;
     const limpo = texto.trim();
-    const remetenteFone = body.participantPhone || body.senderPhone || null;
+    const remetenteFone = privado
+      ? (fromMe ? null : grupo)
+      : (body.participantPhone || body.senderPhone || null);
     const remetenteNome = body.senderName || body.participantName || body.chatName || null;
     const midia = { midia_url: midiaUrl, midia_mime: midiaMime, midia_segundos: midiaSeg, zapi_message_id: zapiId };
+
+    const semConteudoMsg = tipo === 'figurinha' || tipo === 'reacao' || tipo === 'outro';
+    if (simular) {
+      return json({ ok: true, simular: true, rota: privado ? (desconhecido ? 'privado_desconhecido' : 'privado_cliente') : 'grupo',
+        obra: obra?.cliente || null, contrato: obra?.contrato || null, de_nos: fromMe, tipo, texto: limpo.slice(0, 80) });
+    }
 
     // A Z-API entrega de novo o mesmo recado (mesmo messageId, mesmo texto) segundos
     // depois, e o webhook gravava todas as cópias: "vou mandar pra minha nora" virou
@@ -130,28 +179,69 @@ Deno.serve(async (req: Request) => {
       if (!eVisto) soltarTrava = async () => { await admin.rpc('webhook_esquecer', { p_id: zapiId, p_texto: limpo }); };
     }
 
-    const cfg = async (k: string, d: string) => {
-      const { data } = await admin.from('config').select('valor').eq('chave', k).maybeSingle();
-      return data?.valor ?? d;
-    };
+    // ===== Número que não é de obra nem da equipe, no privado (02/12) =====
+    // Fica em contato_privado (um por número) e a pós-venda é avisada, no máximo uma
+    // vez por número a cada 24 h e privado_aviso_max_dia por dia.
+    if (desconhecido) {
+      if (semConteudoMsg) return json({ ok: true, ignorado: 'privado sem conteúdo' });
+      const digitos = grupo.includes('@') ? '' : grupo.replace(/\D/g, '');
+      const chave = digitos ? (digitos.length > 11 && digitos.startsWith('55') ? digitos.slice(2) : digitos) : grupo;
+      const { data: reg } = await admin.rpc('contato_privado_registrar', {
+        p_chave: chave, p_fone: digitos || null, p_nome: remetenteNome, p_texto: limpo,
+        p_intervalo_h: 24, p_max_dia: parseInt(await cfg('privado_aviso_max_dia', '10'), 10),
+      });
+      let avisou = false;
+      if (reg?.avisar && (await cfg('privado_desconhecido_aviso', '0')) === '1') {
+        try {
+          const { data: pv } = await admin.from('equipe').select('telefone')
+            .eq('resp_posvenda', true).eq('ativo', true).not('telefone', 'is', null).limit(1).maybeSingle();
+          const ZI = (Deno.env.get('ZAPI_INSTANCE_ID') || '').trim();
+          const ZT = (Deno.env.get('ZAPI_TOKEN') || Deno.env.get('ZAPI_INSTANCE_TOKEN') || '').trim();
+          const ZC = (Deno.env.get('ZAPI_CLIENT_TOKEN') || '').trim();
+          const fone = com55(pv?.telefone);
+          if (fone && ZI && ZT && ZC) {
+            const foneBR = digitos.length >= 12
+              ? `(${digitos.slice(2, 4)}) ${digitos.slice(4, -4)}-${digitos.slice(-4)}` : (digitos || 'sem número');
+            const aviso = `📩 *Mensagem no privado da Isabela*\n\n`
+              + `De: *${remetenteNome || 'sem nome'}* · ${foneBR}\n`
+              + `_"${mascara(reg?.ultimo_texto || limpo).slice(0, 300)}"_\n\n`
+              + `Esse número não é de nenhuma obra nem da equipe. Pode ser cliente com outro número, alguém da família ou alguém interessado.`
+              + (digitos ? `\n\nPara responder pelo seu WhatsApp: wa.me/${digitos}` : '')
+              + `\n\n— Isabela ☀️`;
+            const r = await fetch(`https://api.z-api.io/instances/${ZI}/token/${ZT}/send-text`, {
+              method: 'POST', headers: { 'Content-Type': 'application/json', 'Client-Token': ZC },
+              body: JSON.stringify({ phone: fone, message: aviso }),
+            });
+            avisou = r.ok;
+          }
+        } catch (_) { /* o contato já está guardado */ }
+      }
+      return json({ ok: true, privado: true, desconhecido: true, mensagens: reg?.mensagens ?? null, avisou });
+    }
+    if (!obra) return json({ ok: true, ignorado: 'obra não encontrada' });
 
     // ===== Mensagem da nossa equipe? =====
     let daEquipe = false;
     let quemRespondeu: string | null = null;
-    if (body.fromMe === true) { daEquipe = true; quemRespondeu = 'Sistema/Polaris'; }
-    if (!daEquipe && remetenteFone) {
+    if (fromMe) { daEquipe = true; quemRespondeu = 'Sistema/Polaris'; }
+    if (!daEquipe && remetenteFone && !privado) {
       const { data: membro } = await admin.rpc('equipe_por_fone', { p_fone: remetenteFone });
       if (membro?.id) { daEquipe = true; quemRespondeu = membro.nome; }
     }
 
     if (daEquipe) {
-      const automatica = limpo.toLowerCase().includes(ASSINATURA);
+      // 02/12: além da assinatura, o que a Z-API diz que saiu pela API (fromApi) é
+      // automático — as fotos do relatório, o aniversário e o "obrigado pela nota" não
+      // têm assinatura e fechavam a espera do cliente como se alguém tivesse respondido.
+      // O campo não é documentado: fica gravado (via_api) para conferir.
+      const viaApi = fromMe && typeof body.fromApi === 'boolean' ? body.fromApi : null;
+      const automatica = limpo.toLowerCase().includes(ASSINATURA) || viaApi === true;
       await admin.from('mensagens_recebidas').insert({
         obra_id: obra.id, grupo_id: grupo, remetente_nome: quemRespondeu,
         remetente_fone: remetenteFone, texto: limpo.slice(0, 2000), tipo,
         contexto: automatica ? 'automatica' : 'resposta_equipe',
         da_equipe: true, lida_em: new Date().toISOString(), metodo: 'equipe',
-        nps_checada_em: new Date().toISOString(), ...midia,
+        nps_checada_em: new Date().toISOString(), via_api: viaApi, ...midia,
       });
       let tratadas = 0;
       if (!automatica) {
@@ -160,11 +250,11 @@ Deno.serve(async (req: Request) => {
         });
         tratadas = n || 0;
       }
-      return json({ ok: true, da_equipe: true, por: quemRespondeu, tratadas });
+      return json({ ok: true, da_equipe: true, por: quemRespondeu, tratadas, privado, automatica });
     }
 
     // ===== Resposta ao pedido de autorização (prioridade) =====
-    if (obra.optin_pedido_em && !obra.optin_em && !obra.optout_em) {
+    if (!privado && obra.optin_pedido_em && !obra.optin_em && !obra.optout_em) {
       const { data: res } = await admin.rpc('processar_resposta_optin', { p_obra: obra.id, p_texto: limpo });
       if (res?.acao === 'autorizado' || res?.acao === 'recusado') {
         await admin.from('mensagens_recebidas').insert({
@@ -180,7 +270,7 @@ Deno.serve(async (req: Request) => {
     }
 
     // ===== Confirmação do relatório (o "OK" vale como aceite) =====
-    if (obra.aceite_pedido_em && !obra.aceite_em && limpo && tipo === 'texto') {
+    if (!privado && obra.aceite_pedido_em && !obra.aceite_em && limpo && tipo === 'texto') {
       const { data: m0, error: e0 } = await admin.from('mensagens_recebidas').insert({
         obra_id: obra.id, grupo_id: grupo, remetente_nome: remetenteNome,
         remetente_fone: remetenteFone, texto: limpo.slice(0, 2000), tipo,
@@ -328,7 +418,7 @@ Responda APENAS com JSON:
         if (!jaAvisou?.length && fone && ZI && ZT && ZC) {
           const dias = await cfg('optout_ia_segura_dias', '3');
           const aviso = `🚪 *Pediu para sair das mensagens?*\n\n` +
-            `*${obra.cliente}*${obra.contrato ? ' (#' + obra.contrato + ')' : ''} escreveu no grupo:\n` +
+            `*${obra.cliente}*${obra.contrato ? ' (#' + obra.contrato + ')' : ''} escreveu ${privado ? 'no privado da Isabela' : 'no grupo'}:\n` +
             `_"${mascara(msg.texto || limpo).slice(0, 300)}"_\n\n` +
             `A IA entendeu como pedido para parar de receber mensagens. *Nada foi desligado:* ` +
             `a régua dele espera ${dias} dias.\n\n` +
@@ -353,7 +443,7 @@ Responda APENAS com JSON:
       } catch (_) { /* não bloqueia */ }
     }
 
-    return json({ ok: true, obra: obra.cliente, contexto, tipo, metodo, confianca });
+    return json({ ok: true, obra: obra.cliente, contexto, tipo, metodo, confianca, privado });
   } catch (err) {
     if (soltarTrava) await soltarTrava().catch(() => {});
     return json({ error: 'Erro interno: ' + (err as Error).message }, 500);

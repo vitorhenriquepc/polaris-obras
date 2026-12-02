@@ -19,6 +19,11 @@ import { createClient } from '@supabase/supabase-js';
 //          passado em pontos de tempo, sempre simulado (para medir antes de ligar)
 // Aprendizado: os casos corrigidos pela equipe (atendimento_exemplo) entram no
 // prompt como exemplo — o mesmo desenho do classificacoes_exemplo do webhook.
+//
+// 02/12: o cliente que escreve no PRIVADO da Isabela também entra (webhook v7). A
+// espera continua uma por obra; a resposta de gente fecha a da mesma conversa, e se a
+// equipe respondeu na outra (grupo × privado) a IA relê e decide. O aviso de horário
+// vai para onde o cliente escreveu por último (c.grupo é o grupo ou o telefone).
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -137,7 +142,7 @@ Deno.serve(async (req: Request) => {
     async function montarContexto(c: any, T: Date) {
       const ini = new Date(new Date(c.desde).getTime() - 2 * 86400000);
       const { data: ms } = await admin.from('mensagens_recebidas')
-        .select('recebida_em,da_equipe,remetente_nome,tipo,texto,transcricao,contexto')
+        .select('recebida_em,da_equipe,remetente_nome,tipo,texto,transcricao,contexto,grupo_id')
         .eq('obra_id', c.obra_id).gte('recebida_em', ini.toISOString()).lte('recebida_em', T.toISOString())
         .order('recebida_em', { ascending: false }).limit(30);
       const { data: o } = await admin.from('obras')
@@ -156,7 +161,9 @@ Deno.serve(async (req: Request) => {
         const quem = m.da_equipe
           ? (auto ? 'POLARIS (Isabela, automática)' : `POLARIS (${primeiroNome(m.remetente_nome || 'equipe')})`)
           : `CLIENTE (${primeiroNome(m.remetente_nome || 'cliente')})`;
-        itens.push({ t: new Date(m.recebida_em), txt: `${quem}: ${midia}${conteudo}`, cliente: !m.da_equipe, conteudo: midia + conteudo });
+        // 02/12: o que foi no privado da Isabela vem marcado; o resto é do grupo
+        const onde = m.grupo_id && !String(m.grupo_id).includes('-group') ? ' (no privado)' : '';
+        itens.push({ t: new Date(m.recebida_em), txt: `${quem}${onde}: ${midia}${conteudo}`, cliente: !m.da_equipe, conteudo: midia + conteudo });
       });
       const evento = (iso: string | null | undefined, txt: string) => {
         if (!iso) return;
@@ -181,12 +188,12 @@ Deno.serve(async (req: Request) => {
     }
 
     async function julgar(conversa: string) {
-      const sistema = `Você é a Isabela, assistente da Polaris Energia Solar (instalação de energia solar, interior de São Paulo). Você lê a conversa do grupo de WhatsApp de uma obra, entre o cliente e a equipe da Polaris, e decide se o CLIENTE está esperando uma resposta da Polaris.
+      const sistema = `Você é a Isabela, assistente da Polaris Energia Solar (instalação de energia solar, interior de São Paulo). Você lê a conversa do grupo de WhatsApp de uma obra, entre o cliente e a equipe da Polaris, e decide se o CLIENTE está esperando uma resposta da Polaris. Linhas marcadas "(no privado)" foram no WhatsApp privado da Isabela, não no grupo: é a mesma conversa com o mesmo cliente.
 
 NÃO precisa de resposta: agradecimento, "ok", "combinado", "beleza", "claro, tranquilo", cumprimento sozinho, figurinha, reação, confirmação de algo que a Polaris pediu (inclusive mandar um dado que a Polaris pediu, como e-mail ou foto do relógio, quando a Polaris não precisa responder nada), recado informativo que não pede nada, conversa entre pessoas da família do cliente.
 PRECISA de resposta: pergunta, pedido, reclamação, problema na usina, foto ou documento que pede análise (conta de luz, erro no inversor, papel para assinar), áudio com pedido, cobrança de retorno ("alguém?", "?").
 Foto, vídeo ou documento SEM explicação: considere que PRECISA de resposta (pode ser um problema), a não ser que a conversa mostre que foi a Polaris que pediu aquilo.
-JÁ RESPONDIDA: quando, depois da mensagem do cliente, veio uma mensagem da Polaris — de uma pessoa ou da Isabela automática — que responde ao que ele quer.
+JÁ RESPONDIDA: quando, depois da mensagem do cliente, veio uma mensagem da Polaris — de uma pessoa ou da Isabela automática, no grupo ou no privado — que responde ao que ele quer.
 Cada linha tem um número [n]. As marcadas com → são do cliente e vieram depois da última resposta de uma PESSOA da equipe.${exemplos}
 
 Responda APENAS com JSON:
@@ -215,10 +222,16 @@ Responda APENAS com JSON:
             && !st.fds_em && T.getTime() - new Date(c.ultima).getTime() < 3 * 86400000);
       if (!devido) return null;
 
-      if (!st.parecer || !st.avaliado_ate || new Date(c.ultima) > new Date(st.avaliado_ate)) {
+      // relê quando chegou mensagem nova do cliente ou quando alguém da equipe escreveu
+      // depois da última leitura — na outra conversa (grupo × privado), já que a da
+      // mesma conversa tira a obra da lista (02/12)
+      const equipeDepois = !!(c.ult_equipe_em && st.parecer
+        && new Date(c.ult_equipe_em) > new Date(st.parecer.avaliado_em || st.avaliado_ate || 0));
+      if (!st.parecer || !st.avaliado_ate || new Date(c.ultima) > new Date(st.avaliado_ate) || equipeDepois) {
         const ctx = await montarContexto(c, T);
         const p = await julgar(ctx.texto);
         chamadasIA++;
+        p.avaliado_em = T.toISOString();
         const idx = Number(p.a_partir_de);
         const item = isFinite(idx) && idx >= 1 ? ctx.itens[idx - 1] : null;
         p.pendente_desde = item && item.cliente ? item.t.toISOString() : c.desde;
@@ -248,13 +261,23 @@ Responda APENAS com JSON:
       const p = st.parecer || {};
       const pend = new Date(p.pendente_desde || c.desde);
       const vend = vendedorDe(c);
+      const onde = c.privado ? 'no privado da Isabela' : 'no grupo';
       let m = (tipo === 'posvenda' ? '⏳ *Cliente ainda sem resposta*' : '⏳ *Cliente esperando resposta*') + '\n\n'
-        + `*${nomeCliente(c.cliente)}*${c.contrato ? ' (' + c.contrato + ')' : ''} escreveu no grupo ${quando(pend, T)}:\n`
+        + `*${nomeCliente(c.cliente)}*${c.contrato ? ' (' + c.contrato + ')' : ''} escreveu ${onde} ${quando(pend, T)}:\n`
         + `_"${p.trecho || mascara(c.trecho || '')}"_\n`;
       if (p.resumo) m += `\n🧠 ${p.resumo}\n`;
       if (tipo === 'posvenda' && vend && st.vend_em) m += `\nJá avisei: ${vend.nome.split(' ')[0]} (vendas), ${quando(new Date(st.vend_em), T)}.\n`;
       if (tipo === 'sem_vendedor') m += `\nEsta obra não tem vendedor no cadastro, por isso o aviso veio direto para você.\n`;
-      m += `\nPode responder lá no grupo? Quando alguém da equipe responder, eu paro de avisar.\n\n— Isabela ☀️`;
+      if (c.privado) {
+        // no privado, quem responde pelo WhatsApp da Isabela fica gravado; pelo próprio
+        // WhatsApp, não — aí é o "Falei por fora" da aba Hoje
+        const tel = String(c.grupo || '').replace(/\D/g, '');
+        m += `\nPode responder? Pelo WhatsApp da Isabela eu vejo a resposta e paro de avisar.`
+          + (tel ? ` Pelo seu: wa.me/${tel} — aí marque *Falei por fora* na aba Hoje do Pós-venda.` : '')
+          + `\n\n— Isabela ☀️`;
+      } else {
+        m += `\nPode responder lá no grupo? Quando alguém da equipe responder, eu paro de avisar.\n\n— Isabela ☀️`;
+      }
       return m;
     }
 
@@ -317,7 +340,7 @@ Responda APENAS com JSON:
             eventos.push({
               quando: `${ddmm(T)} ${hhmm(T)}`, contrato: c.contrato, cliente: nomeCliente(c.cliente),
               acao: [feito.aviso1 && `avisaria ${feito.aviso1.para}`, feito.aviso2 && `avisaria ${feito.aviso2.para}`,
-                     feito.grupo && 'mandaria o aviso de horário no grupo'].filter(Boolean).join(' + '),
+                     feito.grupo && `mandaria o aviso de horário ${c.privado ? 'no privado' : 'no grupo'}`].filter(Boolean).join(' + '),
               espera_desde: `${ddmm(out.pend)} ${hhmm(out.pend)}`, resumo: st.parecer?.resumo, trecho: st.parecer?.trecho,
               equipe_respondeu: r ? `${ddmm(new Date(r.recebida_em))} ${hhmm(new Date(r.recebida_em))} (${primeiroNome(r.remetente_nome || '')})` : 'sem resposta visível',
               texto: feito.aviso2?.texto || feito.aviso1?.texto || feito.grupo?.texto,
