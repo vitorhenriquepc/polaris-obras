@@ -3541,9 +3541,16 @@ Conferido no banco em **22/09/2026**.
       recebe pedido de indicação (8 é neutro no NPS; detrator é de 0 a 6).
 - [x] ~~**39 obras sem `cliente_id`**~~ **Feito em 02/12** (Vitor: *"pode criar
       automático"*; §4, "Obras"): 38 cadastros novos, 1 junção (a manutenção da Luciana
-      Babetto), e o gatilho dá o cliente a toda obra nova. Ficou para olhar: o "EDILSON
-      CAVASANA" da manutenção (sem contrato) e o Edilson Cavassana da 3344 viraram dois
-      cadastros, porque os telefones são diferentes. Se forem a mesma pessoa, junta-se à mão.
+      Babetto), e o gatilho dá o cliente a toda obra nova. O "EDILSON CAVASANA" da
+      manutenção (sem contrato, aberta em 13/11 para 18/11) tinha virado um cadastro à
+      parte, porque o telefone é outro; o Vitor confirmou que *"é a mesma obra do Edilson
+      3344"*, e ficou um cadastro só (`migrations/2026-12-02_edilson_cadastro_unico.sql`;
+      107 clientes). O card da manutenção continua na etapa 1, "Agendada" para 18/11:
+      concluir ou cancelar é da equipe.
+- [ ] **EDILSON CAVASSANA (3344): o relatório do instalador nunca saiu.** Instalada em
+      12/11 e ativa desde 16/11, sem relatório e sem o OK do termo. A CJP foi cobrada as
+      duas vezes que a cobrança automática faz (a última em 13/11), e depois disso ninguém
+      cobra. Sem o relatório, o cliente não recebe o link nem o pedido do OK.
 - [ ] **Alessandro (4865) tem uma usina de 2024 no SolarView** (7,7 kWp, id 960238,
       Araçatuba), além da que instalamos em outubro (986525, ligada em 02/12). Ela entra
       como do cliente (`obra_usina.papel = 'herdada'` ou `'expansao'`)? Se foi nossa, de
