@@ -22,6 +22,8 @@ create index if not exists idx_aprov_situacao ON public.mensagem_aprovacao USING
 
 alter table public.mensagem_aprovacao enable row level security;
 
+create policy apagar_so_admin on public.mensagem_aprovacao as restrictive for delete to public
+  using (is_admin());
 create policy mensagem_aprovacao_auth on public.mensagem_aprovacao for all to public
   using (is_autorizado())
   with check (is_autorizado());

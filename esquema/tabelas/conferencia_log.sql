@@ -14,6 +14,8 @@ create index if not exists idx_conf_data ON public.conferencia_log USING btree (
 
 alter table public.conferencia_log enable row level security;
 
+create policy apagar_so_admin on public.conferencia_log as restrictive for delete to public
+  using (is_admin());
 create policy conf_auth on public.conferencia_log for all to public
   using (is_autorizado())
   with check (is_autorizado());

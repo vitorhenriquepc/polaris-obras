@@ -17,6 +17,8 @@ alter sequence public.usina_marco_id_seq owned by public.usina_marco.id;
 
 alter table public.usina_marco enable row level security;
 
+create policy apagar_so_admin on public.usina_marco as restrictive for delete to public
+  using (is_admin());
 create policy marco_auth on public.usina_marco for all to public
   using (is_autorizado())
   with check (is_autorizado());

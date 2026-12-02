@@ -13,6 +13,8 @@ create index if not exists idx_udia_dia ON public.usina_dia USING btree (dia DES
 
 alter table public.usina_dia enable row level security;
 
+create policy apagar_so_admin on public.usina_dia as restrictive for delete to public
+  using (is_admin());
 create policy usina_dia_auth on public.usina_dia for all to public
   using (is_autorizado())
   with check (is_autorizado());
