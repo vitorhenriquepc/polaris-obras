@@ -134,7 +134,7 @@ Deno.serve(async (req) => {
     const { data: obras } = await admin.from('obras')
       .select('id, cliente, contrato, potencia_kwp, cidade, cliente_id, data_conclusao, data_instalacao, etapa_numero')
       .gte('etapa_numero', etapaMin)
-      .neq('status', 'Cancelado')
+      .is('cancelada_em', null)   // o status 'Cancelado' não existe (armadilha 40)
       .or('trilha.is.null,trilha.neq.eletroposto');
     if (!obras?.length) return json({ ok: true, pendentes: 0 });
 
@@ -168,8 +168,13 @@ Deno.serve(async (req) => {
 
       for (const u of lista) {
         if (ocupados.has(u.id)) continue;
-        const temAlgumContrato = /\b4\d{3}\b/.test(u.nome);
-        const temEsteContrato = !!(o.contrato && new RegExp('\\b' + o.contrato + '\\b').test(u.nome));
+        // O contrato grudado no nome também vale: o THALES (4695) está no SolarView como
+        // "Thales Mariano de Araújo4695", e o \b não vê fronteira entre o "o" e o "4"
+        // (02/12). A fronteira é qualquer coisa que não seja dígito. E só contrato de 3
+        // dígitos ou mais: o "0" de obra sem contrato casaria com qualquer "0" solto.
+        const temAlgumContrato = /(^|\D)4\d{3}(\D|$)/.test(u.nome);
+        const temEsteContrato = !!(o.contrato && /^\d{3,}$/.test(o.contrato)
+          && new RegExp('(^|\\D)' + o.contrato + '(\\D|$)').test(u.nome));
         if (temAlgumContrato && !temEsteContrato) continue;
 
         const palUsina = new Set(palavras(u.nome));

@@ -22,6 +22,27 @@ function json(b: unknown, s = 200) {
   return new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } });
 }
 
+// Nota abaixo de 9 ou ressalva: quem fica sabendo é a pós-venda (resp_posvenda), no
+// privado. Até 02/12 este aviso ia para o notificar-grupo com os campos errados
+// ({obra_id, titulo, texto} em vez de {grupo_id, message}) e sem login de usuário:
+// nunca chegou a ninguém, e o erro era engolido. E pelo formulário (nps.html) não havia
+// aviso nenhum: a DOLORES (4914) deu 8 em 24/11, com uma reclamação de venda, e a
+// equipe não soube. O formulário chega aqui pelo gatilho trg_nps_nota_baixa
+// ({avisar_nps: obra}).
+async function avisarPosvenda(admin: any, msg: string): Promise<boolean> {
+  const ZI = (Deno.env.get('ZAPI_INSTANCE_ID') || '').trim();
+  const ZT = (Deno.env.get('ZAPI_TOKEN') || Deno.env.get('ZAPI_INSTANCE_TOKEN') || '').trim();
+  const ZC = (Deno.env.get('ZAPI_CLIENT_TOKEN') || '').trim();
+  const { data: resp } = await admin.from('equipe').select('telefone')
+    .eq('resp_posvenda', true).eq('ativo', true).maybeSingle();
+  if (!ZI || !ZT || !ZC || !resp?.telefone) return false;
+  const r = await fetch(`https://api.z-api.io/instances/${ZI}/token/${ZT}/send-text`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'Client-Token': ZC },
+    body: JSON.stringify({ phone: resp.telefone, message: msg }),
+  }).catch(() => null);
+  return !!(r && r.ok);
+}
+
 Deno.serve(async (req) => {
   try {
     const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
@@ -32,6 +53,19 @@ Deno.serve(async (req) => {
     (cfgRows || []).forEach((c: any) => { C[c.chave] = c.valor; });
 
     if ((body.token || '') !== C.cron_token) return json({ erro: 'nao autorizado' }, 403);
+
+    // ---- nota baixa que entrou pelo formulário (gatilho trg_nps_nota_baixa) ----
+    if (body.avisar_nps) {
+      const { data: n } = await admin.from('nps').select('nota,comentario,origem').eq('obra_id', body.avisar_nps).maybeSingle();
+      const { data: ob } = await admin.from('obras').select('cliente,contrato').eq('id', body.avisar_nps).maybeSingle();
+      if (!n || !ob || n.nota == null || n.nota >= 9) return json({ acao: 'nada', motivo: 'sem nota abaixo de 9' });
+      const com = String(n.comentario || '').trim();
+      const msg = `😕 *Pesquisa com nota ${n.nota} — ${ob.cliente}*${ob.contrato ? ' #' + ob.contrato : ''}\n\n`
+        + (com ? `Pelo formulário: "${com.length > 400 ? com.slice(0, 400) + '…' : com}"\n\n` : 'Pelo formulário, sem comentário.\n\n')
+        + `_O formulário não responde nada ao cliente: alguém da equipe precisa entrar em contato._`;
+      if (body.simular === true) return json({ acao: 'avisar_equipe', simular: true, mensagem: msg });
+      return json({ acao: 'avisar_equipe', avisou: await avisarPosvenda(admin, msg) });
+    }
 
     const obraId: string = body.obra_id;
     const texto: string = (body.texto || '').trim();
@@ -70,7 +104,7 @@ Deno.serve(async (req) => {
     if (existe) return json({ acao: 'nada', motivo: 'ja tinha nota' });
 
     const { data: obra } = await admin.from('obras')
-      .select('id,cliente,whatsapp_grupo_id').eq('id', obraId).maybeSingle();
+      .select('id,cliente,contrato,whatsapp_grupo_id').eq('id', obraId).maybeSingle();
     if (!obra) return json({ erro: 'obra nao encontrada' }, 404);
 
     // ---- agenda o Google respeitando o horário ----
@@ -114,20 +148,21 @@ Deno.serve(async (req) => {
       enviado = rr.ok;
     }
 
-    // ---- avisa a equipe quando tem ressalva ou nota baixa ----
+    // ---- avisa a pós-venda quando tem ressalva ou nota baixa ----
+    // (o cliente acabou de ler "alguém te procura por aqui": tem de haver quem procure)
+    let avisou = false;
     if (avisaEquipe) {
       try {
-        await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/notificar-grupo`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') },
-          body: JSON.stringify({ obra_id: obraId, titulo: 'NPS com ressalva',
-            texto: `${obra.cliente} deu nota ${p.nota}. ${p.reclamacao || p.resumo || ''}` })
-        });
+        avisou = await avisarPosvenda(admin,
+          `😕 *Pesquisa com ${p.nota < 9 ? 'nota ' + p.nota : 'ressalva'} — ${obra.cliente}*${obra.contrato ? ' #' + obra.contrato : ''}\n\n`
+          + `Nota ${p.nota}${p.reclamacao ? ': ' + p.reclamacao : (p.resumo ? ' (' + p.resumo + ')' : '')}\n`
+          + `O que escreveu: "${texto.length > 300 ? texto.slice(0, 300) + '…' : texto}"\n\n`
+          + `_No grupo, a resposta automática foi: "Anotei sua nota e o que você apontou. Vou passar para a equipe e alguém te procura por aqui." Responda por lá._`);
       } catch (_) { /* nao bloqueia */ }
     }
 
     return json({ ok: true, nota: p.nota, tipo: p.tipo, agradecido: enviado,
-                  avisou_equipe: avisaEquipe,
+                  avisou_equipe: avisou,
                   google_para: quando ? quando.toISOString() : null });
   } catch (e) {
     return json({ erro: String(e) }, 500);
