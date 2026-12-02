@@ -2865,7 +2865,8 @@ Conferido no banco em **22/09/2026**.
       A **Jaqueline (Guarulhos) saiu da lista**: com a radiação de Guarulhos
       (Open-Meteo, 3,36 kWh/m²/dia em setembro contra 4,62 em Araçatuba) ela
       rende **88–93%** do típico; os "67% das vizinhas" eram o céu de lá.
-- [ ] **Vistorias abertas depois do conserto de 30/09 (armadilha 30).** Nada
+- [x] **Vistorias abertas depois do conserto de 30/09 (armadilha 30).** Conferido em
+      02/12: as quatro obras (4143, 4750, 4808 e 4402) estão na etapa 8. Nada
       foi enviado nem mudado nelas — é decisão de quem acompanha:
       **JACIR ZATT (4143)** solicitada 24/09, prazo **01/10**, e o cliente
       nunca recebeu o aviso com data (a `cpfl_texto` estava quebrada);
@@ -2891,7 +2892,8 @@ Conferido no banco em **22/09/2026**.
       **VANESSA AMORIM (4808)** e **RODRIGO JUNCAL (4402)** estão na 7 pelo
       instalador (29/09 e 28/09) **sem data** — quando a Lívia preencher,
       sai a mensagem da vistoria, uma só.
-- [ ] **Resumo mensal do cliente modelo (GILBERTO) — primeiro envio.**
+- [x] **Resumo mensal do cliente modelo (GILBERTO) — primeiro envio.** Saiu:
+      agosto em 30/09 às 9h (602) e setembro em 05/10 às 9h (620).
       O de **agosto** está na régua (contato **602**, `aguardando`) para sair
       às **9h de 30/09** se aprovado; o de **setembro** entra sozinho na
       sexta **02/10** às 9h e sai às **9h de 05/10** (segunda), se aprovado.
@@ -2922,7 +2924,8 @@ Conferido no banco em **22/09/2026**.
 - [x] ~~Decidir: monitorar Fatima Rino (3067) e o Bassetto?~~ **Bassetto
       sim, desde 02/10** (Vitor): acompanhamento das usinas e resumo do
       cliente modelo, pela obra do UNI AUTO POSTO. A Fatima continua fora.
-- [ ] **JÚNIOR BASSETTO = UNI AUTO POSTO — resumo de setembro no dia 05/10.**
+- [x] **JÚNIOR BASSETTO = UNI AUTO POSTO — resumo de setembro no dia 05/10.** Saiu
+      em 05/10 às 9h (621).
       ⚠️ **O Júnior é o dono do UNI AUTO POSTO.** As duas SolarEdge que o Vitor
       mandou do app ("Junior Bassetto" 105,40 kWp e "Junior Bassetto - Usina
       2" 129,60 kWp) são a **USINA 1 e a USINA 2 do posto**, já cadastradas
@@ -3077,7 +3080,9 @@ Conferido no banco em **22/09/2026**.
       funções do repositório, a IA de texto é da Anthropic (`config.ia_modelo`)
       e a OpenAI só aparece na transcrição; as funções que não estão no
       repositório não foram abertas para conferir.
-- [ ] **Quatro obras da etapa 6 em diante sem data de instalação** (armadilha 37;
+- [ ] **Obras da etapa 6 em diante sem data de instalação.** Conferido em 02/12:
+      restam duas, RODRIGO JUNCAL (4402) e o eletroposto do Bassetto (4674). O JORGE
+      NAKAZA ganhou 02/10 e a IGREJA, 19/10. Era assim (armadilha 37;
       eram seis em 16/10). Nenhuma tem a venda no DRE. A data é de quem
       acompanhou a obra; aqui fica o que o banco e os grupos mostram:
 
@@ -3150,7 +3155,8 @@ Conferido no banco em **22/09/2026**.
       (4695) e o Alessandro Taparo (4865) foram ativados às 8h28 — pela regra de
       um dia depois da ativação, a pesquisa deles sai no **sábado 24/10 às 10h**.
       Mudar é trocar o horário do cron para seg–sex (`0 13 * * 1-5`).
-- [ ] **Três obras entregues sem monitoramento** (levantado em 23/10): JORGE
+- [ ] **Obras entregues sem monitoramento.** Em 02/12 o JORGE NAKAZA e o Patrick já
+      estão ligados; falta o THALES (4695). Levantado em 23/10: JORGE
       NAKAZA (4846, **sem cidade** no cadastro), Patrick Weslley e Bruna (4872) e
       THALES MARIANO (4695). A simulação do vinculador não acha nenhuma no
       SolarView — as sugestões eram outras pessoas ("Jorge Luiz da Silva", "Bruna
@@ -3235,7 +3241,9 @@ Conferido no banco em **22/09/2026**.
       Os quatro clientes (4914, 4903, 4889, 4966) já leram o "instalação concluída"
       às 10:44–10:48; nada foi mandado de novo (o Vitor explicou à Dolores por áudio;
       os outros três, se for o caso, é à mão no grupo).
-- [ ] **JOSÉ VICENTE (4875) e EDILSON (3344) sem o aviso de agendamento**
+- [ ] **JOSÉ VICENTE (4875) e EDILSON (3344) sem o aviso de agendamento.** Em 02/12
+      o Edilson foi instalado (12/11) e está na 8. O José Vicente foi remarcado para
+      08/12 e está na Execução: conferir se ele leu a data nova. Era assim
       (armadilhas 47 e 48). **José Vicente:** a Isabela entrou no grupo às 14:12 de
       29/10; o cliente ainda não recebeu a mensagem da etapa (28/10) nem o
       agendamento de 17/11 — os dois saem pelo 📣 do card. **Edilson:** nem o
@@ -3244,7 +3252,8 @@ Conferido no banco em **22/09/2026**.
       (📣 → agendamento e CJP). Depois de mandar, a cópia tem de aparecer em
       `mensagens_recebidas` em segundos; se não aparecer, o `entrega-conferir`
       avisa a Lívia.
-- [ ] **Primeira rodada de verdade do `entrega-conferir`** (armadilha 47): ver
+- [x] **Primeira rodada de verdade do `entrega-conferir`.** Rodando: 175
+      conferências até 02/12, a última às 17h20. Não conferi se algum aviso foi falso. (armadilha 47): ver
       `entrega_conferida` enchendo e nenhum aviso falso nos primeiros dias.
 - [ ] **O aviso de "NPS com ressalva" à equipe pelo `notificar-grupo` nunca
       funcionou.** O `nps-resposta` chama com `{obra_id, titulo, texto}`, a função
