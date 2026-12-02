@@ -3523,8 +3523,8 @@ Conferido no banco em **22/09/2026**.
       claro sobre a necessidade de uma bateria com o triplo do preço"*. A reclamação é
       da venda. O aviso dela não foi mandado (a nota é de antes do gatilho): quem procura
       a cliente é decisão do Vitor. ⚠️ A régua dela segue: o pedido de indicação
-      (`d45_indica1`) está marcado para 07/01. Falta decidir se detrator recebe pedido
-      de indicação.
+      (`d45_indica1`) está marcado para 07/01. Falta decidir se quem deu nota abaixo de 9
+      recebe pedido de indicação (8 é neutro no NPS; detrator é de 0 a 6).
 - [ ] **39 obras sem `cliente_id`** (§4, "Obras"; armadilha 53). O monitoramento já não
       depende dele. Falta decidir: criar os clientes que faltam, juntando a obra a um
       cadastro que já exista quando for a mesma pessoa (conferir pelo telefone ou pelo
