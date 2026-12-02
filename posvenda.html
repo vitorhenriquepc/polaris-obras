@@ -2442,7 +2442,7 @@ function renderAutomacoes(){
      2) cliente esperando resposta no grupo (a escada da Isabela);
      3) indicação nova (pôr telefone, marcar contato, ou "não era indicação");
      4) o mesmo que a Lívia recebe às 8h (pendencias_posvenda): usina parada,
-        Google e brinde, mensagens sem tratar, cadastro.
+        Google e brinde, cadastro (as "mensagens sem tratar" saíram em 02/12).
    O número da aba e o selo do Painel (posvenda_selo) contam só 1 a 3.
    Se uma das leituras falhar, a tela diz qual — nunca "tudo em dia" por erro.
    A lista das 8h leva ~1,5 s no banco (medido em 16/10): vem em paralelo e fica
@@ -2601,9 +2601,8 @@ function renderHoje(){
       '<button class="stb" onclick="irPara(\'lista\',\'sem_nps\',\''+jsArg(x.contrato||x.cliente)+'\')">Ver ›</button>');
   });
   if(!b){
-    var nr=(P.respostas||[]).length;
-    if(nr) acomp+=hjLinha('💬', '<b>'+nr+' mensage'+(nr>1?'ns':'m')+' de clientes sem tratar</b> <span>· nos grupos, ainda não marcadas como tratadas</span>',
-      '<button class="stb" onclick="irPara(\'lista\',\'pendentes\')">Ver clientes ›</button>');
+    // "mensagens de clientes sem tratar" saiu em 02/12 (Vitor): quem cuida de cliente
+    // esperando resposta é a escada da Isabela, que já aparece no topo desta aba.
     if(n(P.sem_aniversario)) acomp+=hjLinha('🎂', '<b>'+n(P.sem_aniversario)+' cliente'+(n(P.sem_aniversario)>1?'s':'')+' sem data de aniversário</b>',
       '<button class="stb" onclick="irPara(\'lista\',\'sem_aniv\')">Ver ›</button>');
   }
