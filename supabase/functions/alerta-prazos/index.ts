@@ -28,7 +28,13 @@ Deno.serve(async (req: Request) => {
       return data?.valor ?? def;
     };
     const limiteDias = parseInt(await cfg('alerta_dias', '30'), 10);
-    const destinos = (await cfg('alerta_destinos', '')).split(',').map((s) => s.trim()).filter(Boolean);
+    // 02/12 (item 11): quem recebe é o PAPEL (equipe.resp_alertas), não um número
+    // chumbado: trocar a pessoa é trocar o papel no painel. A chave alerta_destinos
+    // fica de reserva para o dia em que ninguém estiver no papel (nada fica calado).
+    const { data: papel } = await admin.from('equipe').select('telefone')
+      .eq('ativo', true).eq('resp_alertas', true);
+    let destinos = (papel || []).map((e: any) => String(e.telefone || '').trim()).filter(Boolean);
+    if (!destinos.length) destinos = (await cfg('alerta_destinos', '')).split(',').map((s) => s.trim()).filter(Boolean);
     if (!destinos.length) return json({ error: 'Sem destinos configurados.' }, 500);
 
     // LISTA SEMPRE COMPLETA

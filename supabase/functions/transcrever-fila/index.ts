@@ -125,7 +125,12 @@ Deno.serve(async (req) => {
           `A OpenAI recusou a chamada (${detalheFalha}). O mais provável é que o *crédito pré-pago acabou*.\n\n` +
           `📬 ${count ?? 0} áudio(s) esperando na fila. Nada se perde — assim que recarregar, eles são transcritos.\n\n` +
           `Recarregue em: platform.openai.com → Billing`;
-        const destinos = (C.alerta_credito_destinos || '').split(',').map((s) => s.trim()).filter(Boolean);
+        // 02/12 (item 11): vai para os dois papéis (pós-venda e alertas), não para números
+        // chumbados; alerta_credito_destinos fica de reserva se ninguém estiver nos papéis
+        const { data: papeis } = await admin.from('equipe').select('telefone')
+          .eq('ativo', true).or('resp_posvenda.eq.true,resp_alertas.eq.true');
+        let destinos = [...new Set((papeis || []).map((e: any) => String(e.telefone || '').trim()).filter(Boolean))];
+        if (!destinos.length) destinos = (C.alerta_credito_destinos || '').split(',').map((s) => s.trim()).filter(Boolean);
         for (const d of destinos) {
           try {
             await fetch(`https://api.z-api.io/instances/${ZI}/token/${ZT}/send-text`, {

@@ -66,7 +66,9 @@ Deno.serve(async (req: Request) => {
 
     const fone = (t: string) => { let d = (t || '').replace(/\D/g, ''); if (d && d.length <= 11 && !d.startsWith('55')) d = '55' + d; return d; };
 
-    // Participantes: cliente + vendedor da obra + números fixos (config: grupo_fixos)
+    // Participantes: cliente + vendedor da obra + quem está nos papéis de pós-venda e de
+    // alertas (02/12, item 11: trocar a pessoa do papel troca quem entra nos grupos novos).
+    // A chave grupo_fixos (números) fica de reserva se ninguém estiver nos papéis.
     const phones = new Set<string>();
     phones.add(fone(obra.telefone));
 
@@ -75,8 +77,15 @@ Deno.serve(async (req: Request) => {
       if (vend?.telefone) { const f = fone(vend.telefone); if (f) phones.add(f); }
     }
 
-    const { data: cfg } = await admin.from('config').select('valor').eq('chave', 'grupo_fixos').maybeSingle();
-    (cfg?.valor || '').split(',').forEach((n: string) => { const f = fone(n); if (f) phones.add(f); });
+    const { data: papeis } = await admin.from('equipe').select('telefone')
+      .eq('ativo', true).or('resp_posvenda.eq.true,resp_alertas.eq.true');
+    const fixos = (papeis || []).map((e: any) => String(e.telefone || '')).filter(Boolean);
+    if (fixos.length) {
+      fixos.forEach((n: string) => { const f = fone(n); if (f) phones.add(f); });
+    } else {
+      const { data: cfg } = await admin.from('config').select('valor').eq('chave', 'grupo_fixos').maybeSingle();
+      (cfg?.valor || '').split(',').forEach((n: string) => { const f = fone(n); if (f) phones.add(f); });
+    }
 
     const groupName = `Polaris ☀️ ${obra.cliente}${obra.contrato ? ' #' + obra.contrato : ''}`;
     const base = `https://api.z-api.io/instances/${ZAPI_INSTANCE}/token/${ZAPI_TOKEN}`;
