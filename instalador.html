@@ -16,14 +16,14 @@ img,video,table{max-width:100%}
 --green:#3B8B3B; --green-l:#58B868; --gold:#F5A623;
 --bg:#0a1622; --card:#0f2233; --card2:#13293c;
 --border:#1d3850; --txt:#eaf2f8; --muted:#8fa6b8;
---vist:#F0904F; --manut:#6FA8DC;
+--vist:#F0904F; --manut:#6FA8DC; --entr:#B48ADE;
 --bg-grad:radial-gradient(1000px 500px at 80% -10%, #0c2740 0%, transparent 60%);
 }
 html[data-theme="light"]{
 --green:#2f7a2f; --green-l:#3B8B3B; --gold:#B8790A;
 --bg:#EEF1EC; --card:#FFFFFF; --card2:#F4F6F2;
 --border:#D5DDE3; --txt:#08243A; --muted:#5B7285;
---vist:#B4501A; --manut:#2F6DB0;
+--vist:#B4501A; --manut:#2F6DB0; --entr:#7B4FA8;
 --bg-grad:radial-gradient(1000px 500px at 80% -10%, #dbe7df 0%, transparent 60%);
 }
 body{font-family:'Manrope',system-ui,sans-serif;background:var(--bg-grad),var(--bg);
@@ -175,12 +175,18 @@ padding:1px 3px;margin-top:2px;font-weight:700;overflow:hidden;white-space:nowra
 .ob.vist .tipo{color:var(--vist)}
 .mes .ev.manut{background:rgba(111,168,220,.22);border-color:rgba(111,168,220,.6)}
 .mes .ev.vist{background:transparent;border:1px dashed var(--vist);color:var(--vist)}
+/* entrega do material no dia marcado (02/12): roxo, só na agenda geral */
+.ob.entr{background:var(--card2);border-left:4px solid var(--entr)}
+.ob.entr .tipo{color:var(--entr)}
+.ob.entr .alerta{color:#e0a33e;font-weight:700}
+.mes .ev.entr{background:transparent;border:1px solid var(--entr);color:var(--entr)}
 .leg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:11.5px;color:var(--muted);margin:-4px 0 12px}
 .leg span{display:inline-flex;align-items:center;gap:6px}
 .leg i{width:12px;height:12px;border-radius:3px;display:inline-block}
 .leg .sw-obra{background:rgba(59,139,59,.3);border:2px solid var(--green)}
 .leg .sw-manut{background:rgba(111,168,220,.25);border:2px solid var(--manut)}
 .leg .sw-vist{border:2px dashed var(--vist)}
+.leg .sw-entr{border:2px solid var(--entr)}
 
 @media(max-width:640px){
   .thumbs{gap:7px}
@@ -638,7 +644,7 @@ async function uploadAp(apId,inp){
 }
 
 /* ===== AGENDA ===== */
-var AG=[], VIST=[], GERAL=false, vMode='semana', vRef=new Date();
+var AG=[], VIST=[], ENTR=[], GERAL=false, vMode='semana', vRef=new Date();
 async function bootAgenda(){
   document.getElementById('topTit').textContent='Agenda';
   var r=await sb.rpc('get_agenda',{p_token:AGENDA});
@@ -647,6 +653,8 @@ async function bootAgenda(){
   AG = Array.isArray(d) ? d : (d.obras||[]);
   // a vistoria da concessionária vem só na agenda geral, a do escritório (Vitor, 29/10)
   VIST = (!Array.isArray(d) && d.vistorias) || [];
+  // a entrega do material também: só na agenda do escritório (02/12)
+  ENTR = (!Array.isArray(d) && d.entregas) || [];
   GERAL = !Array.isArray(d) && d.escopo==='geral';
   if(d && d.titulo) document.getElementById('topTit').textContent=d.titulo;
   renderAgenda();
@@ -668,10 +676,14 @@ function linkObra(o){return 'instalador.html?id='+encodeURIComponent(o.slug)+'&t
 /* A vistoria aparece no dia do prazo da concessionária: é nesse dia que, se ela
    não veio, alguém tem de cobrar. Não tem link: não há o que a equipe preencher. */
 function vistoriasDo(dia){var k=iso(dia);return VIST.filter(function(v){return v.cpfl_prazo_em===k;});}
+/* A entrega do material aparece no dia marcado no card da obra (02/12). Sem link: é aviso
+   para o escritório, não tarefa da equipe. */
+function entregasDo(dia){var k=iso(dia);return ENTR.filter(function(x){return x.entrega_material_em===k;});}
 function ehManut(o){return o.trilha==='manutencao';}
 function legendaHtml(){
   return '<div class="leg"><span><i class="sw-obra"></i>Obra</span><span><i class="sw-manut"></i>Manutenção</span>'
-    +(GERAL?'<span><i class="sw-vist"></i>Vistoria da CPFL, no dia do prazo</span>':'')+'</div>';
+    +(GERAL?'<span><i class="sw-vist"></i>Vistoria da CPFL, no dia do prazo</span>'
+            +'<span><i class="sw-entr"></i>Entrega do material</span>':'')+'</div>';
 }
 function renderAgenda(){
   var hoje=d0(new Date());
@@ -688,11 +700,11 @@ function renderAgenda(){
     var corpo='';
     for(var i=0;i<7;i++){
       var d=new Date(ini); d.setDate(d.getDate()+i);
-      var obs=obrasDo(d), vs=vistoriasDo(d);
+      var obs=obrasDo(d), vs=vistoriasDo(d), ens=entregasDo(d);
       corpo+='<div class="dia"><div class="dh '+(iso(d)===iso(hoje)?'hoje':'')+'">'
         +d.toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'2-digit'})
         +(iso(d)===iso(hoje)?' • HOJE':'')+'</div>';
-      if(!obs.length && !vs.length) corpo+='<div class="ob" style="opacity:.4;pointer-events:none">— sem obras —</div>';
+      if(!obs.length && !vs.length && !ens.length) corpo+='<div class="ob" style="opacity:.4;pointer-events:none">— sem obras —</div>';
       obs.forEach(function(o){
         var dd=diaDe(o,d);
         corpo+='<a class="ob'+(ehManut(o)?' manut':'')+'" href="'+linkObra(o)+'"><div class="tipo">'+(ehManut(o)?'Manutenção':'Obra')+'</div>'
@@ -711,6 +723,15 @@ function renderAgenda(){
           // pedida antes da instalação (05/11): a obra ainda está na Execução
           +(v.antes_da_instalacao&&v.data_instalacao?' • antes da instalação ('+ddmm(v.data_instalacao)+')':'')+'</div></div>';
       });
+      ens.forEach(function(x){
+        var passou=x.entrega_material_em<iso(hoje);
+        corpo+='<div class="ob entr"><div class="tipo">📦 Entrega do material</div>'
+          +'<b>'+(x.contrato?'#'+esc(x.contrato)+' ':'')+esc(x.cliente)+'</b>'
+          +(x.obs?'<div class="om">'+esc(x.obs)+'</div>':'')
+          +(passou&&x.ainda_esperando?'<div class="om alerta">a data passou e a obra ainda está em '+esc(x.etapa_nome||'compra/entrega')+': chegou?</div>'
+            :(x.data_instalacao?'<div class="om">instalação '+ddmm(x.data_instalacao)+'</div>':''))
+          +'</div>';
+      });
       corpo+='</div>';
     }
     document.getElementById('app').innerHTML=h+corpo;
@@ -724,7 +745,7 @@ function renderAgenda(){
     var d=new Date(inicio);
     for(var i=0;i<42;i++){
       var fora=d.getMonth()!==m;
-      var obs=obrasDo(d), vs=vistoriasDo(d);
+      var obs=obrasDo(d), vs=vistoriasDo(d), ens=entregasDo(d);
       corpo+='<div class="cel '+(fora?'fora':'')+' '+(iso(d)===iso(hoje)?'hoje':'')+'"><div class="n">'+d.getDate()+'</div>';
       obs.forEach(function(o){
         var dd=diaDe(o,d);
@@ -734,6 +755,10 @@ function renderAgenda(){
       vs.forEach(function(v){
         corpo+='<span class="ev vist" title="Vistoria '+esc(v.concessionaria||'CPFL')+' · prazo · '+esc(v.cliente)+'">⚡ '
           +esc(String(v.cliente||'').split(' ')[0])+'</span>';
+      });
+      ens.forEach(function(x){
+        corpo+='<span class="ev entr" title="Entrega do material · '+esc(x.cliente)+(x.obs?' · '+esc(x.obs):'')+'">📦 '
+          +esc(String(x.cliente||'').split(' ')[0])+'</span>';
       });
       corpo+='</div>';
       d.setDate(d.getDate()+1);

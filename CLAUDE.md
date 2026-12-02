@@ -961,11 +961,14 @@ renovação paga: diz que foi cortesia, lista **o que para de acontecer**
 do porte dele. Ainda não disparou para ninguém — o **primeiro vencimento é
 17/04/2027**.
 
-⚠️ **Esse aviso sai direto para o cliente, sem passar pela régua e sem a
-aprovação da Lívia.** Já era assim antes de 15/09; o que mudou é que agora a
-mensagem carrega preço e oferta. A equipe recebe o resumo no mesmo disparo,
-**depois** do cliente. Se for para exigir aprovação, a mudança é na
-`plano-vencimento` e é decisão do Vitor.
+**Desde 02/12 esse aviso passa pela aprovação** (Vitor: *"não pode enviar direto"*;
+`migrations/2026-12-02_fim_de_plano_pela_regua.sql`). A `plano-vencimento` (v7) põe o
+texto na régua como `aguardando`, no modelo `plano_vencimento` (de evento: o D-30 e o
+D-7 de cada contrato, e de novo a cada renovação). Ele aparece em Pós-venda › Régua,
+conta no selo e, aprovado, sai no disparo das 17h no grupo. Sem grupo, a régua não
+manda e a equipe recebe "avisar à mão". A assinatura é "Equipe Polaris Energia Solar",
+para o webhook não ler o aviso como resposta de gente. Até 02/12 ele saía direto ao
+cliente, com preço e oferta.
 
 `plano_contratos.desfecho` guarda **como** o contrato terminou —
 `renovou` · `nao_renovou` · nulo enquanto aberto. Antes disso, cortesia que
@@ -1057,12 +1060,14 @@ não pelo nome nem pelo número:
 | `resp_alertas` | Vitor | vencimento de plano |
 
 `definir_responsavel(equipe, funcao)` troca a pessoa (`is_admin()`), e
-`get_responsavel_posvenda()` diz quem são os dois. **Nenhuma das duas tem tela**
-— a troca é na mão, no banco.
+`get_responsavel_posvenda()` diz quem são os dois. A tela é **👥 Equipe ›
+Responsáveis**, no painel (02/12, item 11).
 
-⚠️ **Nem tudo segue o papel.** `alerta_destinos`, `alerta_credito_destinos` e
-`grupo_fixos` guardam **número**, e trocar a pessoa em `equipe` não muda
-nenhuma delas. Ver pendência no §10.
+**Desde 02/12 os avisos seguem o papel** (item 11): a `alerta-prazos` lê
+`resp_alertas`, e a `transcrever-fila` (crédito da OpenAI) e a `criar-grupo` (quem
+entra no grupo novo) leem `resp_posvenda` e `resp_alertas`. As chaves de número
+(`alerta_destinos`, `alerta_credito_destinos` e `grupo_fixos`) ficaram só de reserva,
+para quando ninguém estiver no papel. Quem recebia não mudou.
 
 **Uma pessoa, mais de um número** (14/10). `equipe.telefones_extra` guarda os
 outros números de quem escreve nos grupos — hoje o Jefferson (…1313 no
@@ -1237,9 +1242,9 @@ chegaram 2.336 mensagens de clientes:
 As 54 que deixavam o selo sempre aceso não tinham resposta de gente no grupo depois, e a
 Isabela já tinha avaliado 35. Saíram também as "mensagens sem tratar" da aba Hoje e do
 aviso das 8h: a `pendencias_posvenda` agora devolve `respostas` vazio. Quem cuida de
-cliente esperando resposta é a escada da Isabela. ⚠️ Três lugares do pós-venda ainda
-leem a mesma marcação (`lida_em`): a lista de clientes "com pendência", o "💬 N para
-tratar" e o "marcar tratada" da ficha. É pendência no §10.
+cliente esperando resposta é a escada da Isabela. Desde 02/12 (item 15) a lista de
+clientes, o selo e a ficha também contam as esperas abertas da escada ("⏳ esperando
+resposta"), e não mais a marcação `lida_em`.
 
 ### Indicações
 `indicacoes` — nova → contatada → visita → fechada/perdida, e **descartada**
@@ -1281,6 +1286,104 @@ não deixa indicação sem telefone avançar.
 **`indicacao_telefone(id, telefone)`** põe o número (aceita com ou sem 55,
 grava sem, como os de cliente) — botão "📞 Pôr telefone" na aba Hoje e no
 cartão da indicação.
+
+### O lote de 02/12
+Decisão do Vitor em 02/12 (*"pode fazer todas as melhorias maiores"*: os itens 2, 7 a
+16, 18, 19, 21 e 22; o 20 ele mandou tirar). Cada mudança de banco tem migração em
+`migrations/2026-12-02_*.sql`, com o porquê no cabeçalho. O que mudou e onde mora:
+
+- **Resumo do mês espera o número da usina (2).** O `resumo_mensal_obra` devolve
+  `ok: false` e `falta_geracao` quando uma usina do cliente está sem o mês. Antes
+  escrevia "0 kWh · R$ 0", como no resumo de outubro do Júnior. O `resumo-mensal` (v2)
+  avisa a pós-venda do que falta, e o resumo entra na régua na rodada seguinte ao
+  número entrar.
+- **OK do termo junto do relatório (7).** O `foto-obra` (v18) pede o *OK* logo depois
+  do relatório quando o termo não foi assinado, e abre a janela do aceite. O gatilho da
+  etapa 8 só abre a janela se o relatório já saiu (armadilha 21). Foi fechada a janela
+  de 4 obras sem relatório (5042, 4985, 4975 e 3344). Sem lembrete depois.
+- **Privado da Isabela (8).** O webhook (v7) grava quem escreve direto para o número
+  da Isabela. Se o telefone é de obra (`obra_por_fone`, com ou sem o 9), entra na obra
+  com `grupo_id` = o telefone e segue a escada como no grupo. Telefone da equipe é
+  ignorado. Número desconhecido vai para `contato_privado` e avisa a pós-venda, um aviso
+  por número a cada 24 h e no máximo `privado_aviso_max_dia` por dia. A resposta da
+  equipe fecha só a espera da **mesma** conversa. A mensagem que a Z-API diz ter saído
+  pela API (`fromApi`, gravado em `mensagens_recebidas.via_api`) conta como automática
+  mesmo sem a assinatura.
+- **Senha escondida (9).** `mascarar_credenciais(texto)` troca só o valor ("Senha:
+  ***", e o login da mesma mensagem). O gatilho roda no insert e no update (a
+  transcrição do áudio chega depois). 12 mensagens antigas corrigidas e anotadas em
+  `mensagem_mascarada`.
+- **A Isabela sugere a resposta (10).** Junto do aviso ao vendedor ou à pós-venda vai
+  uma segunda mensagem com a sugestão, para a pessoa conferir e mandar ela mesma. Nada
+  vai ao cliente (regra 3.5). A sugestão só pode usar `atendimento_fatos(obra)` e a
+  conversa: número que não está em nenhum dos dois derruba a sugestão (regra 3.1). O tom
+  vem de `atendimento_respostas_parecidas` (respostas da equipe a perguntas parecidas,
+  180 dias). O modelo é `atendimento_sugestao_modelo`, separado da triagem
+  (`ia_modelo`). Ele foi escolhido em três simulações sem enviar nada. O modelo da
+  triagem dava "boa noite" às 9h e prometia o que ninguém prometeu. No intermediário, o
+  raciocínio contava no `max_tokens` e cortava 4 de 11 sugestões. O maior, em esforço
+  baixo, entregou as 10 inteiras. A aba Hoje mostra a sugestão na espera, com "📋 Copiar".
+- **Avisos pelo papel (11).** Ver "Quem recebe o quê", acima.
+- **Código das funções no repositório (12).** 35 edge functions que só existiam
+  publicadas entraram em `supabase/functions/`, conferidas sem segredo no código.
+- **NPS só de segunda a sexta (13).** O cron `nps-envio-v2-diario` passou a `0 13 * * 1-5`.
+- **Lista do pós-venda pela obra ativa (14).** Quem é cliente do pós-venda é
+  `obra_no_posvenda(obra)`, e não mais `etapa_numero >= 8`. Entraram Tays, UNI AUTO
+  POSTO, Fatima e Bruno (ativos 90 → 94). Cada cliente traz `pede_nps` e
+  `pede_aniversario`.
+- **"Esperando resposta" no lugar do "para tratar" (15).** A lista de clientes, o selo
+  e a visão "Precisam de você" contam as esperas abertas da escada da Isabela, e não
+  mais as mensagens com `lida_em` vazio (eram 54, viraram 2).
+- **Fim de plano pela aprovação (16).** Ver "Fim da cortesia", acima.
+- **Página do cliente de obra cancelada (18).** O `get_acompanhamento` devolve só
+  `{encerrado: true}`. A página diz *"Este acompanhamento não está mais disponível"*,
+  sem a palavra "cancelada".
+- **Apagar só administrador (19).** São 41 regras restritivas `apagar_so_admin`, que se
+  somam com AND às regras `ALL` (armadilha 8). A `auditoria_exclusao` guarda a cópia do
+  que for apagado em 15 tabelas de dinheiro e de histórico, por qualquer caminho, e só
+  administrador a lê. Parcelas e lançamentos do DRE continuam apagáveis pelo financeiro,
+  com cópia.
+- **Usinas (21), as quatro propostas de 14/11:**
+  - **"🔄 Conferir agora"**, na aba Usinas (`usina_conferir_agora()`), pede o "voltou?"
+    na hora, uma vez a cada 5 minutos. O token do cron não sai do banco.
+  - **"📉 Quedas de comunicação nos últimos 90 dias"** (`usina_quedas(dias)`) mostra
+    quem cai mais e quanto tempo leva para voltar. Monta as quedas das leituras, sem
+    tabela nova. Em 02/12 eram 211 quedas, metade voltou em até 7 h e 94% em até 48 h.
+    Não houve leitura de 25/11 a 01/12, e a queda que atravessa esses dias parece mais
+    longa.
+  - **O dado de hoje de quem está sem comunicar:** o "voltou?" (`usina-status` v7) lê
+    a geração do dia e grava em `usinas.geracao_hoje_*`. O cartão diz *"mas o dado de
+    hoje está chegando"* quando a queda começou antes de hoje. Ver armadilha 51.
+  - **A página do cliente** mostra *"última conferência hoje às 15:45"* (só a hora,
+    nunca o estado da usina) para obra ligada com usina no SolarView.
+- **Clima por lugar (22).** A usina sem grupo da própria cidade é comparada com ela
+  mesma pelo sol do lugar (`radiacao_dia`): `base_usada = 'sol_local'`. A
+  `queda_geracao` tira o dia nublado no lugar da usina. Só mudaram as usinas fora de
+  Araçatuba, e nenhum alerta.
+
+Pedidos novos do mesmo dia (Vitor):
+
+- **A agenda abre direto.** No painel, o 📅 mostra **"Abrir ↗"** ao lado do **"📋
+  Copiar link"**, na agenda geral e na de cada equipe. A equipe sem link ganha um na
+  hora e a aba abre já com ele.
+- **Entrega do material na agenda.** `obras.entrega_material_em` e
+  `entrega_material_obs` (até 160 caracteres) ficam no bloco "Agenda e equipe" do card
+  (não aparecem na manutenção). O cartão do quadro e a lista mostram *"📦 Entrega
+  05/12"* até a obra chegar à Execução. Quando a data passa, o selo fica amarelo:
+  *"Entrega era 01/12 · chegou?"*. A agenda geral mostra a entrega no dia, em roxo, e a
+  de cada equipe não mostra. Ninguém é avisado. A data passa pela trava de datas
+  impossíveis (armadilha 52).
+- **Fast Track e travas: proposta, nada aplicado.** O desenho e as quatro decisões
+  estão em https://claude.ai/artifact/9H8G2xJoT7AwfRLHhpBSiX. Os números que a
+  sustentam (02/12):
+  - 69 das 94 vendas de 12 meses têm até 7,5 kWp;
+  - 21 das 40 entradas na "Entrega do Material" em 240 dias pularam a "Compra", e quem
+    pula não lê a mensagem das etapas do meio;
+  - as travas foram usadas 3 vezes, todas em 27/07.
+
+  "Fast Track" é o art. 73-A, III da REN 1.000 (REN 1.098/2024), não a Lei 14.300. Ele
+  dispensa só a análise de inversão de fluxo, e o orçamento de conexão continua em 15
+  dias.
 
 ---
 
@@ -1359,6 +1462,12 @@ cartão da indicação.
 | `obras_cobranca_fotos()` | quem a `cobranca-fotos` (8h, seg–sáb) cobra no grupo da equipe: obra **com data de instalação** já passada, faltando foto obrigatória, no máximo 2 avisos. Vale na execução (6–7; 2–3 na manutenção) e, desde 16/10, por **30 dias depois da ativação** (`cobranca_fotos_dias_pos_ativacao`) — a TANAKA foi ativada com 0 de 11 fotos e a cobrança tinha parado |
 | `trava_datas_obra()` (gatilho `trg_datas_obra`) | recusa em `obras` data antes de 2020 ou a mais de 3 anos de hoje nos campos digitados (fechamento, instalação, término, conclusão, vistoria, trava). Só confere o campo que **mudou**. Mensagem: *"Data impossível em data de instalação: 01/01/0001. Confira o ano."* |
 | `usinas_saude()` · `usina_saude(usina)` | **a saúde da usina** (só equipe). Por dia: descarta dia nublado **no lugar da usina** (`radiacao_dia`, Open-Meteo), compara com a **mediana das outras usinas naquele dia** e devolve `nivel` + `estado` + `projeto` + uma `frase` pronta. Sem comunicação é eixo próprio (`sem_sinal`), nunca "atenção"; <70% é "geração muito abaixo do esperado"; "crítico" só comunicando e sem gerar em dia de sol. **Não usa `fator_local`** de propósito. Lê `plano_visita.corrige_geracao` e `usinas.patamar_desde` para o antes × depois da correção |
+| `usina_conferir_agora()` | o "🔄 Conferir agora" da aba Usinas: pede o "voltou?" ao `usina-status` (só registra a volta e o dado de hoje, nunca queda nova nem alerta). Uma vez a cada 5 minutos; o token do cron não sai do banco (02/12) |
+| `usina_quedas(dias)` | as quedas de comunicação de cada usina, montadas das leituras do SolarView: quantas, a mediana até voltar, a mais longa, se está em curso. Não conta a queda que começa num dia de `desliga_dias_semana` (02/12) |
+| `obra_por_fone(fone)` · `contato_privado_registrar(...)` | a obra de quem escreveu no privado da Isabela, pelo telefone (com ou sem o 9) · o número desconhecido que escreveu no privado, um registro por número (02/12) |
+| `atendimento_fatos(obra)` · `atendimento_respostas_parecidas(texto, obra, limite)` | o que a sugestão de resposta pode afirmar (etapa, prazo, datas, relatório, link, usinas) · como a equipe respondeu perguntas parecidas em outros grupos (180 dias). Só service_role (02/12) |
+| `mascarar_credenciais(texto)` | esconde só o valor da senha (e o login da mesma mensagem), sem apagar a conversa; o gatilho `mascara_credencial` usa no insert e no update (02/12) |
+| `obra_no_posvenda(obra)` | quem é cliente do pós-venda: chegou na última etapa da trilha, não foi cancelada, não é a obra da visita do plano, e a manutenção só conta se o cliente não tiver outra obra ativa (02/12) |
 
 ---
 
@@ -1372,7 +1481,8 @@ cartão da indicação.
 **07h10 sol e chuva de cada usina + bandeira da ANEEL** (`radiacao-diaria`, todo dia) ·
 **09h resumo do mês do cliente modelo** (`resumo-mensal`, seg–sex: enfileira a partir do dia 2, envia o aprovado no dia 5 ou no próximo dia útil) ·
 **9h aviso de autoleitura no dia · 18h aviso da véspera** (seg–sex) ·
-9h aviso de vencimento de plano, D-30 e D-7 (seg–sex) ·
+9h aviso de vencimento de plano, D-30 e D-7, **na régua para aprovar** (seg–sex; desde 02/12 sai às 17h, depois de aprovado) ·
+**10h pesquisa de satisfação (NPS), seg–sex** (`nps-envio-v2-diario`; era todo dia até 02/12) ·
 **a cada 10 min, das 8h às 20h50: a mensagem chegou ao grupo?** (`entrega-conferir` → `resp_posvenda`, todo dia; armadilha 47) ·
 **09h20/13h20/16h20 tira da régua o aviso de usina que voltou** (`regua-usina-voltou`, todo dia; §4, "Usina sem internet") ·
 **de hora em hora, das 8h45 às 18h45: o "voltou?" do SolarView** (`usina-status-volta`, todo dia; só registra a volta, sem alerta; §4, "A causa é da queda") ·
@@ -1455,6 +1565,9 @@ Prefira criar parâmetro a chumbar número no código.
 | `usina_instavel_quedas_14d` | 3 | quedas em 14 dias para a usina entrar em "📶 conexão instável" no aviso das 8h de segunda e na aba Hoje (a que começa num dia de `desliga_dias_semana` não conta) |
 | `usina_volta_hora_ini` · `usina_volta_hora_fim` | 8 · 19 | a janela do "voltou?" do `usina-status` (cron `usina-status-volta`, às :45). Fora dela ele não faz nada |
 | `usina_status_conferido_em` | carimbo | a última vez que o status do SolarView foi conferido (leitura completa ou "voltou?"); a aba Usinas mostra e fica laranja depois de 3 h no meio do dia |
+| `usina_conferir_pedido_em` | carimbo | o último "Conferir agora" pedido pela tela; segura o segundo pedido por 2 minutos (02/12) |
+| `privado_ativo` · `privado_desconhecido_aviso` · `privado_aviso_max_dia` | 1 · 1 · 10 | o webhook lê o privado da Isabela · avisa a pós-venda de número desconhecido · no máximo esse tanto de avisos por dia (02/12) |
+| `atendimento_sugestao_ativa` · `atendimento_sugestao_modelo` | 1 · o maior modelo | a sugestão de resposta junto do aviso da escada; o modelo é separado do `ia_modelo` da triagem (02/12) |
 
 ⚠️ A `config` tem RLS: a tela só enxerga `agenda_token`, `grupo_fixos`,
 `iptu_envio_ativo` e `provisao_posvenda_desde`. Chave nova que a tela
@@ -1554,6 +1667,13 @@ número. O `perf_ratio` já está calibrado (0,78); o `economia_por_kwh` não.
    `extrato_movimentos`, `obra_financeiro`, `cartao_faturas`. Não é que o
    sistema esteja errado: ele é permissivo por padrão, e apertar cada uma é
    decisão do Vitor, não varredura automática.
+
+   **Decidido em 02/12** (item 19, *"resolva da melhor forma"*): uma regra
+   **restritiva** `apagar_so_admin` (FOR DELETE, `is_admin()`) em 41 tabelas. A
+   restritiva soma com AND, então o `ALL` continua valendo para ler e gravar, e não
+   precisou de `drop policy` (armadilha 32). A `auditoria_exclusao` guarda a cópia do
+   que for apagado em 15 tabelas. Parcelas e lançamentos do DRE ficaram de fora: o
+   financeiro apaga e regrava como parte do trabalho, e a cópia fica.
 9. **RLS com policy só de leitura devolve sucesso sem gravar.** O `update` não
    altera nada e o PostgREST não acusa erro. Foi o bug do interruptor da régua.
    Hoje 17 tabelas têm esse formato, mas nenhuma tela grava direto nelas
@@ -2459,6 +2579,22 @@ número. O `perf_ratio` já está calibrado (0,78); o `economia_por_kwh` não.
     `resolver-grupos-lote` com `{"so_status": true}` e o `cron_token`. Ela só lê e
     devolve o `/status` da Z-API.
 
+51. **A API do SolarView quer a data sem hífen, e com hífen devolve vazio sem
+    erro.** A primeira versão do "dado de hoje" (`usina-status` v6, 02/12) mandava
+    `2026-12-02`, e as 11 usinas sem comunicar voltaram sem dado nenhum. A leitura
+    que falhava caía num `if (!r.ok) continue` e passava calada. As outras funções
+    mandam `20261202` (`ymd()` no `solarview-diario`). Foi pego porque o teste ganhou
+    uma usina de controle, operando, que tinha de voltar com número: na v7 a Zuleica
+    voltou com 13,5 kWh e a Fundadores com 68,1. Hoje a resposta conta
+    `falhas_leitura`. **Leitura que pode voltar vazia precisa de um controle que
+    prove que ela sabe voltar cheia.**
+
+52. **Gatilho com `UPDATE OF <colunas>` não vê coluna nova.** O `trg_datas_obra`
+    só dispara quando muda uma das datas da lista. Pôr a data da entrega do material
+    dentro da `trava_datas_obra` não bastou: na simulação de 02/12, 01/01/0001 passou
+    calado. Corrigido com `create or replace trigger` e a coluna na lista. **Antes de
+    contar com uma trava para uma coluna nova, leia o `pg_get_triggerdef`.**
+
 ---
 
 ## 10. Estado e pendências
@@ -2626,11 +2762,12 @@ Conferido no banco em **22/09/2026**.
       A obra saiu de "sem dado" para **62.657 kWh · R$ 49.925 · 82% de
       desempenho · 11 meses**, e as duas usinas estão em **normal · gerando
       normalmente** desde a rodada do `usina-status` de 22/09.
-- [ ] **Decidir se o aviso de fim de cortesia passa por aprovação humana.**
-      A `plano-vencimento` envia direto ao cliente às 9h, e agora com preço e
-      oferta dentro. Tem folga para decidir: o primeiro vencimento é
-      **17/04/2027**, e nenhum contrato tem `aviso_30_em` preenchido.
-- [ ] **Tirar o número chumbado de três chaves da `config`.** A decisão do
+- [x] ~~**Decidir se o aviso de fim de cortesia passa por aprovação humana.**~~
+      **Passa, desde 02/12** (Vitor: *"não pode enviar direto"*; §4, "Fim da
+      cortesia"). O primeiro vencimento é 17/04/2027.
+- [x] ~~**Tirar o número chumbado de três chaves da `config`.**~~ **Feito em 02/12**
+      (item 11): as três funções leem o papel, e as chaves ficaram de reserva. O que
+      estava escrito: A decisão do
       Vitor é endereçar por **papel**, para que trocar a pessoa do pós-venda
       seja só trocar o número. O aviso de vínculo já faz isso
       (`solarview-vincular` → `resp_posvenda`), e também a `conferencia-diaria`,
@@ -2641,9 +2778,8 @@ Conferido no banco em **22/09/2026**.
       **não muda essas três**. Nenhuma função do banco e nenhuma tela as lê —
       só edge function (`alerta-prazos` lê `alerta_destinos`). Mudar quem
       recebe alerta é decisão do Vitor, não varredura.
-- [ ] **Não existe tela para trocar o responsável.** `definir_responsavel(equipe,
-      funcao)` existe, é `is_admin()` e funciona — mas nenhuma tela chama.
-      Hoje a troca só acontece pelo banco, na mão.
+- [x] ~~**Não existe tela para trocar o responsável.**~~ **Existe desde 02/12:**
+      👥 Equipe › Responsáveis, no painel (`definir_responsavel`, só administrador).
 - [x] ~~Duas mensagens de `geracao_baixa` paradas desde 18/09 e já vencidas.~~
       **Recusadas em 22/09.** Jaqueline (78%) e Marcia (75%), `caiu = false`
       nas duas quatro dias depois de escritas. Nada foi apagado: as linhas
@@ -2729,7 +2865,8 @@ Conferido no banco em **22/09/2026**.
       A **Jaqueline (Guarulhos) saiu da lista**: com a radiação de Guarulhos
       (Open-Meteo, 3,36 kWh/m²/dia em setembro contra 4,62 em Araçatuba) ela
       rende **88–93%** do típico; os "67% das vizinhas" eram o céu de lá.
-- [ ] **Vistorias abertas depois do conserto de 30/09 (armadilha 30).** Nada
+- [x] **Vistorias abertas depois do conserto de 30/09 (armadilha 30).** Conferido em
+      02/12: as quatro obras (4143, 4750, 4808 e 4402) estão na etapa 8. Nada
       foi enviado nem mudado nelas — é decisão de quem acompanha:
       **JACIR ZATT (4143)** solicitada 24/09, prazo **01/10**, e o cliente
       nunca recebeu o aviso com data (a `cpfl_texto` estava quebrada);
@@ -2755,7 +2892,8 @@ Conferido no banco em **22/09/2026**.
       **VANESSA AMORIM (4808)** e **RODRIGO JUNCAL (4402)** estão na 7 pelo
       instalador (29/09 e 28/09) **sem data** — quando a Lívia preencher,
       sai a mensagem da vistoria, uma só.
-- [ ] **Resumo mensal do cliente modelo (GILBERTO) — primeiro envio.**
+- [x] **Resumo mensal do cliente modelo (GILBERTO) — primeiro envio.** Saiu:
+      agosto em 30/09 às 9h (602) e setembro em 05/10 às 9h (620).
       O de **agosto** está na régua (contato **602**, `aguardando`) para sair
       às **9h de 30/09** se aprovado; o de **setembro** entra sozinho na
       sexta **02/10** às 9h e sai às **9h de 05/10** (segunda), se aprovado.
@@ -2786,7 +2924,8 @@ Conferido no banco em **22/09/2026**.
 - [x] ~~Decidir: monitorar Fatima Rino (3067) e o Bassetto?~~ **Bassetto
       sim, desde 02/10** (Vitor): acompanhamento das usinas e resumo do
       cliente modelo, pela obra do UNI AUTO POSTO. A Fatima continua fora.
-- [ ] **JÚNIOR BASSETTO = UNI AUTO POSTO — resumo de setembro no dia 05/10.**
+- [x] **JÚNIOR BASSETTO = UNI AUTO POSTO — resumo de setembro no dia 05/10.** Saiu
+      em 05/10 às 9h (621).
       ⚠️ **O Júnior é o dono do UNI AUTO POSTO.** As duas SolarEdge que o Vitor
       mandou do app ("Junior Bassetto" 105,40 kWp e "Junior Bassetto - Usina
       2" 129,60 kWp) são a **USINA 1 e a USINA 2 do posto**, já cadastradas
@@ -2850,7 +2989,9 @@ Conferido no banco em **22/09/2026**.
       a obra **não tem grupo de WhatsApp do cliente**, então o cliente nunca
       recebeu nada — a versão errada foi só para o grupo do instalador.
       Foi também o primeiro envio real da `enviar-os` nova pela Z-API.
-- [ ] **Um ponto de clima só, e vizinhança num balde único.** Enquanto
+- [x] ~~**Um ponto de clima só, e vizinhança num balde único.**~~ **Resolvido em
+      02/12** (item 22): a usina sem grupo da cidade é comparada pelo sol do
+      próprio lugar (`sol_local`, §4, "O lote de 02/12"). O que estava escrito: Enquanto
       `clima_dia` tiver apenas Araçatuba e `v_indice_regiao` juntar 18 cidades
       em `regiao`, todo aviso de geração baixa fora do interior nasce com
       ressalva. O caminho é uma coluna de cidade em `clima_dia` + uma chamada
@@ -2880,7 +3021,8 @@ Conferido no banco em **22/09/2026**.
       foram retirados — só que foram marcados junto com a escolha. Se importar,
       é perguntar a quem entregou e registrar a data certa. Não é urgente: a
       tela já não finge que sabe.
-- [ ] **A Lista do pós-venda ainda corta em `etapa_numero >= 8`.** A tela de
+- [x] ~~**A Lista do pós-venda ainda corta em `etapa_numero >= 8`.**~~ **Feito em
+      02/12** (item 14, `obra_no_posvenda`). O que estava escrito: A tela de
       Brinde e Google já saiu dela, mas "Clientes ativos", "Sem NPS" e os
       cartões continuam sem as obras de manutenção (Tays, UNI AUTO POSTO,
       Bassetto, Fatima). O certo seria `obra_ativa()` (§6). Mexer muda os
@@ -2938,7 +3080,14 @@ Conferido no banco em **22/09/2026**.
       funções do repositório, a IA de texto é da Anthropic (`config.ia_modelo`)
       e a OpenAI só aparece na transcrição; as funções que não estão no
       repositório não foram abertas para conferir.
-- [ ] **Quatro obras da etapa 6 em diante sem data de instalação** (armadilha 37;
+- [x] **Obras da etapa 6 em diante sem data de instalação.** **Gravado em 02/12, a pedido
+      do Vitor:** 20/10 para as duas, sem mensagem
+      (`migrations/2026-12-02_datas_de_instalacao_4402_4674.sql`). A venda delas entrou
+      no DRE de outubro (R$ 14.300 e R$ 150.000, mais o custo da ficha do eletroposto,
+      R$ 9.386,01). O 4402 foi ativado em 01/10: a data fica depois da ativação, e foi a
+      que o Vitor pediu. Conferido em 02/12:
+      restam duas, RODRIGO JUNCAL (4402) e o eletroposto do Bassetto (4674). O JORGE
+      NAKAZA ganhou 02/10 e a IGREJA, 19/10. Era assim (armadilha 37;
       eram seis em 16/10). Nenhuma tem a venda no DRE. A data é de quem
       acompanhou a obra; aqui fica o que o banco e os grupos mostram:
 
@@ -2979,7 +3128,9 @@ Conferido no banco em **22/09/2026**.
       **Araçatuba** no SolarView, e a obra em **Lins**: a trava de cidade do
       vinculador (armadilha 27) segura. Se for ela, é pôr "4750" no nome da usina
       no SolarView que o vinculador liga na rodada das 10h40.
-- [ ] **RENATO WATANABE (4582) saiu das mensagens automáticas por engano —
+- [x] **Decidido em 02/12 (Vitor): o RENATO (4582) e o JOAO RILLO (4220) ficam fora das
+      mensagens** ("não estamos fazendo acompanhamento dele"). Ninguém clica em "desfazer
+      saída". O que estava escrito: **RENATO WATANABE (4582) saiu das mensagens automáticas por engano —
       duas vezes.** Em 14/08 ele escreveu *"Vou sair daqui a pouco"* e em 18/09
       *"Hoje vou sair"* / *"Tenho compromisso"* (avisando que não estaria em casa
       quando a equipe fosse), a IA do webhook leu as duas como `sair` e o
@@ -3004,19 +3155,23 @@ Conferido no banco em **22/09/2026**.
       26/10 em diante — o d30 e o d45 venceram); o JOAO RILLO volta sem mexer na
       régua (o d365 dele nunca foi cancelado). Os dois mantêm a autorização
       original. Ensaiado no Postgres descartável com as linhas reais (24 casos).
-- [ ] **O NPS sai no fim de semana.** O cron `nps-envio-v2` roda todo dia às 10h:
+- [x] ~~**O NPS sai no fim de semana.**~~ **Só de segunda a sexta desde 02/12**
+      (item 13). O que estava escrito: O cron `nps-envio-v2` roda todo dia às 10h:
       a TANAKA recebeu a pesquisa no sábado 17/10. Contra "fim de semana,
       mensagem para cliente não" (§6). Decisão do Vitor. ⚠️ Em 23/10 o THALES
       (4695) e o Alessandro Taparo (4865) foram ativados às 8h28 — pela regra de
       um dia depois da ativação, a pesquisa deles sai no **sábado 24/10 às 10h**.
       Mudar é trocar o horário do cron para seg–sex (`0 13 * * 1-5`).
-- [ ] **Três obras entregues sem monitoramento** (levantado em 23/10): JORGE
+- [ ] **Obras entregues sem monitoramento.** Em 02/12 o JORGE NAKAZA e o Patrick já
+      estão ligados; falta o THALES (4695). Levantado em 23/10: JORGE
       NAKAZA (4846, **sem cidade** no cadastro), Patrick Weslley e Bruna (4872) e
       THALES MARIANO (4695). A simulação do vinculador não acha nenhuma no
       SolarView — as sugestões eram outras pessoas ("Jorge Luiz da Silva", "Bruna
       Lisa da Silva") e o THALES não tem nada parecido. É cadastrar a usina lá com
       o **número do contrato no nome** (como a TANAKA) que a rodada das 10h40 liga.
-- [ ] **O termo de aceite pedido na ativação nunca é cobrado.**
+- [x] ~~**O termo de aceite pedido na ativação nunca é cobrado.**~~ **No ar desde
+      02/12** (item 7): o `foto-obra` v18 pede o OK junto do relatório, e a janela só
+      abre com relatório. O que estava escrito:
       `trg_marcar_aceite_pedido` carimba `aceite_pedido_em` quando a obra chega
       na 8, e `obras_para_cobrar_aceite()` diz quem cobrar em 3 e 7 dias — mas
       **nada chama essa função** (nenhum cron, nenhuma edge function). Em 16/10:
@@ -3093,7 +3248,10 @@ Conferido no banco em **22/09/2026**.
       Os quatro clientes (4914, 4903, 4889, 4966) já leram o "instalação concluída"
       às 10:44–10:48; nada foi mandado de novo (o Vitor explicou à Dolores por áudio;
       os outros três, se for o caso, é à mão no grupo).
-- [ ] **JOSÉ VICENTE (4875) e EDILSON (3344) sem o aviso de agendamento**
+- [x] **JOSÉ VICENTE (4875) e EDILSON (3344) sem o aviso de agendamento.** O José
+      Vicente já foi avisado (Vitor, 02/12). Em 02/12
+      o Edilson foi instalado (12/11) e está na 8. O José Vicente foi remarcado para
+      08/12 e está na Execução: conferir se ele leu a data nova. Era assim
       (armadilhas 47 e 48). **José Vicente:** a Isabela entrou no grupo às 14:12 de
       29/10; o cliente ainda não recebeu a mensagem da etapa (28/10) nem o
       agendamento de 17/11 — os dois saem pelo 📣 do card. **Edilson:** nem o
@@ -3102,20 +3260,22 @@ Conferido no banco em **22/09/2026**.
       (📣 → agendamento e CJP). Depois de mandar, a cópia tem de aparecer em
       `mensagens_recebidas` em segundos; se não aparecer, o `entrega-conferir`
       avisa a Lívia.
-- [ ] **Primeira rodada de verdade do `entrega-conferir`** (armadilha 47): ver
+- [x] **Primeira rodada de verdade do `entrega-conferir`.** Rodando: 175
+      conferências até 02/12, a última às 17h20. Não conferi se algum aviso foi falso. (armadilha 47): ver
       `entrega_conferida` enchendo e nenhum aviso falso nos primeiros dias.
 - [ ] **O aviso de "NPS com ressalva" à equipe pelo `notificar-grupo` nunca
       funcionou.** O `nps-resposta` chama com `{obra_id, titulo, texto}`, a função
       espera `{grupo_id, message}` (e confere `is_autorizado` com a service role):
       volta erro e o `try` cala. Achado em 29/10, não mexido. Conferir se a equipe
       fica sabendo por outro caminho antes de consertar.
-- [ ] **Proposta de agenda e prioridade no quadro** (pedido do Vitor, 29/10):
+- [x] **Proposta de agenda e prioridade no quadro** (pedido do Vitor, 29/10):
       página privada com a pesquisa, os números e sete propostas —
       https://claude.ai/artifact/M4aXiH7nzErA6WGYzmwBdL. **O Vitor escolheu a 1, a 2
       e a 3, com a vistoria só na agenda do escritório** (29/10; §4, "O quadro na
       ordem da data"). Ficam para decidir a 4 (anotar o dia em que a CPFL veio), a 5
       (lista "Para agendar"), a 6 (rotina de 15 minutos, que pede guardar cada
-      remarcação) e a 7 (agenda assinada no celular). Obra de vários dias continua
+      remarcação) e a 7 (agenda assinada no celular). **As quatro saíram** (Vitor,
+      02/12: *"tirar a opção 20"*). Obra de vários dias continua
       aparecendo no fim de semana e no feriado (ninguém pediu para mudar).
       Achados do dia: a CJP tem obra em todo dia útil até 13/11 (o primeiro livre
       é 16/11); a **#4875** estava na Execução **sem data** com contrato até 23/11
@@ -3161,15 +3321,18 @@ Conferido no banco em **22/09/2026**.
       Bernardo do GILBERTO (desde o feriado de 20/11; ele costuma desligar em
       feriado e fim de semana). O JACIR e a CLAUDIA têm aviso de internet
       esperando aprovação desde 16/11 e 19/11.
-- [ ] **Usinas: as quatro propostas da pesquisa de 14/11, para o Vitor decidir.**
+- [x] **Usinas: as quatro propostas da pesquisa de 14/11 estão no ar desde 02/12**
+      (item 21; §4, "O lote de 02/12"). Eram:
       (1) Mostrar ao cliente a "última atualização" na página dele. (2) Um botão
       "conferir agora" na ficha da usina. (3) Guardar cada queda como ocorrência
       (início, fim, causa e aviso), o que daria o tempo médio para resolver e a
       lista de quem cai mais. (4) Ler a geração do dia das usinas sem comunicar,
       para ver o dado chegando antes de o status mudar.
-- [ ] **Mensagem no privado da Isabela não é lida.** O webhook só grava grupo;
-      cliente que escreve direto para o número da Isabela fica fora da escada.
-- [ ] **Senha de cliente gravada em texto puro.** Em 14/10, **20 mensagens em
+- [x] ~~**Mensagem no privado da Isabela não é lida.**~~ **Lida desde 02/12**
+      (item 8, webhook v7). Falta ver a primeira mensagem de verdade no privado.
+- [x] ~~**Senha de cliente gravada em texto puro.**~~ **Escondida desde 02/12**
+      (item 9): "senha: ***" no texto e na transcrição, 12 mensagens corrigidas. A
+      senha continua no WhatsApp do grupo. O que estava escrito: Em 14/10, **20 mensagens em
       16 grupos** de `mensagens_recebidas` traziam login e senha (CPFL, app do
       inversor) que o cliente mandou no grupo. A Isabela já mascara antes de
       mandar para a IA e para os avisos; o que está gravado continua aberto.
@@ -3189,20 +3352,40 @@ Conferido no banco em **22/09/2026**.
       represadas). A volta para 15 está agendada para 09/12.
 - [ ] **Avisos da equipe de 02/12 cedo** (conferência, pendências, prazos e cobrança
       de fotos da CJP) não saíram por causa do bloqueio. Mandar ou não é decisão do Vitor.
-- [ ] **Autoleitura:**
-      - a TAYS (rancho) não tem nenhuma leitura futura cadastrada; a última foi em 13/11;
-      - o MARASCA não tem leitura cadastrada entre 19/10 e 18/12;
-      - o UNI AUTO POSTO não tem leitura cadastrada entre 09/10 e 11/12.
-
-      Conferir com a conta de luz e lançar as datas que faltam.
+- [ ] **Autoleitura: lançar o calendário de janeiro quando chegar a conta de dezembro.**
+      Conferido em 02/12: os três relógios têm a próxima leitura lançada. Marasca (sítio),
+      18/12, do cliente; Tays (rancho), 15/12, da CPFL; UNI AUTO POSTO (fazenda), 11/12,
+      do cliente. Depois dessas, não há nada: as datas seguintes vêm nas "Próximas
+      Leituras" da próxima conta. A leitura alterna entre o cliente e a CPFL, e o
+      lembrete só sai para as do cliente. (Antes este item dizia que faltavam datas no
+      meio. Não faltavam: as do meio eram da CPFL.)
 - [ ] **Alerta de espaço e login honesto** (armadilha 50): avisar quando o Storage
       passar de 80% do plano, e a tela de login dizer "sistema fora do ar" quando o erro
       não for de senha.
-- [ ] **O "para tratar" do pós-venda.** A lista Respostas do painel e as "mensagens sem
+- [x] ~~**O "para tratar" do pós-venda.**~~ **Virou "esperando resposta" da Isabela em
+      02/12** (item 15). O que estava escrito: A lista Respostas do painel e as "mensagens sem
       tratar" do aviso das 8h saíram em 02/12 (#74, §4). Continuam usando a mesma
       marcação (`lida_em`) no `posvenda.html`: a lista de clientes "com pendência", o
       "💬 N para tratar" e o "marcar tratada" da ficha. Trocar isso pelo "esperando
       resposta" da Isabela é decisão do Vitor.
+
+- [ ] **Fast Track e travas: esperando as quatro decisões do Vitor** (proposta de
+      02/12, https://claude.ai/artifact/9H8G2xJoT7AwfRLHhpBSiX). Antes de gravar,
+      simular nas obras em andamento quais mudariam de selo ou de pergunta.
+- [ ] **Visita técnica do vendedor: esperando as quatro decisões do Vitor** (proposta
+      de 02/12, https://claude.ai/artifact/24qqAvSPN4DKDpwTPNqbXH). É o começo do
+      comercial: a visita vira uma oportunidade antes da venda, com 8 fotos guiadas
+      obrigatórias, e o card da obra nasce dela. Quem instala vê as fotos no link da obra.
+- [ ] **Conferir o `via_api` nas primeiras mensagens nossas** (02/12): a Z-API não
+      documenta o `fromApi`. Se ele vier `true` também no que alguém digita no WhatsApp
+      da Isabela, a resposta digitada deixaria de fechar a espera.
+- [ ] **A primeira sugestão de resposta de verdade** (02/12): ler a que for junto do
+      próximo aviso da escada e conferir se só afirma o que está no banco e na conversa.
+- [ ] **Funções antigas e de teste para apagar no painel do Supabase:**
+      `webhook-whatsapp` (a v1), `nps-envio` (a v1), `nps-simular`, `solarz-teste`,
+      `webhook-teste-deploy`, `lembrete-google`, `agendamento-aviso` e `classificar-ia`.
+      No levantamento do item 12, nenhuma tinha cron nem chamada das telas. Apagar é
+      com quem tem o painel (armadilha 34).
 
 Próximos módulos: garantia e nota fiscal · tela de indicação com o funil novo ·
 comercial (só depois do financeiro confiável).

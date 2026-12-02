@@ -131,11 +131,12 @@ revoke execute on function public.atendimento_respostas_parecidas(text, uuid, in
 revoke execute on function public.atendimento_respostas_parecidas(text, uuid, integer) from authenticated;
 grant  execute on function public.atendimento_respostas_parecidas(text, uuid, integer) to service_role;
 
--- Ligada depois de três simulações de 10 a 12/11 (replay, nada enviado): com o Haiku
--- 4.5 saíram "boa noite" às 9h e promessa que ninguém fez ("já aviso o motorista, ele
--- chega em breve"); com o Sonnet 5.5, 4 de 11 vieram cortadas (o raciocínio conta no
--- max_tokens); com o Opus 5.5 em esforço baixo, as 10 saíram inteiras e presas ao que
--- está na conversa. O modelo da sugestão é config própria (a triagem segue no ia_modelo).
+-- Ligada depois de três simulações de 10 a 12/11 (replay, nada enviado): com o modelo
+-- da triagem (o menor) saíram "boa noite" às 9h e promessa que ninguém fez ("já aviso o
+-- motorista, ele chega em breve"); com um intermediário, 4 de 11 vieram cortadas (o
+-- raciocínio conta no max_tokens); com o maior, em esforço baixo, as 10 saíram inteiras
+-- e presas ao que está na conversa. O modelo da sugestão é config própria (a triagem
+-- segue no ia_modelo).
 insert into public.config (chave, valor) values
   ('atendimento_sugestao_ativa', '1'),
   ('atendimento_sugestao_modelo', 'claude-opus-5-5')
