@@ -108,19 +108,6 @@ font-size:11.5px;font-weight:800;cursor:pointer;flex-shrink:0}
 .brbusca{width:100%;background:var(--card2);border:1px solid var(--border);color:var(--txt);border-radius:11px;
 padding:12px 13px;font-family:inherit;font-size:14px;outline:none;margin-bottom:12px}
 .brbusca:focus{border-color:var(--gold)}
-.rsp{display:flex;flex-direction:column;gap:9px;max-height:58vh;overflow-y:auto}
-.rrow{background:var(--card2);border:1px solid var(--border);border-left:3px solid var(--gold);
-border-radius:12px;padding:12px 13px}
-.rrow.lida{opacity:.5;border-left-color:var(--border)}
-.rrow .top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.rrow .cl{font-weight:800;font-size:14px}
-.rrow .tag{font-size:9.5px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;
-border-radius:20px;padding:2px 8px;background:var(--card);border:1px solid var(--gold);color:var(--gold)}
-.rrow .tx{font-size:13px;margin-top:7px;line-height:1.5;color:var(--txt)}
-.rrow .mt{font-size:11px;color:var(--muted);margin-top:7px;display:flex;align-items:center;gap:9px}
-.rrow .mt button{margin-left:auto;background:none;border:1px solid var(--border);color:var(--muted);
-border-radius:8px;padding:4px 10px;font-family:inherit;font-size:11px;font-weight:700;cursor:pointer}
-.rrow .mt button:hover{border-color:var(--green);color:var(--green-l,#58B868)}
 .badge{position:absolute;top:-5px;right:-5px;background:#e07070;color:#fff;font-size:10px;font-weight:800;
 border-radius:20px;padding:1px 6px;min-width:17px;text-align:center}
 .btn-equipe{position:relative}
@@ -321,7 +308,6 @@ width:100%;max-width:560px;max-height:90vh;overflow-y:auto;padding:22px 20px 30p
   .search{order:1;flex:1 1 100%;min-width:0}
   .viewtabs{order:2}
   .btn-equipe{order:3;padding:0 11px;font-size:14px;min-height:38px}
-  #bResp{font-size:12px!important}
   .btn-new{order:4;margin-left:auto;padding:0 14px;font-size:13px}
 
   /* Cards: tudo empilhado e com alvo de toque maior */
@@ -342,9 +328,9 @@ width:100%;max-width:560px;max-height:90vh;overflow-y:auto;padding:22px 20px 30p
   .save,.cancel{min-height:46px;font-size:14px}
 
   /* Listas dentro dos modais */
-  .brrow,.rrow,.eqrow{flex-wrap:wrap}
+  .brrow,.eqrow{flex-wrap:wrap}
   .brcode{font-size:13px;padding:5px 9px}
-  .rsp,.brlist,.eqlist{max-height:62vh}
+  .brlist,.eqlist{max-height:62vh}
 
   /* Chips de filtro roláveis lateralmente */
   .dchips,.stats{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none;-webkit-overflow-scrolling:touch}
@@ -754,7 +740,6 @@ root.innerHTML = `
 <div class="search">🔍 <input id="busca" placeholder="Buscar cliente ou contrato..."></div>
 <div class="viewtabs"><button id="vCards" class="on" onclick="setView('cards')">Cards</button><button id="vKanban" onclick="setView('kanban')">Kanban</button><button id="vRel" onclick="setView('relatorios')">Relatórios</button><button id="vVazias" style="display:none" onclick="toggleVazias()" title="Ocultar/mostrar colunas sem obras">⊟</button></div>
 <select id="selTrilha" onchange="setTrilha(this.value)" style="display:none;background:var(--card);border:1px solid var(--border);color:var(--txt);border-radius:11px;padding:0 12px;font-family:inherit;font-size:12.5px;font-weight:700;cursor:pointer"></select>
-<button class="btn-equipe" id="bResp" title="Respostas dos clientes" onclick="openRespostas()" style="font-weight:700;font-size:13px">Respostas<span class="badge" id="bdgResp" style="display:none">0</span></button>
 
 <button class="btn-equipe" id="bAgenda" title="Links de agenda das equipes">📅</button>
 <button class="btn-equipe" id="bEquipe" title="Gerenciar equipe">👥</button>
@@ -907,7 +892,7 @@ if(error){ document.getElementById('list').innerHTML=`<div class="empty"><span c
 OBRAS = (data||[]).filter(o=>!o.cancelada_em);
 CANCELADAS = (data||[]).filter(o=>o.cancelada_em);
 if(filtroCanc && !CANCELADAS.length) filtroCanc=false;
-renderStats(); renderDChips(); renderCChips(); renderList(); checarRespostas(); checarPosvenda();
+renderStats(); renderDChips(); renderCChips(); renderList(); checarPosvenda();
 }
 
 /* ---------- stats ---------- */
@@ -2351,14 +2336,6 @@ if(r.error) toast(r.repetida ? r.error : '⚠️ Não consegui avisar no grupo (
 else toast('✓ Cliente avisado no grupo 📅');
 return r.error ? r : {ok:true};
 }
-async function checarRespostas(){
-try{
-  const r = await sb.rpc('get_respostas',{p_apenas_nao_lidas:true});
-  const n = (r.data||[]).length;
-  const b = document.getElementById('bdgResp');
-  if(b){ b.style.display = n ? 'block' : 'none'; b.textContent = n>9?'9+':n; }
-}catch(e){}
-}
 /* O selo "Pós-venda · N" (15/10): mensagens da IA esperando aprovação, clientes
    esperando resposta no grupo (a escada da Isabela) e indicações novas — o
    mesmo número da aba Hoje do posvenda.html. Medido em 08–15/10: a Lívia não
@@ -2377,42 +2354,6 @@ try{
   b.textContent = q>99 ? '99+' : q;
   if(t) t.title = q ? (s.aprovar+' para aprovar · '+s.esperando+' esperando resposta · '+s.indicacoes+' indicações novas') : '';
 }catch(e){}
-}
-async function openRespostas(){
-const ov=document.createElement('div'); ov.className='ov on'; ov.id='ovResp';
-ov.innerHTML='<div class="modal"><h2>Respostas dos clientes</h2>'
-+'<p style="color:var(--muted);font-size:12.5px;margin:-8px 0 14px">Mensagens recebidas nos grupos. Marque como lida depois de tratar.</p>'
-+'<div class="rsp" id="rsplist"><div class="eqempty">Carregando...</div></div>'
-+'<button class="cancel" style="width:100%;margin-top:12px" onclick="document.getElementById(\'ovResp\').remove()">Fechar</button></div>';
-document.body.appendChild(ov);
-ov.addEventListener('click',e=>{ if(e.target===ov) ov.remove(); });
-const r = await sb.rpc('get_respostas',{p_apenas_nao_lidas:false});
-renderRespostas(r.data||[]);
-}
-function renderRespostas(arr){
-const el=document.getElementById('rsplist'); if(!el) return;
-if(!arr.length){ el.innerHTML='<div class="eqempty">Nenhuma resposta recebida ainda.</div>'; return; }
-const ctxLabel={iptu:'🏛️ IPTU',nps:'⭐ NPS',geral:'💬 Geral'};
-el.innerHTML=arr.map(m=>{
-const d=new Date(m.recebida_em);
-return '<div class="rrow '+(m.lida_em?'lida':'')+'" id="rr'+m.id+'">'
- +'<div class="top"><span class="cl">'+esc(m.cliente||m.remetente_nome||'Desconhecido')+'</span>'
- +(m.contexto&&m.contexto!=='geral'?'<span class="tag">'+(ctxLabel[m.contexto]||m.contexto)+'</span>':'')
- +(m.contrato?'<span style="font-size:11.5px;color:var(--muted)">#'+esc(m.contrato)+'</span>':'')+'</div>'
- +'<div class="tx">'+esc(m.texto||'')+'</div>'
- +'<div class="mt"><span>'+d.toLocaleDateString('pt-BR')+' às '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'</span>'
- +(m.remetente_nome&&m.cliente?'<span>por '+esc(m.remetente_nome)+'</span>':'')
- +(m.lida_em?'<span style="margin-left:auto;color:#58B868;font-weight:800">✓ tratada</span>'
-            :'<button onclick="lerResposta('+m.id+')">marcar tratada</button>')
- +'</div></div>';
-}).join('');
-}
-async function lerResposta(id){
-const r=await sb.rpc('marcar_resposta_lida',{p_id:id});
-if(r.error||(r.data&&r.data.erro)){ toast('Erro ao marcar'); return; }
-const el=document.getElementById('rr'+id); if(el) el.classList.add('lida');
-const bt=el?.querySelector('.mt button'); if(bt) bt.outerHTML='<span style="margin-left:auto;color:#58B868;font-weight:800">✓ tratada</span>';
-checarRespostas();
 }
 function copiarLinkInst(id){
 const o=getObra(id); const url=`${location.origin}/instalador.html?id=${o.slug}&t=${o.instalador_token}`;
