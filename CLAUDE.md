@@ -1202,7 +1202,7 @@ Vitor em 15/10: 5 abas, e a tela abre no que precisa de alguém.
 
 | aba | o que tem | de onde veio |
 |---|---|---|
-| **Hoje** (abre aqui) | mensagens da IA para aprovar · clientes esperando resposta (a escada da Isabela, com os botões) · indicações novas (pôr telefone, "já falei", "não era indicação") · o mesmo do aviso das 8h (`pendencias_posvenda`: usina parada, Google, brinde, geração faltando, sem NPS, mensagens sem tratar, aniversário) | Régua (aprovação), Isabela, Indicações |
+| **Hoje** (abre aqui) | mensagens da IA para aprovar · clientes esperando resposta (a escada da Isabela, com os botões) · indicações novas (pôr telefone, "já falei", "não era indicação") · o mesmo do aviso das 8h (`pendencias_posvenda`: usina parada, Google, brinde, geração faltando, sem NPS, aniversário) | Régua (aprovação), Isabela, Indicações |
 | **Clientes** | a lista de sempre + os chips **🗓️ Por fase** (a antiga Jornada) e **🤝 Indicações** (funil, ranking, pagamentos) | Lista, Jornada, Indicações |
 | **Usinas** · **Planos** | iguais | — |
 | **Automações** | sub-abas **Régua de mensagens** · **Isabela** · **Liga/desliga** | Régua, Isabela, Automações |
@@ -1225,6 +1225,21 @@ não aprovado"* até decidir). Leitura que falhou aparece no topo, nunca como
 
 ⚠️ **A tela dizia que a régua sai às 11h; sai às 17h** (cron `regua-disparo`,
 `0 20 * * 1-5` UTC). Corrigido em 16/10.
+
+**A lista "Respostas" do painel saiu em 02/12** (#74). O Vitor reclamou: *"a gente
+responde o cliente, porém ainda fica ali para a gente clicar"*. Nos 60 dias até então
+chegaram 2.336 mensagens de clientes:
+- 71% saíram sozinhas quando alguém da equipe respondeu no grupo (`tratar_por_resposta`,
+  no webhook);
+- 26% saíram na chegada ("ok", nota do NPS, aceite);
+- **2** foram marcadas à mão.
+
+As 54 que deixavam o selo sempre aceso não tinham resposta de gente no grupo depois, e a
+Isabela já tinha avaliado 35. Saíram também as "mensagens sem tratar" da aba Hoje e do
+aviso das 8h: a `pendencias_posvenda` agora devolve `respostas` vazio. Quem cuida de
+cliente esperando resposta é a escada da Isabela. ⚠️ Três lugares do pós-venda ainda
+leem a mesma marcação (`lida_em`): a lista de clientes "com pendência", o "💬 N para
+tratar" e o "marcar tratada" da ficha. É pendência no §10.
 
 ### Indicações
 `indicacoes` — nova → contatada → visita → fechada/perdida, e **descartada**
@@ -1281,7 +1296,7 @@ cartão da indicação.
 | `conferir_saude()` | conferência geral das 7h30 |
 | `casar_recebimentos(simular)` | casa entrada do banco com parcela |
 | `indicacoes_resumo(obra)` | funil; só conta o que fechou |
-| `pendencias_posvenda()` | o que a Lívia recebe às 8h — **usina sem gerar** (com há quantos dias o cliente foi avisado), mensagem sem resposta, promotor sem avaliação no Google, brinde a entregar, sem NPS, sem aniversário; **com nome, não só número** |
+| `pendencias_posvenda()` | o que a Lívia recebe às 8h — **usina sem gerar** (com há quantos dias o cliente foi avisado), promotor sem avaliação no Google, brinde a entregar, sem NPS, sem aniversário; **com nome, não só número**. A chave `respostas` volta vazia desde 02/12 (§4, a lista "Respostas" saiu) |
 | `regua_fila(limite)` | o que sai hoje às 17h |
 | `regua_resumo_dia()` | o que a Lívia recebe às 11h |
 | `obras_para_nps()` | quem recebe o NPS: **só depois da última etapa da trilha**, e **um por cliente** — quem já respondeu numa obra não é perguntado de novo |
@@ -1457,7 +1472,7 @@ function.
 | Chave | Valor | Onde é lida |
 |---|---|---|
 | `regua_ativa` | 1 | `regua-disparo` — **a trava dos 17h**; default `'0'`, some a chave e não envia |
-| `regua_por_dia` | 15 | `regua-disparo` — teto de envios por dia |
+| `regua_por_dia` | 15 (**6** de 02/12 a 09/12, para a fila represada pelo bloqueio sair aos poucos — armadilha 50) | `regua-disparo` — teto de envios por dia |
 | `usina_hora_ini` / `usina_hora_fim` | 9 / 17 | `usina-status` — janela de leitura |
 | `usina_hora_min_alerta` | 12 | `usina-status` — não avisa antes disso (inversor acordando) |
 | `usina_limite_geral` | 0,5 | `usina-status` — se mais que isso está ruim, cala: é pane geral, não usina |
@@ -2413,6 +2428,37 @@ número. O `perf_ratio` já está calibrado (0,78); o `economia_por_kwh` não.
     mesmo campo (`grep` no banco: `prosrc ilike '%causa%'`) — e pergunte quando a
     informação deixa de valer, não só se ela vale.**
 
+50. **O plano gratuito do Supabase guarda 1 GB de arquivos, e passar disso parou
+    tudo, sem nenhum aviso dentro do sistema.** De **24/11 às 19h14 a 02/12 às 12h15**
+    o Supabase respondeu **402** a todo pedido: *"Service for this project is
+    restricted ... exceed_storage_size_quota"*. As fotos e vídeos das obras tinham
+    passado do 1 GB do plano Free: 1,64 GB no `fotos-obras` (1,18 GB de vídeo) e mais
+    0,12 GB no `relatorios-obras`. Ficaram parados:
+    - o login. A tela dizia *"E-mail ou senha incorretos"*, e o Vitor achou que era a senha;
+    - as páginas públicas (cliente, relatório, instalador);
+    - todas as edge functions chamadas pelo cron;
+    - o webhook da Z-API. **As mensagens dos clientes nos grupos não foram gravadas e
+      não voltam**: só nas últimas 24 h foram 273 entregas recusadas.
+
+    O banco continuou respondendo pelo MCP, e por isso o `execute_sql` parecia normal.
+
+    Resolvido com o plano **Pro** em 02/12, às 12h15. Depois da troca, o projeto passa
+    alguns segundos em `RESIZING`: o banco reinicia e o `net._http_response` zera. Na
+    volta, antes da leitura das 13h15, rodaram de novo:
+    - o `solarview-diario` (35 dias) e o fechamento de novembro (`solarview-geracao`);
+    - a radiação (10 dias) e o clima (40 dias).
+
+    Sem isso, os avisos acusariam "sem gerar" por falta de dado. O que só olha o dia de
+    hoje (lembrete de instalação, autoleitura, aniversário, NPS, avisos da equipe) não
+    acumula: o que não saiu não sai atrasado. A única fila foi a da régua, com 19
+    mensagens represadas, espalhadas com `regua_por_dia` em 6 até ela normalizar.
+    **Quando tudo falha ao mesmo tempo, procure o 402 nos registros (`edge_logs`,
+    `net._http_response`) antes de mexer em senha ou em código.**
+
+    Para saber se o número da Isabela está conectado sem abrir o painel da Z-API, há a
+    `resolver-grupos-lote` com `{"so_status": true}` e o `cron_token`. Ela só lê e
+    devolve o `/status` da Z-API.
+
 ---
 
 ## 10. Estado e pendências
@@ -3124,6 +3170,36 @@ Conferido no banco em **22/09/2026**.
       inversor) que o cliente mandou no grupo. A Isabela já mascara antes de
       mandar para a IA e para os avisos; o que está gravado continua aberto.
       Existe `mensagem_mascarada` (6 linhas), mas ela não pegou esses casos.
+- [ ] **WhatsApp depois do bloqueio de 24/11 a 02/12** (armadilha 50). A Z-API
+      chamou o webhook pela última vez às 11h52 (402), e até as 13h35 não tinha
+      chegado nenhuma mensagem desde a volta (12h15). O número da Isabela estava
+      conectado às 13h35 (`connected` e `smartphoneConnected`). O almoço costuma ser
+      quieto: em 01/12 houve 1 chamada das 13h às 14h e 54 das 14h às 15h. Conferir se
+      as chamadas voltam à tarde e se a cópia da régua das 17h volta. Se não voltarem,
+      olhar o painel da Z-API › POS-VENDA › Webhooks.
+- [ ] **Sete usinas sem comunicar desde 25/11:** ENI, LUZIA, SANDRA e quatro do
+      Sabino (PONCIANO, OLIONI, EDVALDO e Ismael). Na leitura das 13h15 de 02/12 as
+      sete estavam `datalogger offline`, e o SolarView devolveu zero para elas em todos
+      os dias de 25/11 a 01/12 ("não medi", armadilha 5). Começarem no mesmo dia sugere
+      uma causa comum.
+- [ ] **Régua espaçada:** `regua_por_dia` está em 6 desde 02/12 (eram 19 mensagens
+      represadas). A volta para 15 está agendada para 09/12.
+- [ ] **Avisos da equipe de 02/12 cedo** (conferência, pendências, prazos e cobrança
+      de fotos da CJP) não saíram por causa do bloqueio. Mandar ou não é decisão do Vitor.
+- [ ] **Autoleitura:**
+      - a TAYS (rancho) não tem nenhuma leitura futura cadastrada; a última foi em 13/11;
+      - o MARASCA não tem leitura cadastrada entre 19/10 e 18/12;
+      - o UNI AUTO POSTO não tem leitura cadastrada entre 09/10 e 11/12.
+
+      Conferir com a conta de luz e lançar as datas que faltam.
+- [ ] **Alerta de espaço e login honesto** (armadilha 50): avisar quando o Storage
+      passar de 80% do plano, e a tela de login dizer "sistema fora do ar" quando o erro
+      não for de senha.
+- [ ] **O "para tratar" do pós-venda.** A lista Respostas do painel e as "mensagens sem
+      tratar" do aviso das 8h saíram em 02/12 (#74, §4). Continuam usando a mesma
+      marcação (`lida_em`) no `posvenda.html`: a lista de clientes "com pendência", o
+      "💬 N para tratar" e o "marcar tratada" da ficha. Trocar isso pelo "esperando
+      resposta" da Isabela é decisão do Vitor.
 
 Próximos módulos: garantia e nota fiscal · tela de indicação com o funil novo ·
 comercial (só depois do financeiro confiável).
