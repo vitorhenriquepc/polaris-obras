@@ -10,6 +10,13 @@ import { createClient } from '@supabase/supabase-js';
 //
 // Números vêm todos do banco (regra 3.1): o preço é o do Completo do porte
 // dele, e o adicional por endereço sai da config.
+//
+// 02/12/2026 (Vitor, item 16): o aviso NÃO sai mais direto para o cliente. Ele entra
+// na régua como `aguardando` (modelo plano_vencimento, com o texto pronto em
+// texto_custom), a pós-venda aprova no Pós-venda › Régua e o disparo das 17h manda no
+// grupo (regra 3.5). Sem grupo, a régua não manda: a equipe é avisada para falar à
+// mão. A assinatura virou "Equipe Polaris Energia Solar": sem ela o webhook lia o
+// aviso como resposta de gente e fechava a espera do cliente.
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -64,7 +71,7 @@ Deno.serve(async (req: Request) => {
           ? `Para o seu sistema seguir monitorado sem interrupção, é só confirmar a renovação por aqui.\n\n`
           : `Faltam ${dias} dias. Se quiser renovar, é só avisar por aqui que a gente cuida de tudo.\n\n`;
         m += `Lembrando que o acompanhamento é o que mantém a *garantia do inversor válida* — o fabricante não cobre falha por falta de manutenção.\n\n`;
-        return m + `*Polaris Energia Solar* ☀️`;
+        return m + `*Equipe Polaris Energia Solar* ☀️`;
       }
 
       // ---- cortesia: tem de ficar claro que era cortesia e que ACABA ----
@@ -94,7 +101,7 @@ Deno.serve(async (req: Request) => {
       }
 
       m += `O laudo é o documento que o fabricante pede quando há acionamento de garantia: o manual do inversor não cobre falha por falta de manutenção.\n\n`;
-      m += `Qualquer dúvida é só chamar aqui. 💚\n\n*Polaris Energia Solar* ☀️`;
+      m += `Qualquer dúvida é só chamar aqui. 💚\n\n*Equipe Polaris Energia Solar* ☀️`;
       return m;
     };
 
@@ -102,35 +109,49 @@ Deno.serve(async (req: Request) => {
       return json({ ok: true, simulado: true, seriam: lista.length,
         previa: lista.map((c: Record<string, unknown>) => ({
           cliente: c.cliente, tipo: c.tipo_aviso, forma: c.forma,
-          destino: (c.grupo || c.telefone) ? 'ok' : 'SEM WHATSAPP',
+          destino: c.grupo ? 'régua, no grupo, depois de aprovado' : 'SEM GRUPO — avisar à mão',
           texto: montar(c) })) });
     }
 
     const ZI = (Deno.env.get('ZAPI_INSTANCE_ID') || '').trim();
     const ZT = (Deno.env.get('ZAPI_TOKEN') || Deno.env.get('ZAPI_INSTANCE_TOKEN') || '').trim();
     const ZC = (Deno.env.get('ZAPI_CLIENT_TOKEN') || '').trim();
-    if (!ZI || !ZT || !ZC) return json({ error: 'Z-API não configurada.' }, 500);
     const base = `https://api.z-api.io/instances/${ZI}/token/${ZT}`;
     const zH = { 'Content-Type': 'application/json', 'Client-Token': ZC };
+
+    // data pura, sem fuso (armadilha 30): '2027-04-17' menos N dias
+    const menosDias = (iso: string, n: number) => {
+      const [a, m, d] = String(iso).slice(0, 10).split('-').map(Number);
+      return new Date(Date.UTC(a, m - 1, d - n)).toISOString().slice(0, 10);
+    };
+    const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
 
     let clientes = 0;
     const paraEquipe: string[] = [];
 
     for (const c of lista) {
-      const destino = c.grupo || c.telefone;
-      if (!destino) { paraEquipe.push(`• ${c.cliente} — sem WhatsApp cadastrado`); continue; }
+      if (!c.grupo) { paraEquipe.push(`• ${c.cliente} — sem grupo no WhatsApp: avisar à mão`); continue; }
+      const texto = montar(c);
+      // o D-30 vale até uma semana antes do fim (depois disso é a vez do D-7); o D-7, até o fim
+      const fimStr = String(c.fim).slice(0, 10);
+      let limite = c.tipo_aviso === 'd7' ? fimStr : menosDias(fimStr, 8);
+      if (limite < hoje) limite = hoje;
 
-      const r = await fetch(`${base}/send-text`, {
-        method: 'POST', headers: zH,
-        body: JSON.stringify({ phone: destino, message: montar(c) }),
-      });
-      if (r.ok) {
-        clientes++;
-        await admin.rpc('marcar_aviso_contrato', { p_id: c.id, p_tipo: c.tipo_aviso });
-        paraEquipe.push(`• ${c.cliente} — ${c.forma === 'cortesia' ? 'CORTESIA acaba' : c.plano_nome + ' vence'} ${fmt(String(c.fim))} (${c.dias}d)`
-          + (c.completo_anual ? ' → ' + brl(Number(c.completo_anual)) + '/ano' : ''));
+      // um por contrato e por aviso: não enfileira de novo o mesmo texto
+      const { data: ja } = await admin.from('regua_contatos').select('id')
+        .eq('obra_id', c.obra_id).eq('modelo', 'plano_vencimento').eq('texto_custom', texto).limit(1);
+      if (!ja || !ja.length) {
+        const { error: eIns } = await admin.from('regua_contatos').insert({
+          obra_id: c.obra_id, modelo: 'plano_vencimento', data_programada: hoje, data_limite: limite,
+          status: 'pendente', status_aprovacao: 'aguardando', texto_custom: texto,
+          bloqueio_motivo: `Aviso de ${c.forma === 'cortesia' ? 'fim da cortesia' : 'vencimento do plano'} (${c.tipo_aviso === 'd7' ? 'D-7' : 'D-30'}) · sai às 17h depois de aprovado`,
+        });
+        if (eIns) { paraEquipe.push(`• ${c.cliente} — NÃO entrou na régua: ${eIns.message}`); continue; }
       }
-      await new Promise((res) => setTimeout(res, 1200));
+      clientes++;
+      await admin.rpc('marcar_aviso_contrato', { p_id: c.id, p_tipo: c.tipo_aviso });
+      paraEquipe.push(`• ${c.cliente} — ${c.forma === 'cortesia' ? 'CORTESIA acaba' : c.plano_nome + ' vence'} ${fmt(String(c.fim))} (${c.dias}d)`
+        + (c.completo_anual ? ' → ' + brl(Number(c.completo_anual)) + '/ano' : ''));
     }
 
     let equipe = 0;
@@ -139,13 +160,15 @@ Deno.serve(async (req: Request) => {
         .select('telefone,whatsapp_grupo_id').eq('resp_alertas', true).eq('ativo', true).limit(1).maybeSingle();
       const dest = resp?.whatsapp_grupo_id || resp?.telefone;
       if (dest) {
-        const msg = `🔔 *Planos vencendo*\n\n${paraEquipe.join('\n')}\n\n_O cliente já foi avisado automaticamente. Vale um contato pessoal para fechar a renovação — e marcar no painel se fidelizou ou não._`;
-        const r = await fetch(`${base}/send-text`, { method: 'POST', headers: zH, body: JSON.stringify({ phone: dest, message: msg }) });
-        if (r.ok) equipe = 1;
+        const msg = `🔔 *Planos vencendo*\n\n${paraEquipe.join('\n')}\n\n_O aviso ao cliente está na régua esperando aprovação (Pós-venda › Régua); aprovado, sai às 17h no grupo. Vale também um contato pessoal para fechar a renovação — e marcar no painel se fidelizou ou não._`;
+        if (ZI && ZT && ZC) {
+          const r = await fetch(`${base}/send-text`, { method: 'POST', headers: zH, body: JSON.stringify({ phone: dest, message: msg }) });
+          if (r.ok) equipe = 1;
+        }
       }
     }
 
-    return json({ ok: true, clientes, equipe });
+    return json({ ok: true, na_regua: clientes, equipe });
   } catch (err) {
     return json({ error: 'Erro interno: ' + (err as Error).message }, 500);
   }
