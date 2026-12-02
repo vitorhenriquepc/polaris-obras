@@ -74,8 +74,14 @@ optout_em, autoconsumo_remoto, projeto_enviado_em, projeto_aprovado_em, e as cal
 inversor_kw e fast_track) · `etapas` + `etapas_historico` · `travas_historico` ·
 `obra_relatorios` · `obra_nota`
 
-⚠️ A tela grava **`cliente` (texto)**. O `cliente_id` vem depois, por outro
-processo. Nunca exija `cliente_id` numa trava.
+⚠️ A tela grava **`cliente` (texto)**, e o `cliente_id` **não vem depois**: os 68
+clientes foram criados numa carga única em 06/09 (mais a Tays e o UNI AUTO POSTO, pelo
+cadastro de plano), e nenhuma obra criada depois de 10/09 ganhou cliente — **39** em
+02/12, 25 delas já no pós-venda. Nunca exija `cliente_id` numa trava, e **nunca faça
+`JOIN clientes` obrigatório** numa lista de trabalho: a `v_usinas_monitoradas` fazia, e
+as usinas dessas obras ficavam ligadas e sem leitura (armadilha 53). Sem cliente, a obra
+também fica sem `chamar_de`, e o NPS volta a ser por obra (o lado seguro). Criar os
+clientes que faltam — e juntar quem tem duas obras — é decisão pendente (§10).
 
 ⚠️ **A etapa 8 TEM mensagem — ela não mora na tabela `etapas`.**
 `etapas.mensagem_wa` da 8 é **vazia**, e quem lê só a tabela conclui que o dia
@@ -630,6 +636,20 @@ Conferido: as outras 174 mensagens pendentes da régua saíram idênticas antes
 e depois da troca do `regua_texto`.
 
 ### NPS e avaliação no Google
+⚠️ **Nota abaixo de 9 avisa a pós-venda pelos dois caminhos** (02/12). Até então, pelo
+WhatsApp, o `nps-resposta` chamava o `notificar-grupo` com os campos errados e sem login
+— o aviso nunca chegou a ninguém —, e pelo formulário (`nps.html` → `salvar_nps`) não
+havia aviso nenhum. A DOLORES (4914) deu **8** pelo formulário em 24/11, com uma
+reclamação de venda (energia no apagão sem bateria, a demora da instalação, a carência do
+pagamento), e a equipe não soube. Hoje a `resp_posvenda` recebe no privado: pelo
+WhatsApp, direto do `nps-resposta` (v4), com o que o cliente escreveu e o que a resposta
+automática disse a ele; pelo formulário, pelo gatilho **`trg_nps_nota_baixa`** (nota < 9,
+`origem = 'cliente'`, e de novo só se a nota ou o comentário mudarem), que chama o
+`nps-resposta` com `{avisar_nps: obra}` (`migrations/2026-12-02_nps_nota_baixa_avisa.sql`).
+Nada vai ao cliente. Ensaiado pelo caminho do formulário, sem gravar: nota 7 avisa, a
+mesma resposta de novo não, nota que cai para 6 avisa outra vez, nota 10 não, nota
+digitada pela equipe não. A nota da DOLORES é de antes e não foi avisada (§10).
+
 ⚠️ **O convite AUTOMÁTICO do Google sai UMA vez e nunca mais.** Quem agenda é o
 `nps-resposta`, no instante em que a nota entra (`nps.google_agendado_para`); a
 `nps-google-fila` manda uns minutos depois e apaga o agendamento. Não existe
@@ -1537,6 +1557,7 @@ Pedidos novos do mesmo dia (Vitor):
 | `atendimento_fatos(obra)` · `atendimento_respostas_parecidas(texto, obra, limite)` | o que a sugestão de resposta pode afirmar (etapa, prazo, datas, relatório, link, usinas) · como a equipe respondeu perguntas parecidas em outros grupos (180 dias). Só service_role (02/12) |
 | `mascarar_credenciais(texto)` | esconde só o valor da senha (e o login da mesma mensagem), sem apagar a conversa; o gatilho `mascara_credencial` usa no insert e no update (02/12) |
 | `obra_no_posvenda(obra)` | quem é cliente do pós-venda: chegou na última etapa da trilha, não foi cancelada, não é a obra da visita do plano, e a manutenção só conta se o cliente não tiver outra obra ativa (02/12) |
+| `nps_avisa_nota_baixa()` (gatilho `trg_nps_nota_baixa`) | nota abaixo de 9 pelo formulário avisa a pós-venda no privado, pelo `nps-resposta` (`{avisar_nps}`); de novo só se a nota ou o comentário mudarem. Uma falha do aviso nunca derruba a resposta do cliente (02/12) |
 
 ---
 
@@ -2667,6 +2688,30 @@ número. O `perf_ratio` já está calibrado (0,78); o `economia_por_kwh` não.
     calado. Corrigido com `create or replace trigger` e a coluna na lista. **Antes de
     contar com uma trava para uma coluna nova, leia o `pg_get_triggerdef`.**
 
+53. **`JOIN` obrigatório numa lista de trabalho some com a linha, sem erro.** A
+    `v_usinas_monitoradas` — de onde a leitura diária, a mensal, o status do SolarView,
+    as mensagens de usina e a página do cliente tiram a lista — fazia `JOIN clientes`. O
+    vinculador cria a usina com o `cliente_id` da obra, que não existe nas obras criadas
+    depois de 10/09 (§4, "Obras"). Quatro usinas ligadas em outubro — RODRIGO (4402),
+    JOSÉ AILTON (4847), Alessandro (4865) e Patrick (4872) — nunca tiveram um dia lido
+    nem um status, e nada acusou: a lista simplesmente não as tinha. Elas só apareceram
+    em 02/12 porque o resumo do mês, que passou a valer para todos, parou nelas por
+    falta do número. Corrigido no mesmo dia com `LEFT JOIN` e o nome vindo da obra
+    (`migrations/2026-12-02_usinas_sem_cliente_monitoradas.sql`). Na mesma passada, o
+    limite de 80 usinas por rodada dos crons de geração subiu para 150: a lista vem sem
+    ordem, e passando de 80 algumas ficariam sem leitura a cada dia, também caladas
+    (eram 71; com as quatro, 75).
+    ⚠️ **A primeira leitura mostrou um vínculo errado.** O Alessandro estava ligado a
+    uma usina de 2024 com o mesmo nome (7,7 kWp, id 960238): a da obra (2,48 kWp,
+    *"...Taparo 4865"*, id 986525) só entrou no SolarView depois que o vinculador já
+    tinha escolhido, e ele não procura de novo obra que já tem usina. A prova foi a
+    leitura: geração todo dia desde antes da instalação, e 18 kWh/kWp num sistema de
+    2,5 kWp (armadilha 27). E o THALES (4695) está lá como *"...Araújo4695"*: o `\b` do
+    vinculador não via o contrato grudado no nome; desde a v8 a fronteira é "não dígito".
+    **Antes de pôr `JOIN` numa visão de trabalho, pergunte se a coluna pode ser nula. E
+    depois de ligar uma usina, leia uma vez e confira se ela começa a gerar depois da
+    instalação e no tamanho da obra.**
+
 ---
 
 ## 10. Estado e pendências
@@ -2977,12 +3022,13 @@ Conferido no banco em **22/09/2026**.
       receita de maio no DRE pelo `trg_dre_from_obra`). A economia usa a
       tarifa **provisória** (0,7968).
 - [ ] **Resumo do mês para todos: ver a primeira leva** (no ar em 02/12, §4). Em 03/12
-      às 9h entram ~60 resumos de novembro para aprovar, para sair às 9h de 07/12. Antes
-      de aprovar os 7 que pararam juntos em 25/11 (ENI, LUZIA, SANDRA e os quatro do
-      Sabino: PONCIANO, OLIONI, EDVALDO e Ismael), confirmar com um deles se o Wi-Fi caiu
-      mesmo: o texto diz que a usina ficou desconectada do Wi-Fi, e começarem no mesmo
-      dia, em cidades e marcas diferentes, sugere uma causa comum. Em 07/12, conferir
-      as levas (9h00 a 9h50) e a cópia de cada um voltando do grupo.
+      às 9h entram **64** resumos de novembro para aprovar (simulado em 02/12 à noite; eram
+      60 até as quatro usinas da armadilha 53 voltarem a ser lidas), 11 com dias sem
+      internet, para sair às 9h de 07/12. Ficam fora o UNI AUTO POSTO (número da fazenda),
+      LUCINEI e SOLANGE (paradas) e o Renato e o João Rillo (saíram das mensagens). Antes
+      de aprovar os 7 que pararam juntos em 25/11 (item "Sete usinas", abaixo), confirmar
+      com um deles o que aconteceu: o texto diz que a usina ficou desconectada do Wi-Fi.
+      Em 07/12, conferir as levas (9h00 a 9h50) e a cópia de cada um voltando do grupo.
 - [x] **Saúde da usina: no ar desde 28/09** (PR #39). Arquivo publicado baixado,
       idêntico ao repositório, sintaxe validada e o teste do Chromium repetido
       contra ele: 9 de 9. O Vitor aprovou em
@@ -3238,13 +3284,20 @@ Conferido no banco em **22/09/2026**.
       (4695) e o Alessandro Taparo (4865) foram ativados às 8h28 — pela regra de
       um dia depois da ativação, a pesquisa deles sai no **sábado 24/10 às 10h**.
       Mudar é trocar o horário do cron para seg–sex (`0 13 * * 1-5`).
-- [ ] **Obras entregues sem monitoramento.** Em 02/12 o JORGE NAKAZA e o Patrick já
-      estão ligados; falta o THALES (4695). Levantado em 23/10: JORGE
-      NAKAZA (4846, **sem cidade** no cadastro), Patrick Weslley e Bruna (4872) e
-      THALES MARIANO (4695). A simulação do vinculador não acha nenhuma no
-      SolarView — as sugestões eram outras pessoas ("Jorge Luiz da Silva", "Bruna
-      Lisa da Silva") e o THALES não tem nada parecido. É cadastrar a usina lá com
-      o **número do contrato no nome** (como a TANAKA) que a rodada das 10h40 liga.
+- [ ] **22 obras entregues sem usina no monitoramento** (simulação do vinculador, 02/12
+      à noite). Quase todas ativadas de 05/11 a 02/12, e para a maioria o SolarView não
+      tem nada parecido: é cadastrar a usina lá com o **número do contrato no nome**, que
+      a rodada das 10h40 liga. São 4338 Willian, 4519 RINALDO, 4631 João Batista, 4663
+      Gustavo, 4889 Renan, 4903 Gledson, 4905 Bruno Mello, 4914 DOLORES, 4916 MARIA
+      NAIANE, 4924 JULIANO, 4934 Welton, 4956 ANTONIO, 4966 MARCELO, 4967 LEONARDO, 4969
+      FERNANDO, 4973 Luciana Babetto, 4975 ALINE, 4985 LUIZ CARLOS e 5042 KELLY.
+      **O THALES (4695) liga sozinho em 03/12 às 10h40**: ele está lá como
+      *"...Araújo4695"*, e o vinculador não via o contrato grudado no nome (v8, armadilha
+      53). **Edilson Cavassana (3344):** a usina com o nome dele no SolarView (973083) diz
+      instalação em 01/11/2025 e potência 0, e a obra foi instalada em 12/11/2026; se for
+      ela, é pôr "3344" no nome lá. **LUCIANA CORDEIRO (4750):** item próprio, abaixo.
+      (Em 23/10 a lista era JORGE NAKAZA, Patrick e THALES; os dois primeiros estão
+      ligados, e o Patrick só passou a ser lido em 02/12, armadilha 53.)
 - [x] ~~**O termo de aceite pedido na ativação nunca é cobrado.**~~ **No ar desde
       02/12** (item 7): o `foto-obra` v18 pede o OK junto do relatório, e a janela só
       abre com relatório. O que estava escrito:
@@ -3339,11 +3392,13 @@ Conferido no banco em **22/09/2026**.
 - [x] **Primeira rodada de verdade do `entrega-conferir`.** Rodando: 175
       conferências até 02/12, a última às 17h20. Não conferi se algum aviso foi falso. (armadilha 47): ver
       `entrega_conferida` enchendo e nenhum aviso falso nos primeiros dias.
-- [ ] **O aviso de "NPS com ressalva" à equipe pelo `notificar-grupo` nunca
-      funcionou.** O `nps-resposta` chama com `{obra_id, titulo, texto}`, a função
-      espera `{grupo_id, message}` (e confere `is_autorizado` com a service role):
-      volta erro e o `try` cala. Achado em 29/10, não mexido. Conferir se a equipe
-      fica sabendo por outro caminho antes de consertar.
+- [x] ~~**O aviso de "NPS com ressalva" à equipe pelo `notificar-grupo` nunca
+      funcionou.**~~ **Consertado em 02/12**: o `nps-resposta` (v4) avisa a pós-venda
+      direto, e o formulário ganhou o gatilho `trg_nps_nota_baixa` (§4, "NPS"). Não havia
+      outro caminho: a DOLORES (4914) deu 8 pelo formulário em 24/11 e ninguém soube. O
+      que estava escrito: o `nps-resposta` chamava com `{obra_id, titulo, texto}`, a
+      função espera `{grupo_id, message}` (e confere `is_autorizado` com a service role):
+      voltava erro e o `try` calava. Achado em 29/10.
 - [x] **Proposta de agenda e prioridade no quadro** (pedido do Vitor, 29/10):
       página privada com a pesquisa, os números e sete propostas —
       https://claude.ai/artifact/M4aXiH7nzErA6WGYzmwBdL. **O Vitor escolheu a 1, a 2
@@ -3419,15 +3474,32 @@ Conferido no banco em **22/09/2026**.
       Às 13h38 o Vitor passou quatro obras para a etapa 8, e a cópia das mensagens
       voltou em segundos (200). Depois disso as mensagens dos clientes voltaram a
       entrar. O número da Isabela estava conectado (`connected` e `smartphoneConnected`).
-- [ ] **Sete usinas sem comunicar desde 25/11:** ENI, LUZIA, SANDRA e quatro do
-      Sabino (PONCIANO, OLIONI, EDVALDO e Ismael). Na leitura das 13h15 de 02/12 as
-      sete estavam `datalogger offline`, e o SolarView devolveu zero para elas em todos
-      os dias de 25/11 a 01/12 ("não medi", armadilha 5). Começarem no mesmo dia sugere
-      uma causa comum.
+- [ ] **Sete usinas sem comunicar desde 25/11:** ENI e SANDRA (Bilac), LUZIA
+      (Araçatuba) e as quatro do Sabino (PONCIANO, OLIONI, EDVALDO e Ismael). Levantado
+      em 02/12: as sete geraram normal em 24/11 e não mandam nada desde 25/11 (zeros de
+      `datalogger offline`, "não medi", armadilha 5). Em 25/11 houve temporal na região:
+      de 18,8 a 20,5 mm no ponto do Sabino, 15,1 em Araçatuba e 7,3 em Bilac; no Sabino
+      caíram as quatro. São cinco Huawei e duas Sungrow, e das ~35 Huawei só essas cinco
+      caíram: não é a plataforma. O mais provável é a falta de luz ou o temporal terem
+      derrubado o roteador ou o dongle, que não voltou sozinho. É palpite: falta
+      confirmar com um cliente. Seguiam sem comunicar na leitura das 16h15 de 02/12, sem
+      "dado de hoje" chegando.
+      ⚠️ O sistema conta a queda a partir da primeira leitura depois do bloqueio (02/12,
+      13h15), não de 25/11. Pela regra das 48 h, o aviso de internet da IA só seria
+      escrito em **07/12 às 10h20**, o mesmo dia em que o resumo (que já fala dos dias
+      sem internet) sai às 9h.
+      **Recomendação:** falar com eles em 03/12 — ligar para um do Sabino e um de Bilac:
+      faltou luz em 25/11? o inversor está aceso? o Wi-Fi de casa funciona? —, orientar a
+      religar o roteador e o dongle e, se não voltar, fazer uma viagem só: Promissão
+      (JACIR, sem comunicar desde 12/11) fica no caminho do Sabino. Se voltarem antes de
+      07/12, o inversor pode devolver os dias guardados (foi assim com o JOAO JOSE em
+      24/09), e aí o texto do resumo desses 7 tem de ser refeito antes de aprovar. Em
+      07/12, recusar o aviso de internet de quem a equipe já procurou.
 - [ ] **Régua espaçada:** `regua_por_dia` está em 6 desde 02/12 (eram 19 mensagens
       represadas). A volta para 15 está agendada para 09/12.
-- [ ] **Avisos da equipe de 02/12 cedo** (conferência, pendências, prazos e cobrança
-      de fotos da CJP) não saíram por causa do bloqueio. Mandar ou não é decisão do Vitor.
+- [x] ~~**Avisos da equipe de 02/12 cedo**~~ (conferência, pendências, prazos e cobrança
+      de fotos da CJP), que não saíram por causa do bloqueio. Não há o que mandar: são
+      retratos do dia, e os de 03/12 saem no horário com tudo o que está aberto.
 - [ ] **Autoleitura: lançar o calendário de janeiro quando chegar a conta de dezembro.**
       Conferido em 02/12: os três relógios têm a próxima leitura lançada. Marasca (sítio),
       18/12, do cliente; Tays (rancho), 15/12, da CPFL; UNI AUTO POSTO (fazenda), 11/12,
@@ -3445,6 +3517,32 @@ Conferido no banco em **22/09/2026**.
       "💬 N para tratar" e o "marcar tratada" da ficha. Trocar isso pelo "esperando
       resposta" da Isabela é decisão do Vitor.
 
+- [ ] **DOLORES (4914): nota 8 em 24/11, e ninguém soube** (§4, "NPS"). Pelo formulário:
+      *"...contava com uma experiência de 3 meses antes do primeiro pagamento, o que não
+      houve... acreditava que ao ter um apagão, teria energia em casa... ele não deixou
+      claro sobre a necessidade de uma bateria com o triplo do preço"*. A reclamação é
+      da venda. O aviso dela não foi mandado (a nota é de antes do gatilho): quem procura
+      a cliente é decisão do Vitor. ⚠️ A régua dela segue: o pedido de indicação
+      (`d45_indica1`) está marcado para 07/01. Falta decidir se detrator recebe pedido
+      de indicação.
+- [ ] **39 obras sem `cliente_id`** (§4, "Obras"; armadilha 53). O monitoramento já não
+      depende dele. Falta decidir: criar os clientes que faltam, juntando a obra a um
+      cadastro que já exista quando for a mesma pessoa (conferir pelo telefone ou pelo
+      CPF, nunca pelo nome), e passar a criar o cliente quando a obra nasce.
+- [ ] **Alessandro (4865) tem uma usina de 2024 no SolarView** (7,7 kWp, id 960238,
+      Araçatuba), além da que instalamos em outubro (986525, ligada em 02/12). Ela entra
+      como do cliente (`obra_usina.papel = 'herdada'` ou `'expansao'`)? Se foi nossa, de
+      que obra? E, no SolarView, a cidade da usina nova está "Taboão da Serra".
+- [x] **Coordenada da cidade para o OLIONI (Sabino) e o RODRIGO (Bilac)** (02/12). Os dois
+      estavam sem coordenada nenhuma e caíam no ponto de Araçatuba. Agora usam a média
+      das vizinhas da mesma cidade
+      (`migrations/2026-12-02_coordenada_da_cidade_sabino_bilac.sql`).
+- [ ] **Coordenadas que faltam:** Penápolis (JOSE AILTON TOGNON e IGREJA AMOR E CUIDADO,
+      sem nenhuma; a do ARNALDO está com a de Araçatuba) e Clementina (as duas da fazenda
+      do UNI AUTO POSTO). Não há ponto de radiação nessas cidades: é pôr a coordenada e
+      carregar o histórico do ponto novo (`radiacao-diaria` com mais dias) antes do
+      próximo resumo. As outras 8 sem coordenada são de Araçatuba, onde o ponto padrão já
+      é o certo.
 - [ ] **Fast Track: ver a primeira obra passar** (no ar em 02/12, §4). Nenhuma obra
       estava antes da compra, então ainda não houve recusa de verdade nem envio anotado
       sozinho. Conferir na primeira obra nova que entrar em "Aprovação na

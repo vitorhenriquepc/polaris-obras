@@ -3,7 +3,7 @@ create or replace view public.v_usinas_monitoradas as
     u.apelido,
     u.potencia_kwp,
     u.cliente_id,
-    c.nome AS cliente,
+    COALESCE(c.nome, o.cliente) AS cliente,
     o.id AS obra_id,
     o.contrato,
     o.whatsapp_grupo_id,
@@ -15,7 +15,7 @@ create or replace view public.v_usinas_monitoradas as
     u.status_desde,
     u.alerta_parada_em
    FROM usinas u
-     JOIN clientes c ON c.id = u.cliente_id
+     LEFT JOIN clientes c ON c.id = u.cliente_id
      JOIN obra_usina ou ON ou.usina_id = u.id AND ou.saiu_em IS NULL
      JOIN obras o ON o.id = ou.obra_id
      JOIN usina_monitoramento m ON m.usina_id = u.id AND m.ativo
