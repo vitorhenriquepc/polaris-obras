@@ -203,6 +203,11 @@ font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
 .eqrow b{display:block;font-size:14px}
 .eqrow span{font-size:12px;color:var(--muted)}
 .eqact button{background:none;border:none;cursor:pointer;font-size:16px;padding:4px}
+/* agenda: abrir direto (02/12, Vitor: "não copiar e colar no navegador") */
+.eqact{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.eqact .agabre{display:inline-block;background:var(--gold);color:#111;border:none;border-radius:8px;
+  padding:6px 11px;font-size:12.5px;font-weight:800;text-decoration:none;cursor:pointer;font-family:inherit}
+.eqact .agcopia{font-size:12px;font-weight:700;color:var(--muted);border:1px solid var(--border);border-radius:8px;padding:5px 9px}
 .eqempty{color:var(--muted);text-align:center;padding:20px}
 
 /* ---- Kanban ---- */
@@ -436,6 +441,11 @@ border-radius:6px;padding:3px 7px;display:inline-block}
 background:rgba(88,184,104,.12);border:1px solid rgba(88,184,104,.3);
 border-radius:6px;padding:3px 7px;display:inline-block}
 .kcpfl.venceu{color:#e07070;background:rgba(224,112,112,.12);border-color:rgba(224,112,112,.35)}
+/* entrega do material marcada (02/12): aparece até a obra chegar à Execução */
+.kentr{margin-top:6px;font-size:10.5px;font-weight:800;color:#b48ade;
+background:rgba(180,138,222,.12);border:1px solid rgba(180,138,222,.35);
+border-radius:6px;padding:3px 7px;display:inline-block}
+.kentr.passou{color:#e0a33e;background:rgba(224,163,62,.12);border-color:rgba(224,163,62,.35)}
 /* o selo da data que ordena a coluna (quadroSelo) */
 .kcol .kh .nm small{display:block;font-size:10px;font-weight:700;color:var(--muted);letter-spacing:0;margin-top:1px}
 .kprazo{margin-top:6px;display:flex;flex-wrap:wrap;align-items:center;gap:3px 7px;font-size:10.5px;color:var(--muted);line-height:1.35}
@@ -741,7 +751,7 @@ root.innerHTML = `
 <div class="viewtabs"><button id="vCards" class="on" onclick="setView('cards')">Cards</button><button id="vKanban" onclick="setView('kanban')">Kanban</button><button id="vRel" onclick="setView('relatorios')">Relatórios</button><button id="vVazias" style="display:none" onclick="toggleVazias()" title="Ocultar/mostrar colunas sem obras">⊟</button></div>
 <select id="selTrilha" onchange="setTrilha(this.value)" style="display:none;background:var(--card);border:1px solid var(--border);color:var(--txt);border-radius:11px;padding:0 12px;font-family:inherit;font-size:12.5px;font-weight:700;cursor:pointer"></select>
 
-<button class="btn-equipe" id="bAgenda" title="Links de agenda das equipes">📅</button>
+<button class="btn-equipe" id="bAgenda" title="Agendas: abrir ou copiar o link">📅</button>
 <button class="btn-equipe" id="bEquipe" title="Gerenciar equipe">👥</button>
 <button class="btn-new" id="bNew">+ Nova obra</button>
 </div>
@@ -1489,6 +1499,7 @@ h+='<div class="kcard '+(n===nEt?'fim':(late?'late':''))+(s&&s.alerta?' parado':
  +tarjaRel(o)
  +(o.trilha==='manutencao'?tarjaMan(o):'')
  +((o.cpfl_prazo_em&&o.etapa_numero<8&&papel!=='vistoria')?'<div class="kcpfl'+(cpflVenceu(o)?' venceu':'')+'">⚡ Vistoria até '+fmtD(o.cpfl_prazo_em)+(cpflVenceu(o)?' · venceu':'')+'</div>':'')
+ +tarjaEntrega(o)
  +'<div class="kacts">'
  +'<button class="kmais" onclick="event.stopPropagation();abrirAcoes(\''+o.id+'\')" title="Ações" aria-label="Ações">···</button>'
  +'</div></div>';
@@ -1583,6 +1594,20 @@ function tarjaTravaK(o){
   const d=diasTravada(o), crit=travaCritica(o);
   return '<div class="ktrv'+(crit?' crit':'')+'">'+(t.icone||'⏸')+' '+
     esc(t.nome.replace('Aguardando ',''))+(d!=null?' · '+d+'d':'')+(crit?' ⚠️':'')+'</div>';
+}
+/* Entrega do material marcada (02/12, Vitor: "programar as entregas dos materiais"). O
+   selo fica no cartão até a obra chegar à Execução; com a data passada, fica amarelo para
+   alguém conferir se chegou. Não avisa ninguém: é só agenda. */
+function esperaMaterial(o){
+  if(!o || !o.entrega_material_em) return false;
+  const t=o.trilha||'padrao';
+  return t==='padrao' ? (o.etapa_numero||0)<6 : (t==='eletroposto' ? (o.etapa_numero||0)<4 : false);
+}
+function tarjaEntrega(o){
+  if(!esperaMaterial(o)) return '';
+  const passou = o.entrega_material_em < hojeLocal();
+  return '<div class="kentr'+(passou?' passou':'')+'"'+(o.entrega_material_obs?' title="'+esc(o.entrega_material_obs)+'"':'')+'>📦 '
+    +(passou?'Entrega era '+diaMesAno(o.entrega_material_em)+' · chegou?':'Entrega '+diaMesAno(o.entrega_material_em))+'</div>';
 }
 function cpflVenceu(o){
   if(!o.cpfl_prazo_em) return false;
@@ -1690,6 +1715,7 @@ if(o.contrato) metaBits.push('#'+esc(o.contrato));
 if(o.potencia_kwp) metaBits.push(esc(String(o.potencia_kwp).replace('.',','))+' kWp');
 if(o.data_instalacao){metaBits.push('📅 instalação '+diaMesAno(o.data_instalacao));}
 else if(semDataInstalacao(o)){metaBits.push('<span style="color:#d99a3a;font-weight:700">📅 sem data de instalação</span>');}
+if(esperaMaterial(o)){metaBits.push('<span style="color:'+(o.entrega_material_em<hojeLocal()?'#e0a33e':'#b48ade')+';font-weight:700">📦 entrega '+diaMesAno(o.entrega_material_em)+(o.entrega_material_em<hojeLocal()?' · chegou?':'')+'</span>');}
 if(o.aceite_em){metaBits.push('✍️ termo assinado');}
 if(o.trilha&&o.trilha!=='padrao'){metaBits.push(trilhaNome(o.trilha));}
 const _ci=catInfo(o.categoria);
@@ -2386,18 +2412,32 @@ if(!tok){
 const url=`${location.origin}/instalador.html?agenda=${tok}`;
 navigator.clipboard.writeText(url).then(()=>toast('Agenda de '+p.nome+' copiada ✓ Envie no grupo dessa equipe')).catch(()=>prompt('Agenda de '+p.nome+':',url));
 }
+/* Abrir a agenda de uma equipe numa aba nova. Sem link ainda, a aba abre já (o navegador
+   só deixa abrir aba no clique) e recebe o endereço quando o link fica pronto. */
+async function abrirAgendaDe(id){
+const p=EQUIPE.find(x=>x.id===id); if(!p) return;
+if(p.agenda_token){ window.open(`${location.origin}/instalador.html?agenda=${p.agenda_token}`,'_blank','noopener'); return; }
+const w=window.open('about:blank','_blank');
+const r=await sb.rpc('regenerar_agenda_token',{p_equipe:id});
+if(r.error||(r.data&&r.data.erro)||!r.data||!r.data.token){ if(w) w.close(); toast('Erro ao gerar o link da agenda'); return; }
+p.agenda_token=r.data.token;
+const url=`${location.origin}/instalador.html?agenda=${p.agenda_token}`;
+if(w) w.location.href=url; else window.open(url,'_blank','noopener');
+}
 async function abrirAgendas(){
 const insts=EQUIPE.filter(p=>p.papel==='Instalador');
 const { data } = await sb.from('config').select('valor').eq('chave','agenda_token').single();
 const geral = data ? `${location.origin}/instalador.html?agenda=${data.valor}` : '';
 const ov=document.createElement('div'); ov.className='ov on'; ov.id='ovAg';
-ov.innerHTML=`<div class="modal"><h2>📅 Links de agenda</h2>
-<p style="color:var(--muted);font-size:12.5px;margin:-8px 0 14px">Cada equipe recebe um link exclusivo e enxerga <b>apenas as obras dela</b>. O link geral mostra todas — use só no escritório.</p>
+/* 02/12 (Vitor): "Abrir" vai direto para a agenda, numa aba nova; "Copiar link" continua
+   para mandar à equipe */
+ov.innerHTML=`<div class="modal"><h2>📅 Agendas</h2>
+<p style="color:var(--muted);font-size:12.5px;margin:-8px 0 14px"><b>Abrir</b> mostra a agenda numa aba nova. <b>Copiar link</b> é para mandar à equipe: cada uma enxerga <b>só as obras dela</b>. A agenda geral mostra todas: use só no escritório.</p>
 <div class="eqlist">
-${geral?`<div class="eqrow"><div><b>🏢 Agenda geral (escritório)</b><span>Todas as obras de todas as equipes</span></div>
-<div class="eqact"><button onclick="copiarUrl('${geral}','Agenda geral')" title="Copiar">📋</button></div></div>`:''}
+${geral?`<div class="eqrow"><div><b>🏢 Agenda geral (escritório)</b><span>Obras, manutenções e vistorias de todas as equipes</span></div>
+<div class="eqact"><a class="agabre" href="${geral}" target="_blank" rel="noopener">Abrir ↗</a><button class="agcopia" onclick="copiarUrl('${geral}','Agenda geral')" title="Copiar o link">📋 Copiar link</button></div></div>`:''}
 ${insts.map(p=>`<div class="eqrow ${p.ativo?'':'off'}"><div><b>👷 ${esc(p.nome)}</b><span>Somente as obras desta equipe${p.whatsapp_grupo_id?' • grupo configurado ✓':''}</span></div>
-<div class="eqact"><button onclick="copiarAgendaDe('${p.id}')" title="Copiar">📋</button></div></div>`).join('')||'<div class="eqempty">Nenhum instalador cadastrado.</div>'}
+<div class="eqact"><button class="agabre" onclick="abrirAgendaDe('${p.id}')" title="Abrir a agenda desta equipe">Abrir ↗</button><button class="agcopia" onclick="copiarAgendaDe('${p.id}')" title="Copiar o link para mandar à equipe">📋 Copiar link</button></div></div>`).join('')||'<div class="eqempty">Nenhum instalador cadastrado.</div>'}
 </div>
 <button class="cancel" style="width:100%;margin-top:12px" onclick="document.getElementById('ovAg').remove()">Fechar</button></div>`;
 document.body.appendChild(ov);
@@ -2427,8 +2467,12 @@ function blocoRelatorio(o){
   // foto-obra quando o instalador entrega as fotos; sem ele o link abre uma
   // pagina vazia e o pedido de "responda OK" fica sem objeto.
   if(!o.relatorio_enviado_em) return '';
-  return `\n\n📄 *Seu relatório de instalação está pronto*\n`
-    + `${location.origin}/relatorio.html?id=${o.slug}\n\n`
+  const lnk = `\n\n📄 *Seu relatório de instalação está pronto*\n`
+    + `${location.origin}/relatorio.html?id=${o.slug}`;
+  // O pedido do OK sai uma vez só (02/12): se o cliente já aprovou, ou se o OK já foi
+  // pedido junto do relatório (foto-obra v18, que abre aceite_pedido_em), vai só o link.
+  if(o.aceite_em || o.aceite_pedido_em) return lnk;
+  return lnk + `\n\n`
     + `Dá uma olhada com calma nas fotos e nos dados do seu sistema. `
     + `Se estiver tudo certo, *responda OK aqui no grupo* — assim registramos que você conferiu e aprovou. ✅`;
 }
@@ -2721,8 +2765,8 @@ ${(!temVistoria(o) || (o.etapa_numero||0) < ETAPA_MOSTRA_VISTORIA)?'':`
 <div id="cpflAcao">${o.cpfl_avisado_em?'<div class="okAviso">✅ Cliente avisado no grupo em '+fmtD(o.cpfl_avisado_em)+'</div>':(o.cpfl_solicitado_em?'<div class="okAviso" style="color:#8fa6b8">Salve para avisar o cliente no grupo.</div>':'')}</div>
 </div>`}
 <div class="fld"><label>Observações</label><input id="f_obs" value="${esc(o.observacoes||'')}" placeholder="opcional"></div>
-<details class="bloco" ${o.data_instalacao?'open':''}>
-<summary>📅 Agenda e equipe ${o.data_instalacao||o.instalador_id?'<span class="pt"></span>':''}<span class="qt">${ehMan?4:6} campos</span><span class="seta">▶</span></summary>
+<details class="bloco" ${o.data_instalacao||o.entrega_material_em?'open':''}>
+<summary>📅 Agenda e equipe ${o.data_instalacao||o.instalador_id||o.entrega_material_em?'<span class="pt"></span>':''}<span class="qt">${ehMan?4:8} campos</span><span class="seta">▶</span></summary>
 <div class="blocoIn">
 <div class="grid2">
 <div class="fld"><label>${o.trilha==='manutencao'?'Início do atendimento 📣':'Data instalação (agenda)'}</label><input id="f_dti" type="date" value="${o.data_instalacao||''}" onchange="calcDias()"></div>
@@ -2732,6 +2776,11 @@ ${(!temVistoria(o) || (o.etapa_numero||0) < ETAPA_MOSTRA_VISTORIA)?'':`
 </div>
 <div class="fld"><label>Instalador</label><select id="f_inst">${instOpts}</select></div>
 ${ehMan?'':`
+<div class="grid2">
+<div class="fld"><label>📦 Entrega do material</label><input id="f_entmat" type="date" value="${o.entrega_material_em||''}"></div>
+<div class="fld"><label>De quem vem / o que vem</label><input id="f_entobs" value="${esc(o.entrega_material_obs||'')}" maxlength="160" placeholder="Ex.: distribuidora, módulos e inversor"></div>
+</div>
+<div class="flddica" style="margin:-4px 0 10px">Aparece na agenda do escritório no dia da entrega e no cartão do quadro. Ninguém é avisado.</div>
 <div class="grid2">
 <div class="fld"><label>Data fechamento</label><input id="f_dtf" type="date" value="${o.data_fechamento||''}"></div>
 <div class="fld"><label>Data conclusão</label><input id="f_dtc" type="date" value="${o.data_conclusao||''}"></div>
@@ -2835,7 +2884,8 @@ async function salvarForm(id){
   if(!cli){ toast('Informe o nome do cliente'); return; }
   // data impossível não sai daqui (RINALDO 4519: 01/01/0001); o banco recusa a mesma faixa
   var DATAS=[['f_dti','data de instalação'],['f_dfim','término previsto'],['f_dtf','data de fechamento'],
-             ['f_dtc','data de conclusão'],['f_cpfl','solicitação da vistoria']];
+             ['f_dtc','data de conclusão'],['f_cpfl','solicitação da vistoria'],
+             ['f_entmat','entrega do material']];
   for(var di=0;di<DATAS.length;di++){
     var de=document.getElementById(DATAS[di][0]);
     if(de && !de.disabled && dataImpossivel(de.value)){
@@ -2885,6 +2935,10 @@ trava_obs: document.getElementById('travaSel')
 distancia_km:kmDoCampo(),
 data_instalacao:document.getElementById('f_dti').value||null,
 data_fim:(document.getElementById('f_dfim')||{}).value||null,
+entrega_material_em:vOuMantem('f_entmat','entrega_material_em'),
+entrega_material_obs: document.getElementById('f_entobs')
+  ? ((document.getElementById('f_entobs').value||'').trim()||null)
+  : (_oA?(_oA.entrega_material_obs||null):null),
 instalador_id:document.getElementById('f_inst').value||null,
 qtd_modulos:parseInt(document.getElementById('f_qtm').value,10)||null,
 modelo_modulo:document.getElementById('f_mdm').value.trim()||null,
@@ -3037,11 +3091,43 @@ ov.innerHTML=`<div class="modal">
 <h2>👥 Equipe</h2>
 <p style="color:var(--muted);font-size:12.5px;margin:-8px 0 14px">Quem entra nos grupos dos clientes. Desative quem sair da empresa.</p>
 <div class="eqlist">${linhas}</div>
+${blocoResponsaveis()}
 <button class="save" style="margin-top:14px" onclick="editEquipe(null)">+ Adicionar pessoa</button>
 <button class="cancel" style="width:100%;margin-top:8px" onclick="document.getElementById('ovEquipe').remove()">Fechar</button>
 </div>`;
 document.body.appendChild(ov);
 ov.addEventListener('click',e=>{ if(e.target===ov) ov.remove(); });
+// quem recebe os avisos: só administrador troca (definir_responsavel confere de novo)
+sb.rpc('is_admin').then(r=>{ const d=document.getElementById('eqResp'); if(r.data&&d) d.style.display=''; });
+}
+/* Responsáveis (02/12, item 11): os avisos da equipe vão para quem está no PAPEL, não para
+   um número chumbado na config. Trocar aqui muda quem recebe e quem entra nos grupos novos. */
+function blocoResponsaveis(){
+const ativos=EQUIPE.filter(p=>p.ativo);
+const opts=campo=>{
+  const tem=ativos.some(p=>p[campo]);
+  return (tem?'':'<option value="" selected disabled>— escolha —</option>')
+    + ativos.map(p=>`<option value="${p.id}" ${p[campo]?'selected':''}>${esc(p.nome)}</option>`).join('');
+};
+const nota='color:var(--muted);font-size:11.5px;display:block;margin-top:4px;line-height:1.35';
+return `<div id="eqResp" style="display:none;margin-top:14px;border-top:1px solid rgba(143,166,184,.25);padding-top:12px">
+<div style="font-weight:800;margin-bottom:4px">Quem recebe os avisos</div>
+<p style="color:var(--muted);font-size:12px;margin:0 0 10px">Os avisos vão para a pessoa do papel, não para um número fixo. Trocar aqui muda também quem entra nos grupos novos de cliente.</p>
+<div class="grid2">
+<div class="fld"><label>Pós-venda</label><select id="r_posvenda" onchange="definirResp('posvenda',this.value)">${opts('resp_posvenda')}</select>
+<span style="${nota}">aviso das 8h, conferência das 7h30, cliente esperando resposta (Isabela), vínculo de usina, autoleitura, resumo do mês, crédito da transcrição</span></div>
+<div class="fld"><label>Alertas</label><select id="r_alertas" onchange="definirResp('alertas',this.value)">${opts('resp_alertas')}</select>
+<span style="${nota}">prazos das obras, vencimento de plano, crédito da transcrição</span></div>
+</div></div>`;
+}
+async function definirResp(funcao,id){
+if(!id) return;
+const nome=((EQUIPE.find(p=>p.id===id)||{}).nome)||'';
+if(!confirm(`Passar o papel de ${funcao==='posvenda'?'pós-venda':'alertas'} para ${nome}?`)){ reabrirEquipe(); return; }
+const r=await sb.rpc('definir_responsavel',{p_equipe:id, p_funcao:funcao});
+if(r.error||(r.data&&r.data.erro)){ toast('Não foi possível trocar: '+((r.data&&r.data.erro)||r.error.message)); reabrirEquipe(); return; }
+await loadEquipe(); reabrirEquipe();
+toast(`Pronto: ${funcao==='posvenda'?'pós-venda':'alertas'} agora com ${nome} ✓`);
 }
 function editEquipe(id){
 const p = id ? EQUIPE.find(x=>x.id===id) : {};
@@ -3095,8 +3181,11 @@ await loadEquipe(); reabrirEquipe();
 }
 async function delEquipe(id){
 if(!confirm('Excluir esta pessoa da equipe?')) return;
-const { error } = await sb.from('equipe').delete().eq('id',id);
+// .select() devolve o que saiu: apagar é só de administrador desde 02/12, e o banco
+// recusa calado (0 linhas, sem erro) para quem não é (armadilha 9)
+const { data: saiu, error } = await sb.from('equipe').delete().eq('id',id).select('id');
 if(error){ toast('Erro: '+error.message); return; }
+if(!saiu || !saiu.length){ toast('Só administrador pode excluir alguém da equipe. Para tirar a pessoa dos avisos, desative.'); return; }
 const f=document.getElementById('ovEqForm'); if(f) f.remove();
 await loadEquipe(); reabrirEquipe(); toast('Removido ✓');
 }

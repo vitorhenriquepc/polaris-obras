@@ -43,6 +43,7 @@ color:#fff;padding:40px 24px 92px;position:relative;overflow:hidden}
 border:1px solid rgba(255,255,255,.15);border-radius:40px;padding:9px 18px;font-size:12.5px;font-weight:700}
 .heroTag .d{color:var(--green-l)}
 .heroTag.done{background:rgba(59,139,59,.2);border-color:rgba(88,184,104,.5)}
+.monit{margin-top:12px;font-size:12px;color:rgba(255,255,255,.62);font-weight:600}
 
 /* ===== CONTEÚDO ===== */
 .wrap{max-width:760px;margin:0 auto;padding:0 20px 40px}
@@ -148,6 +149,15 @@ var D=null, GAL=[], gi=0;
 
 function esc(s){return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 function dataBR(s){if(!s)return null;var d=new Date(String(s).length<=10?s+'T12:00:00':s);return isNaN(d)?null:d.toLocaleDateString('pt-BR');}
+// "hoje às 15:45" no horário de Brasília, onde quer que o cliente esteja
+function quandoMon(t){
+  var d=new Date(t); if(isNaN(d)) return '';
+  var o={timeZone:'America/Sao_Paulo'};
+  var dia=d.toLocaleDateString('pt-BR',o), hoje=new Date().toLocaleDateString('pt-BR',o);
+  var ontem=new Date(Date.now()-86400000).toLocaleDateString('pt-BR',o);
+  var hm=d.toLocaleTimeString('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit'});
+  return (dia===hoje?'hoje':(dia===ontem?'ontem':dia.slice(0,5)))+' às '+hm;
+}
 
 async function boot(){
   if(!SLUG){document.getElementById('root').innerHTML='<div class="center">🔗 Link incompleto. Confira o endereço recebido.</div>';return;}
@@ -156,6 +166,9 @@ async function boot(){
   // página dizia "Obra não encontrada" para todo cliente, por semanas.
   if(r.error){console.error('get_acompanhamento',r.error);document.getElementById('root').innerHTML='<div class="center">⚠️ Não conseguimos carregar sua obra agora. Tente de novo em alguns minutos ou fale com nossa equipe.</div>';return;}
   if(!r.data){document.getElementById('root').innerHTML='<div class="center">🔒 Obra não encontrada. Confira o link com nossa equipe.</div>';return;}
+  // obra cancelada (02/12, Vitor): a página não mostra etapa nem detalhe, só um aviso
+  // neutro. O get_acompanhamento devolve só {encerrado: true} nesse caso.
+  if(r.data.encerrado){document.getElementById('root').innerHTML='<div class="center">📄 Este acompanhamento não está mais disponível.<br>Qualquer dúvida, fale com a equipe da Polaris Energia Solar.</div>';return;}
   D=r.data; render();
 }
 
@@ -188,6 +201,9 @@ function render(){
   h+='<div class="heroTag '+(fim?'done':'')+'"><span class="d">●</span> '
     +(fim?((o.trilha==='eletroposto')?'Eletroposto em operação ⚡':'Sistema ativo e gerando energia ☀️'):(etAtual.icone||'')+' Etapa atual: '+esc((etAtual.nome||'').replace('!','')))
     +'</div>'
+    // a última conferência do monitoramento (02/12): só a hora, nunca o estado da usina
+    +(fim&&D.monitoramento&&D.monitoramento.conferido_em&&quandoMon(D.monitoramento.conferido_em)
+      ?'<div class="monit">📡 Seu sistema é monitorado pela nossa equipe · última conferência '+quandoMon(D.monitoramento.conferido_em)+'</div>':'')
     +'</div></div>';
 
   /* STATS */

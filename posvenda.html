@@ -603,6 +603,21 @@ white-space:normal;padding:0 2px}
 .uconf.velho{color:#e0a33e;font-weight:700}
 .ucdesde{font-size:12px;color:var(--mut);margin:-6px 0 12px}
 .ucdesde.ok{color:#5aa469}
+/* "conferir agora" e as quedas de comunicação dos últimos 90 dias (02/12) */
+.uconf .stb{margin-left:8px;padding:4px 10px;font-size:11.5px}
+.uquedas{margin:-6px 0 16px;font-size:12.5px}
+.uquedas summary{cursor:pointer;color:var(--mut);font-weight:700}
+.uquedas summary:hover{color:var(--txt)}
+.uqres{color:var(--mut);margin:8px 0 10px;line-height:1.5}
+.uqtab{width:100%;border-collapse:collapse;font-size:12.5px}
+.uqtab th{text-align:left;color:var(--mut);font-weight:700;font-size:11px;padding:6px 8px;border-bottom:1px solid var(--border)}
+.uqtab td{padding:6px 8px;border-bottom:1px solid var(--border);vertical-align:top}
+.uqtab .n{text-align:right;white-space:nowrap}
+.uqtab a{color:var(--txt);font-weight:700;text-decoration:none}
+.uqtab a:hover{color:var(--gold)}
+.uqtab .sub{font-size:11.5px;color:var(--mut)}
+.uqtab tr.agora .sub{color:#6f9fc8}
+@media(max-width:640px){.uqtab .opc{display:none}}
 .cxant{font-size:12px;color:var(--mut);margin:0 0 12px;padding:8px 10px;border-radius:8px;background:var(--card2);line-height:1.45}
 .cxhist{font-size:12px;color:var(--mut);margin:0 0 12px;line-height:1.5}
 .cxhist div{padding:2px 0}
@@ -660,6 +675,10 @@ white-space:normal;padding:0 2px}
 .apvacts{display:flex;gap:8px;margin-top:10px}
 .apvctx{background:var(--card2);border-radius:8px;padding:9px 12px;margin-bottom:8px;font-size:11.5px;line-height:1.55;color:var(--mut)}
 .apvctx b{color:var(--txt)}
+/* 02/12: a sugestao de resposta da Isabela, para copiar */
+.sug{border:1px dashed var(--border);border-radius:8px;padding:9px 12px;margin-bottom:8px}
+.sugt{font-size:11.5px;font-weight:800;color:var(--muted);margin-bottom:5px}
+.sugx{font-size:13.5px;line-height:1.5;white-space:pre-wrap;margin-bottom:7px}
 .apvctx .lin{display:block}
 .apvctx .warn{display:block;margin-top:5px;color:#e0a33e;font-weight:700}
 .apvctx .para{display:block;margin-top:5px;color:#c0392b;font-weight:800}
@@ -907,13 +926,13 @@ function render(){
 
   let h=`<div class="hero">
     <div class="eyebrow">Pós-venda</div>
-    <h1>${saud}. ${pend? `Você tem ${pend} ${pend>1?'mensagens':'mensagem'} para tratar.` : 'Nada pendente por aqui.'}</h1>
-    <div class="sub">${pend? 'Clientes escreveram nos grupos e ainda não tiveram retorno.' : 'Todas as mensagens dos clientes foram tratadas. 👏'}</div>
+    <h1>${saud}. ${pend? `${pend} ${pend>1?'clientes esperando':'cliente esperando'} resposta.` : 'Nenhum cliente esperando resposta.'}</h1>
+    <div class="sub">${pend? 'Escreveram no grupo ou no privado da Isabela e ainda não tiveram retorno de alguém da equipe. A Isabela já avisou quem cuida.' : 'Todo cliente que escreveu teve retorno. 👏'}</div>
     <div class="pend">
       <button class="pcard ${indNovas(R)?'alerta':''}" id="pcInd" onclick="setFiltro('indic')">
         <div class="n">${indNovas(R)}</div><div class="l">Indicações novas</div></button>
       <button class="pcard ${pend?'alerta':''}" onclick="setFiltro('pendentes')">
-        <div class="n">${pend}</div><div class="l">Respostas para tratar</div></button>
+        <div class="n">${pend}</div><div class="l">Esperando resposta</div></button>
       <button class="pcard ok" onclick="setFiltro('')">
         <div class="n">${R.clientes_ativos||0}</div><div class="l">Clientes ativos</div></button>
       <button class="pcard" onclick="setFiltro('sem_nps')">
@@ -934,7 +953,7 @@ function render(){
     <div class="search">🔍<input id="q" placeholder="Buscar cliente, contrato ou código do brinde..." value="${esc(BUSCA)}" oninput="setBusca(this.value)"></div>
     ${VISAO==='lista'?`
     <button class="chip ${FILTRO===''?'on':''}" onclick="setFiltro('')">Todos</button>
-    <button class="chip ${FILTRO==='pendentes'?'on':''}" onclick="setFiltro('pendentes')">Com pendência</button>
+    <button class="chip ${FILTRO==='pendentes'?'on':''}" onclick="setFiltro('pendentes')">⏳ Esperando resposta</button>
     <button class="chip ${FILTRO==='sem_nps'?'on':''}" onclick="setFiltro('sem_nps')">Sem NPS</button>
     <button class="chip ${FILTRO==='sem_aniv'?'on':''}" onclick="setFiltro('sem_aniv')">🎂 Sem aniversário</button>
     <button class="chip ${FILTRO==='bg'?'on':''}" onclick="setFiltro('bg')">🎁⭐ Brinde e Google${bgPend?' <b>'+bgPend+'</b>':''}</button>
@@ -1002,8 +1021,10 @@ function render(){
   let arr=cl.slice();
   if(FILTRO==='pendentes') arr=arr.filter(c=>c.pendentes>0);
   // NPS e aniversário só fazem sentido depois da ativação
-  if(FILTRO==='sem_nps') arr=arr.filter(c=>c.ativo && c.nps==null);
-  if(FILTRO==='sem_aniv') arr=arr.filter(c=>c.ativo && !c.nascimento_dia);
+  // cliente de plano não recebe NPS, e o NPS é um por cliente (pede_nps); a automação
+  // de aniversário não fala com obra de manutenção (pede_aniversario) — 02/12
+  if(FILTRO==='sem_nps') arr=arr.filter(c=>c.ativo && c.pede_nps!==false && c.nps==null);
+  if(FILTRO==='sem_aniv') arr=arr.filter(c=>c.ativo && c.pede_aniversario!==false && !c.nascimento_dia);
   if(FILTRO==='indicacao') arr=arr.filter(c=>c.pendentes>0);
   if(FILTRO==='usina') arr=arr.filter(c=>c.usina_estado && c.usina_estado!=='normal');
   if(BUSCA){const b=BUSCA.toLowerCase();
@@ -1033,14 +1054,14 @@ function render(){
         </div>
         <div class="meta">${bits.join('<span style="opacity:.4">·</span>')}</div>
         <div style="margin-top:8px;display:flex;gap:5px;flex-wrap:wrap">
-        ${c.pendentes?`<span class="tag gold">💬 ${c.pendentes} para tratar</span>`:''}
+        ${c.pendentes?`<span class="tag gold">⏳ esperando resposta</span>`:''}
         ${(c.brinde && !c.brinde_retirado)?`<span class="tag gold">🎁 ${c.brinde==='fone'?'fone':'copo'} a retirar${c.voucher?` · <b style="font-family:monospace;letter-spacing:1px">${esc(c.voucher)}</b>`:''}</span>`:''}
         ${(c.brinde && c.brinde_retirado)?`<span class="tag green">✓ ${c.brinde==='fone'?'fone':'copo'} entregue</span>`:''}
         ${ehGooglePendente(c)?`<span class="tag gold">⭐ Google pendente</span>`:''}
         ${(c.nps!=null && c.nps>=9 && c.avaliou_google)?`<span class="tag green">✓ avaliou no Google</span>`:''}
         ${(c.usina_estado && c.usina_estado!=='normal')?`<span class="tag" style="border-color:rgba(224,163,62,.5);color:#e0a33e">⚡ ${esc(c.usina_rotulo||c.usina_estado)}${c.cliente_avisado?' · avisado':''}</span>`:''}
         ${(c.usina_pct!=null && c.usina_pct<85)?`<span class="tag" style="border-color:rgba(229,115,115,.5);color:#e57373">${c.usina_pct}% do previsto</span>`:''}
-        ${(c.ativo && !c.nascimento_dia)?`<span class="tag">🎂 sem aniversário</span>`:''}
+        ${(c.ativo && c.pede_aniversario!==false && !c.nascimento_dia)?`<span class="tag">🎂 sem aniversário</span>`:''}
         ${!c.ativo?`<span class="tag" style="border-color:rgba(143,166,184,.4);color:var(--muted)">🏗️ em obra</span>`:''}
         </div>
       </button>`;
@@ -2697,7 +2718,7 @@ function isAvisou(e){ return !!(e.vendedor_avisado_em||e.posvenda_avisado_em||e.
 function isSituacao(e){
   if(e.aberta) return {t:'esperando resposta', c:'esp'};
   if(isDescartada(e)) return {t:e.fechado_como==='respondida_isabela'?'ela viu que já tinha resposta':'ela achou que não precisava', c:''};
-  if(e.fechado_como==='respondida') return {t:'respondida no grupo', c:'ok'};
+  if(e.fechado_como==='respondida') return {t:e.canal==='privado'?'respondida no privado':'respondida no grupo', c:'ok'};
   if(e.fechado_como==='resolvida_fora') return {t:'resolvida por fora', c:'ok'};
   if(e.fechado_como==='nao_precisava') return {t:'fechada: não precisava', c:''};
   return {t:'fechada', c:''};
@@ -2721,7 +2742,7 @@ function isLinhas(e){
   if(e.aberta && !isAvisou(e))
     h+='<span class="warn">⚠️ Ainda não consegui avisar ninguém — o envio pode ter falhado.</span>';
   if(e.fechado_como==='respondida'){
-    h+='<span class="lin">✅ '+(e.fechado_por?esc(isQuem(e.fechado_por).quem)+' respondeu':'Responderam no grupo')
+    h+='<span class="lin">✅ '+(e.fechado_por?esc(isQuem(e.fechado_por).quem)+' respondeu':(e.canal==='privado'?'Responderam no privado':'Responderam no grupo'))
       +' '+esc(isHora(e.respondido_em||e.fechado_em))+'</span>';
   } else if(e.fechado_em && !isDescartada(e)){
     var f=isQuem(e.fechado_por);
@@ -2750,6 +2771,24 @@ function isAcoes(e){
   return '<div class="apvacts" style="flex-wrap:wrap">'+h+'</div>'
     +(fb&&quem?'<div class="isfb">Marcado por '+esc(quem)+' '+esc(isHora(e.feedback_em))+'</div>':'');
 }
+/* 02/12: a sugestao de resposta que a Isabela mandou junto do aviso. So para a
+   equipe: quem manda ao cliente e a pessoa, depois de ler (regra 3.5). */
+var SUGS={};
+function isSugestao(e){
+  if(!e.aberta || !e.sugestao) return '';
+  SUGS[e.id]=e.sugestao;
+  return '<div class="sug"><div class="sugt">💬 Sugestão de resposta da Isabela — confira e mande você mesmo</div>'
+    +'<div class="sugx">'+esc(e.sugestao)+'</div>'
+    +(e.sugestao_verificar?'<div class="apvmot">🔎 Antes, confira: '+esc(e.sugestao_verificar)+'</div>':'')
+    +'<button class="stb" onclick="copiarSugestao('+Number(e.id)+')">📋 Copiar</button></div>';
+}
+function copiarSugestao(id){
+  var t=SUGS[id]||''; if(!t) return;
+  var ok=function(){ toast('Sugestão copiada ✓ — cole no '+'WhatsApp do cliente e ajuste o que precisar'); };
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(t).then(ok, function(){ prompt('Copie a sugestão:', t); });
+  } else { prompt('Copie a sugestão:', t); }
+}
 function isCard(e){
   var s=isSituacao(e);
   return '<div class="apv'+(e.aberta?'':' fria')+'">'
@@ -2757,8 +2796,9 @@ function isCard(e){
     +(e.contrato?'<span class="uctag">'+esc(e.contrato)+'</span>':'')
     +(e.urgente?'<span class="tag red">urgente</span>':'')
     +'<span class="issit '+s.c+'">'+esc(s.t)+'</span></div>'
-    +'<div class="apvmot">Escreveu no grupo '+esc(isHora(e.escreveu_em))+'</div>'
+    +'<div class="apvmot">'+(e.canal==='privado'?'Escreveu no privado da Isabela ':'Escreveu no grupo ')+esc(isHora(e.escreveu_em))+'</div>'
     +(e.trecho?'<div class="apvfixo" style="margin-bottom:8px">“'+esc(e.trecho)+'”</div>':'')
+    +isSugestao(e)
     +'<div class="apvctx">'+isLinhas(e)+'</div>'
     +isAcoes(e)
     +'</div>';
@@ -3272,12 +3312,50 @@ function linhaConferido(t){
   var velho = horas>3 && hora>=10 && hora<20;
   return '<div class="uconf'+(velho?' velho':'')+'">Status do SolarView conferido '+quandoCurto(t)
     +(velho?' — faz mais de 3 horas: a conferência pode ter falhado'
-           :' · o sistema confere de novo de hora em hora, das 8h45 às 18h45')+'</div>';
+           :' · o sistema confere de novo de hora em hora, das 8h45 às 18h45')
+    +'<button class="stb" onclick="conferirAgora(this)">🔄 Conferir agora</button></div>';
+}
+/* "Conferir agora" (02/12): pede ao SolarView o mesmo "voltou?" do cron de hora em hora.
+   Só registra a volta e o dado de hoje de quem está sem comunicar; queda nova continua
+   nas leituras das 9h15, 13h15 e 16h15. Uma vez a cada 5 minutos (usina_conferir_agora). */
+async function conferirAgora(btn){
+  if(btn){ btn.disabled=true; btn.textContent='Pedindo…'; }
+  var r=await sb.rpc('usina_conferir_agora');
+  if(r.error||!r.data||!r.data.ok){
+    toast((r.data&&r.data.erro)||'Não consegui pedir a conferência agora.');
+    if(btn){ btn.disabled=false; btn.textContent='🔄 Conferir agora'; }
+    return;
+  }
+  toast('Pedi ao SolarView. A lista se atualiza sozinha em cerca de um minuto.');
+  if(btn) btn.textContent='Conferindo…';
+  var antes=USI&&USI.conferido_em, vezes=0;
+  var olhar=async function(){
+    vezes++;
+    if(!document.getElementById('usbox')) return;   // a pessoa saiu da aba
+    await carregarUsinas();
+    if(USI&&USI.conferido_em!==antes){ toast('SolarView conferido agora ✓'); return; }
+    if(vezes<6) setTimeout(olhar, 20000);
+    else toast('A conferência está demorando. Recarregue a aba daqui a pouco.');
+  };
+  setTimeout(olhar, 25000);
 }
 function linhaDesde(u){
   if(!u.status_desde) return '';
-  if(u.status && u.status!=='operando')
-    return '<div class="ucdesde">SolarView: '+esc(STNOME[u.status]||u.status)+' desde '+quandoCurto(u.status_desde)+'</div>';
+  if(u.status && u.status!=='operando'){
+    var lin='<div class="ucdesde">SolarView: '+esc(STNOME[u.status]||u.status)+' desde '+quandoCurto(u.status_desde)+'</div>';
+    /* 02/12: o "voltou?" lê a geração de hoje de quem está sem comunicar. Se a queda começou
+       antes de hoje, dado de hoje quer dizer que o inversor voltou a falar; se começou hoje,
+       pode ser de antes da queda */
+    if(u.hoje_kwh!=null && Number(u.hoje_kwh)>0){
+      var antes=new Date(u.status_desde).toDateString()!==new Date().toDateString();
+      var kwh=Number(u.hoje_kwh).toLocaleString('pt-BR',{maximumFractionDigits:1});
+      lin+='<div class="ucdesde'+(antes?' ok':'')+'">'
+        +(antes?'📶 mas o dado de hoje está chegando: '+kwh+' kWh (lido '+quandoCurto(u.hoje_em)+') — o inversor voltou a falar'
+               :'O SolarView já tem '+kwh+' kWh de hoje (lido '+quandoCurto(u.hoje_em)+'), que podem ser de antes da queda')
+        +'</div>';
+    }
+    return lin;
+  }
   if(u.status==='operando' && u.estado==='normal'
      && (Date.now()-new Date(u.status_desde).getTime()) < 24*3600000)
     return '<div class="ucdesde ok">✓ comunicando de novo desde '+quandoCurto(u.status_desde)+'</div>';
@@ -3335,6 +3413,53 @@ function renderUsinasVelho(){
   return h+'</div>';
 }
 
+/* quedas de comunicação dos últimos 90 dias (usina_quedas, 02/12): quem cai mais e quanto
+   leva para voltar. Carrega só quando a pessoa abre, e continua aberto se a lista redesenha */
+var QUEDAS=null, QUEDAS_ABERTO=false;
+function blocoQuedas(){
+  return '<details class="uquedas"'+(QUEDAS_ABERTO?' open':'')+' ontoggle="abrirQuedas(this)">'
+    +'<summary>📉 Quedas de comunicação nos últimos 90 dias: quem cai mais e quanto leva para voltar</summary>'
+    +'<div id="uqbox">'+(QUEDAS?renderQuedas():(QUEDAS_ABERTO?'<div class="uqres">Carregando…</div>':''))+'</div></details>';
+}
+async function abrirQuedas(el){
+  QUEDAS_ABERTO=el.open;
+  if(!el.open || QUEDAS) return;
+  var box=document.getElementById('uqbox'); if(box) box.innerHTML='<div class="uqres">Carregando…</div>';
+  var r=await sb.rpc('usina_quedas',{p_dias:90});
+  box=document.getElementById('uqbox');
+  if(r.error||!r.data||r.data.erro){ if(box) box.innerHTML='<div class="uqres">Não consegui ler as quedas.</div>'; return; }
+  QUEDAS=r.data; if(box) box.innerHTML=renderQuedas();
+}
+function hQueda(x){
+  x=Number(x); if(!(x>=0)) return '—';
+  if(x<1) return 'menos de 1 h';
+  if(x<48) return Math.round(x)+' h';
+  return Math.round(x/24)+' dias';
+}
+function renderQuedas(){
+  var Q=QUEDAS||{}, us=Q.usinas||[];
+  if(!us.length) return '<div class="uqres">Nenhuma queda de comunicação nesse período.</div>';
+  var h='<div class="uqres"><b>'+Q.quedas+'</b> quedas em <b>'+us.length+'</b> usinas'
+    +(Q.mediana_horas!=null?' · metade voltou em até <b>'+hQueda(Q.mediana_horas)+'</b>':'')
+    +(Q.voltaram_em_48h_pct!=null?' · <b>'+Q.voltaram_em_48h_pct+'%</b> voltaram em até 48 h':'')
+    +'<br>A hora é aproximada: a queda é vista nas leituras das 9h15, 13h15 e 16h15, e a volta, de hora em hora. '
+    +'De 25/11 a 01/12 o sistema ficou fora do ar e não houve leitura: a queda que atravessa esses dias parece mais longa. '
+    +'Não conta a queda que começa num dia em que o cliente desliga a usina.</div>';
+  h+='<div style="overflow-x:auto"><table class="uqtab"><tr><th>Cliente · usina</th><th class="n">Quedas</th>'
+    +'<th class="n">Metade voltou em</th><th class="n opc">A mais longa</th><th class="n opc">A última começou</th></tr>';
+  us.forEach(function(u){
+    h+='<tr'+(u.em_curso?' class="agora"':'')+'>'
+      +'<td><a href="#" onclick="event.preventDefault();abrirUsina(\''+u.usina_id+'\')">'+esc(u.cliente||'')+'</a>'
+      +'<div class="sub">'+esc(u.apelido||'Usina')+(u.cidade?' · '+esc(u.cidade):'')
+      +(u.em_curso?' · sem comunicar agora':'')+'</div></td>'
+      +'<td class="n"><b>'+u.quedas+'</b></td>'
+      +'<td class="n">'+(u.mediana_horas!=null?hQueda(u.mediana_horas):'—')+'</td>'
+      +'<td class="n opc">'+hQueda(u.maior_horas)+'</td>'
+      +'<td class="n opc">'+quandoCurto(u.ultima_ini)+'</td></tr>';
+  });
+  return h+'</table></div>';
+}
+
 function renderUsinas(){
   var R=(USI&&USI.resumo)||{}, arr=((USI&&USI.usinas)||[]).slice();
   var total=R.total||0;
@@ -3366,6 +3491,7 @@ function renderUsinas(){
   });
   h+='</div></div>';
   h+=linhaConferido(USI&&USI.conferido_em);
+  h+=blocoQuedas();
 
   if(UFILTRO) arr=arr.filter(function(u){return u.estado===UFILTRO;});
   if(BUSCA){ var b=BUSCA.toLowerCase();
@@ -3602,7 +3728,7 @@ function renderJornada(){
             <span>${c.dias} dias</span>
             ${c.cidade?`<span>${esc(c.cidade)}</span>`:''}
             ${n!=null?`<span class="dot ${cls}"></span><span>${n}</span>`:''}
-            ${c.pendentes?`<span style="color:var(--gold);font-weight:800">💬 ${c.pendentes}</span>`:''}
+            ${c.pendentes?`<span style="color:var(--gold);font-weight:800" title="Esperando resposta">⏳</span>`:''}
           </div>
         </button>`;
       }).join(''):'<div class="kvazio">nenhum cliente</div>'}
@@ -3697,7 +3823,7 @@ function renderBrindeGoogle(){
 }
 
 const FILTRO_ROT={
-  pendentes:'Com resposta para tratar',
+  pendentes:'Esperando resposta',
   sem_nps:'Sem pesquisa respondida',
   sem_aniv:'Sem data de aniversário',
   indicacao:'Indicações aguardando',
@@ -4384,12 +4510,14 @@ function renderFicha(D){
   h+=`</div>`;
 
   /* Trilha — o elemento assinatura */
-  const naoLidas = msgs.filter(m=>!m.lida_em).length;
-  h+=`<div class="sec"><h3>A trilha do relacionamento`
-    + ((naoLidas>1 && D.pode_agir)
-       ? ` <button class="chip" style="float:right;font-weight:700" onclick="marcarTodas('${o.id}')">marcar as ${naoLidas} como tratadas</button>`
-       : '')
-    + `</h3>`;
+  // 02/12 (item 15): "esperando resposta" é a escada da Isabela, não mais a marcação
+  // de mensagem tratada. Fechar a espera ("falei por fora") é na aba Hoje.
+  const naLista = ((DADOS&&DADOS.clientes)||[]).find(c=>c.id===o.id);
+  h+=`<div class="sec"><h3>A trilha do relacionamento</h3>`;
+  if(naLista && naLista.pendentes>0){
+    h+=`<div class="tag gold" style="display:inline-block;margin:0 0 10px">⏳ Esperando resposta — a Isabela já avisou quem cuida</div>`
+      + ` <button class="chip" onclick="fecharFicha();setVisao('hoje')">Ver na aba Hoje ›</button>`;
+  }
   const eventos=[];
   if(o.data_conclusao) eventos.push({d:o.data_conclusao,tipo:'sis',t:'☀️ Sistema ativado',x:null});
   if(o.relatorio_enviado_em) eventos.push({d:o.relatorio_enviado_em,tipo:'sis',t:'📄 Relatório enviado no grupo',x:null});
@@ -4417,7 +4545,6 @@ function renderFicha(D){
         <div class="oque">${e.t}</div>
         ${e.x?`<div class="txt">${esc(e.x)}</div>`:''}
         ${ex}
-        ${(e.id&&!e.lida&&D.pode_agir)?`<div style="margin-top:7px"><button class="chip" onclick="tratar(${e.id},'${o.id}')">marcar tratada</button></div>`:''}
       </div>`;
     }).join('')+'</div>';
   }
@@ -4435,22 +4562,8 @@ function renderFicha(D){
   document.getElementById('ficha').innerHTML=h;
 }
 
-async function marcarTodas(obraId){
-  if(!confirm('Marcar todas as mensagens deste cliente como tratadas?')) return;
-  const r=await sb.rpc('marcar_todas_lidas',{p_obra:obraId});
-  if(r.error||(r.data&&r.data.erro)){toast('Não foi possível marcar');return;}
-  toast((r.data&&r.data.marcadas?r.data.marcadas:0)+' marcadas ✓');
-  await recarregarTudo();
-  await abrirFicha(obraId);
-}
-
-async function tratar(id,obraId){
-  const r=await sb.rpc('marcar_resposta_lida',{p_id:id});
-  if(r.error||(r.data&&r.data.erro)){toast('Não foi possível marcar');return;}
-  toast('Marcada como tratada ✓');
-  await recarregarTudo();
-  await abrirFicha(obraId);
-}
+// marcarTodas() e tratar() saíram em 02/12 (item 15): o "para tratar" virou o
+// "esperando resposta" da Isabela, que se fecha na aba Hoje.
 
 
 /* ===== REGISTRO MANUAL ===== */
