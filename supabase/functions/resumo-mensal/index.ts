@@ -68,6 +68,16 @@ Deno.serve(async (req) => {
           + enfileirados.map((i) => `• ${nome2(i.cliente)} — sai às 9h de ${ddmm(String(i.envio))} se aprovado`).join('\n')
           + `\n\n_Abra o Pós-venda → Régua para ler e aprovar. Nada sai sem sua confirmação._`);
       }
+      // 02/12: usina sem o número do mês não entra como "0 kWh" (resumo_mensal_obra
+      // devolve falta_geracao). Sem este aviso o cliente ficava sem resumo e ninguém
+      // sabia por quê. Avisa até o dia 10; depois disso o resumo do mês já perdeu a hora.
+      const faltam = ((r?.itens || []) as any[]).filter((i) => i.pulado && Array.isArray(i.falta_geracao));
+      if (faltam.length && diaMes <= 10) {
+        await avisaEquipe(`⚠️ *Resumo de ${mes} parado: falta o número de usina*\n\n`
+          + faltam.map((i) => `• ${i.cliente}: ${(i.falta_geracao as string[]).join(', ')}`).join('\n')
+          + `\n\n_Sem o número do mês o resumo diria 0 kWh, então ele não entra na régua. Lance a geração dessas usinas`
+          + ` (pelo app do fabricante, se não têm API) e ele entra na rodada seguinte, às 9h._`);
+      }
     }
 
     // ---------- 2. enviar o que foi aprovado ----------
