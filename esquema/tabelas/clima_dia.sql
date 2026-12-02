@@ -9,6 +9,8 @@ create table if not exists public.clima_dia (
 
 alter table public.clima_dia enable row level security;
 
+create policy apagar_so_admin on public.clima_dia as restrictive for delete to public
+  using (is_admin());
 create policy clima_dia_auth on public.clima_dia for all to public
   using (is_autorizado())
   with check (is_autorizado());

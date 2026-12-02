@@ -21,8 +21,8 @@ c0509fae2950f5fbe68f876ba6bfe70c  get_automacoes.sql
 0851c9d3ab1621761c2283071fae70bf  get_contas_extrato.sql
 e3c63b430e536c33a6eb6f63b24d83dc  get_extrato_pendentes.sql
 3c160fa3b8d7f7f1a41c1f0ea699e0d9  get_marco_svc.sql
-704a4f166a18154c24d9d14e689fd930  get_posvenda_mensagens.sql
-92b79612e6ce0db80c88f2b63572e41d  get_posvenda_usinas.sql
+c90c26996ca7023e12ed345580cd631c  get_posvenda_mensagens.sql
+b2c2d3824afcc336bceb787296f26817  get_posvenda_usinas.sql
 50014504d72b957433cf6151dc750c1c  get_regua_aprovacoes.sql
 cf01e9545b26da4cf600acacd13dca32  get_relatorios_painel.sql
 a48501377769f8378b20be13e8721534  get_usina_causa.sql
@@ -35,7 +35,7 @@ a4aefc42fc70fedcb67984eafcbb362c  importar_extrato.sql
 a93b97d464c5a02dec24648211f360bf  manutencao_usinas.sql
 c4684b90483adb5dc630141c6b810355  marcar_todas_lidas.sql
 5b8f51e14bf84898738320926e95d90b  marcos_novos.sql
-fd482e3bab312e24d7cdd534e5b722de  mascara_credencial.sql
+cfead8ed41e4e33e8d73a2080701b3b6  mascara_credencial.sql
 816300260a1ba5e693c22bc5acc7d354  mensagem_sem_acao.sql
 59041ee95ce6b18fa6e13d064af44c5e  obras_aguardando_ligacao.sql
 0c460d77a6ea25ad3dc7c6f3658f0a45  painel_avulsos.sql
@@ -43,7 +43,7 @@ fd482e3bab312e24d7cdd534e5b722de  mascara_credencial.sql
 9d39c1afa7c28ca9010e5ba7223667c3  pista_de_causa.sql
 a677439a3558cbb81f1337eb1ebc28a4  pontua_nome.sql
 6f35546627e22460198e27a57d698e77  previsao_estimada.sql
-ff6ca025acebbd5d505479d721f38494  queda_geracao.sql
+37efe2c9fb2d08a3aca39cf527e21536  queda_geracao.sql
 626ae185ffc9957bf42facf50045fd66  receber_do_extrato.sql
 96190da202d7460b2b4d445f4dd72628  recorde_do_dia.sql
 875d7eb59ab9d90e659ea383dc723d05  registrar_google_enviado.sql
@@ -57,7 +57,7 @@ f6a99dbf5f470292fb6f424562627676  salvar_causa.sql
 b233d8d6041ec068a9d575044285e94f  salvar_relatorio_link.sql
 701856dad232f60a6ce1d83c819ec047  tarifa_status.sql
 d3fdc22117f64ce370b71615388e7bc5  tokens_iguais.sql
-3c85430efde47720c9de368db781f91f  trg_marcar_aceite_pedido.sql
+0cb50188a465285544165874fdf74c4b  trg_marcar_aceite_pedido.sql
 2439827237477bdf1534c58b56d15828  trg_valida_lancamento.sql
 58801c3a38532e4756d1e98e8b020be7  usina_meses.sql
 83426b10b31a2fb32f8167c69e87f1e1  usina_retorno.sql

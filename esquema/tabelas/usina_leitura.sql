@@ -19,6 +19,8 @@ create index if not exists idx_leitura_usina_data ON public.usina_leitura USING 
 
 alter table public.usina_leitura enable row level security;
 
+create policy apagar_so_admin on public.usina_leitura as restrictive for delete to public
+  using (is_admin());
 create policy usina_leitura_auth on public.usina_leitura for all to public
   using (is_autorizado())
   with check (is_autorizado());

@@ -13,6 +13,10 @@
 //     seguinte. Quando alguma volta, chama regua_usina_resolvidos() para tirar da
 //     régua o aviso de internet que já não vale. Aceita {"simular": true}.
 // Os dois carimbam config.usina_status_conferido_em, que a aba Usinas mostra.
+// 02/12: o "voltou?" também lê a geração de HOJE de quem segue sem comunicar. Se chegou
+// dado, o inversor voltou a falar antes do status mudar: fica em usinas.geracao_hoje_*
+// e a aba Usinas mostra ("mas o dado de hoje está chegando"). Não muda estado nem alerta.
+// {"pedido_pela_tela": true} é o botão "Conferir agora" (usina_conferir_agora()).
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 const BASE = 'https://api.solarview.com.br/v2';
@@ -115,7 +119,46 @@ Deno.serve(async (req) => {
         cliente: u.cliente, contrato: u.contrato, apelido: u.apelido,
         estava: u.status_atual, desde: u.status_desde,
       }));
-      if (body.simular === true) return json({ ok: true, modo: 'so_voltou', simular: true, vistas, voltaram: detalhe });
+
+      // quem segue sem comunicar: a geração de hoje já está chegando? (02/12)
+      // A API pede a data sem hífen (20261202), como no solarview-diario; a resposta
+      // traz a data com hífen.
+      const hoje = agora.toISOString().slice(0, 10);
+      const hojeApi = hoje.replace(/-/g, '');
+      const lerHoje = async (u: any): Promise<number | null> => {
+        try {
+          const r = await fetch(`${BASE}/consumerUnit/${u.id_externo}/generationEnergy/timeseries,${hojeApi},${hojeApi},day`, {
+            headers: { 'solarview-token': tk, 'User-Agent': UA },
+          });
+          if (!r.ok) return null;
+          const d = await r.json();
+          const linha = (d?.result || []).find((x: any) => String(x?.date || '').slice(0, 10) === hoje);
+          return Number(linha?.value) || 0;
+        } catch (_) { return null; }
+      };
+      const offline = (usinas as any[]).filter((u: any) => COMUNICACAO.has(mapa.get(String(u.id_externo)) || ''));
+      const dadoHoje: any[] = [];
+      let falhasLeitura = 0;
+      for (const u of offline.slice(0, 40)) {
+        const kwh = await lerHoje(u);
+        if (kwh === null) falhasLeitura++;
+        else if (kwh > 0) dadoHoje.push({ usina_id: u.usina_id, cliente: u.cliente, apelido: u.apelido, kwh: Math.round(kwh * 10) / 10 });
+        await new Promise((res) => setTimeout(res, 110));
+      }
+      const chegando = dadoHoje.map((x) => ({ cliente: x.cliente, apelido: x.apelido, kwh: x.kwh }));
+
+      if (body.simular === true) {
+        // prova de que a leitura do dia funciona: a mesma conta numa usina que está operando
+        const ok = (usinas as any[]).find((u: any) => mapa.get(String(u.id_externo)) === '2');
+        const controle = ok ? { apelido: ok.apelido, cliente: ok.cliente, kwh_hoje: await lerHoje(ok) } : null;
+        return json({ ok: true, modo: 'so_voltou', simular: true, vistas, voltaram: detalhe,
+                      sem_comunicar: offline.length, dado_chegando: chegando, falhas_leitura: falhasLeitura, controle });
+      }
+
+      for (const x of dadoHoje) {
+        await admin.from('usinas').update({ geracao_hoje_kwh: x.kwh, geracao_hoje_em: carimbo, geracao_hoje_dia: hoje })
+          .eq('id', x.usina_id);
+      }
 
       let regua: any = null;
       if (voltaram.length) {
@@ -132,7 +175,8 @@ Deno.serve(async (req) => {
         regua = eR ? { erro: eR.message } : { tirados: rr?.n ?? 0 };
       }
       await admin.from('config').upsert({ chave: 'usina_status_conferido_em', valor: carimbo });
-      return json({ ok: true, modo: 'so_voltou', vistas, voltaram: detalhe, regua });
+      return json({ ok: true, modo: 'so_voltou', vistas, voltaram: detalhe, regua, dado_chegando: chegando,
+                    falhas_leitura: falhasLeitura, pedido_pela_tela: body.pedido_pela_tela === true });
     }
 
     let ruins = 0, lidas = 0;

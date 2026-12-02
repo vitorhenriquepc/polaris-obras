@@ -14,6 +14,8 @@ create table if not exists public.usina_previsao (
 
 alter table public.usina_previsao enable row level security;
 
+create policy apagar_so_admin on public.usina_previsao as restrictive for delete to public
+  using (is_admin());
 create policy usina_previsao_auth on public.usina_previsao for all to public
   using (is_autorizado())
   with check (is_autorizado());

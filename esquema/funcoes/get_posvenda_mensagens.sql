@@ -29,7 +29,14 @@ begin
           from nps n join obras o on o.id=n.obra_id join clientes c on c.id=o.cliente_id
          where n.lembrete_brinde_em >= now() - make_interval(days => p_dias)
       ) t),
-    'esperando', coalesce(clientes_esperando(60),'[]'::json),
+    -- 02/12 (item 15): quem espera resposta é a escada da Isabela (atendimento_espera
+    -- aberta), não mais a regra antiga de 60 min (alerta_espera, desligada em 15/10)
+    'esperando', (select coalesce(json_agg(json_build_object(
+        'obra_id', o.id, 'cliente', o.cliente, 'contrato', o.contrato,
+        'minutos', round(extract(epoch from (now() - ae.desde)) / 60),
+        'trecho', left(coalesce(ae.resumo, ''), 70)) order by ae.desde), '[]'::json)
+      from atendimento_espera ae join obras o on o.id = ae.obra_id
+      where ae.fechado_em is null),
     'usinas_paradas', (select coalesce(json_agg(json_build_object(
         'cliente', c.nome, 'contrato', o.contrato, 'usina', u.apelido,
         'status', u.status_atual, 'desde', u.status_desde,

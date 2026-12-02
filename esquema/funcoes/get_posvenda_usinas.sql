@@ -18,6 +18,7 @@ begin
   with base as (
     select u.id as usina_id, u.apelido, u.potencia_kwp, u.cidade, u.fator_local,
            u.status_atual, u.status_desde, u.nota_geracao, u.data_instalacao,
+           u.geracao_hoje_kwh, u.geracao_hoje_em, u.geracao_hoje_dia,
            u.causa, u.causa_em, cv.vigente as causa_vigente, cv.resolvida_em, cv.resolvida_como,
            cv.avisado_vigente,
            c.nome as cliente, o.id as obra_id, o.contrato,
@@ -78,6 +79,9 @@ begin
         'causa_anterior', case when causa is not null and not causa_vigente then json_build_object(
             'causa', causa, 'em', causa_em, 'resolvida_em', resolvida_em, 'como', resolvida_como) end,
         'status', status_atual, 'status_desde', status_desde, 'ultima_geracao', ultima_geracao,
+        -- 02/12: o que o "voltou?" leu hoje enquanto a usina está sem comunicar
+        'hoje_kwh', case when geracao_hoje_dia = (now() at time zone 'America/Sao_Paulo')::date then geracao_hoje_kwh end,
+        'hoje_em', case when geracao_hoje_dia = (now() at time zone 'America/Sao_Paulo')::date then geracao_hoje_em end,
         'desempenho', desempenho, 'pct', pct, 'ref_pct', ref_pct, 'fator', fator_local,
         'kwh_14d', kwh_14d, 'nota', nota_geracao, 'saiu', saiu)
       order by (case when causa_vigente then 1 else 0 end), gravidade,

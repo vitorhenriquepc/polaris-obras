@@ -24,6 +24,13 @@ import { createClient } from '@supabase/supabase-js';
 // espera continua uma por obra; a resposta de gente fecha a da mesma conversa, e se a
 // equipe respondeu na outra (grupo × privado) a IA relê e decide. O aviso de horário
 // vai para onde o cliente escreveu por último (c.grupo é o grupo ou o telefone).
+//
+// 02/12: junto do aviso à equipe vai uma SUGESTÃO de resposta, numa mensagem
+// separada para copiar (atendimento_sugestao_ativa). Ela só pode citar os fatos da
+// obra (atendimento_fatos) e o que está na conversa; número que não está em nenhum
+// dos dois derruba a sugestão. O tom vem de respostas que a equipe já deu a perguntas
+// parecidas em outros grupos (atendimento_respostas_parecidas). Quem manda ao cliente
+// é a pessoa (regra 3.5).
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -57,6 +64,16 @@ function com55(tel?: string | null) {
   return d.length <= 11 && !d.startsWith('55') ? '55' + d : d;
 }
 const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+// número como chave de comparação (o mesmo critério do mensagem-gerar): "1.500,00" e
+// "1500" são o mesmo número
+function chaveNumero(s: string) {
+  let t = String(s).replace(/[^\d,.]/g, '');
+  t = t.replace(/\.(?=\d{3}\b)/g, '');
+  t = t.replace(/,(\d{1,2})$/, '.$1');
+  const n = parseFloat(t);
+  return isFinite(n) ? String(Math.round(n)) : '';
+}
+const numeros = (s: string) => (String(s || '').match(/\d[\d.,]*/g) || []).map(chaveNumero).filter(Boolean);
 const primeiroNome = (s: string) => cap(String(s || '').trim().split(/\s+/)[0] || '');
 const nomeCliente = (s: string) => String(s || '').trim().split(/\s+/).slice(0, 2).map(cap).join(' ');
 // senha e e-mail que o cliente mandou no grupo não vão para a IA nem para o aviso
@@ -93,6 +110,9 @@ Deno.serve(async (req: Request) => {
       fdsTexto: C.atendimento_fds_texto || '',
       modelo: C.ia_modelo || 'claude-haiku-4-5-20251001',
       desde: C.atendimento_desde ? new Date(C.atendimento_desde) : null,
+      sugestao: C.atendimento_sugestao_ativa === '1',
+      // a sugestão pede mais cuidado que a triagem: modelo próprio, se configurado
+      modeloSugestao: C.atendimento_sugestao_modelo || C.ia_modelo || 'claude-haiku-4-5-20251001',
     };
 
     const { data: fer } = await admin.from('feriados').select('data').eq('ativo', true);
@@ -212,7 +232,7 @@ Responda APENAS com JSON:
     }
 
     // ---------- a decisão (a mesma no ao vivo e no replay) ----------
-    type Estado = { parecer?: any; avaliado_ate?: string; vend_em?: string; pos_em?: string; fds_em?: string; ia?: number };
+    type Estado = { parecer?: any; avaliado_ate?: string; vend_em?: string; pos_em?: string; fds_em?: string; ia?: number; conversa?: string };
     let chamadasIA = 0;
 
     async function decidir(c: any, T: Date, st: Estado) {
@@ -232,6 +252,7 @@ Responda APENAS com JSON:
         const p = await julgar(ctx.texto);
         chamadasIA++;
         p.avaliado_em = T.toISOString();
+        st.conversa = ctx.texto;
         const idx = Number(p.a_partir_de);
         const item = isFinite(idx) && idx >= 1 ? ctx.itens[idx - 1] : null;
         p.pendente_desde = item && item.cliente ? item.t.toISOString() : c.desde;
@@ -257,6 +278,76 @@ Responda APENAS com JSON:
       return out;
     }
 
+    // ---------- a sugestão de resposta (só para a equipe) ----------
+    async function sugerir(c: any, st: Estado, T: Date) {
+      const p = st.parecer;
+      // simulado (e o replay) sempre sugerem: é como se confere antes de ligar
+      if ((!P.sugestao && !simular) || !p || p.sugestao || p.sugestao_descartada) return;
+      try {
+        const conversa = st.conversa || (await montarContexto(c, T)).texto;
+        const { data: fatos } = await admin.rpc('atendimento_fatos', { p_obra: c.obra_id });
+        const { data: parecidas } = await admin.rpc('atendimento_respostas_parecidas',
+          { p_texto: String(p.trecho || c.trecho || ''), p_obra: c.obra_id, p_limite: 4 });
+        const fatosTxt = Object.entries(fatos || {})
+          .filter(([, v]) => v !== null && v !== '' && !(Array.isArray(v) && !v.length))
+          .map(([k, v]) => `- ${k}: ${typeof v === 'object' ? JSON.stringify(v) : v}`).join('\n');
+        const exemplosTxt = ((parecidas || []) as any[]).map((x, i) =>
+          `${i + 1}. Cliente: "${mascara(x.pergunta)}"\n   Equipe: "${mascara(x.resposta)}"`).join('\n');
+        const sistema = `Você é a Isabela, assistente da Polaris Energia Solar (instalação de energia solar no interior de São Paulo). Você NÃO fala com o cliente: você escreve uma SUGESTÃO de resposta para uma pessoa da equipe copiar, conferir e mandar ela mesma no WhatsApp.
+
+Regras:
+1. Responda só ao que o cliente está esperando (as linhas com →). Português do Brasil, cordial e direto, no tom das respostas da equipe. Comece pelo primeiro nome do cliente (o fato "cliente"). Não use "bom dia", "boa tarde" nem "boa noite": a pessoa pode mandar em outro horário.
+2. Use SOMENTE os fatos da obra e o que está na conversa. Nunca invente data, prazo, valor, horário, protocolo, nome de pessoa ou promessa.
+3. Não prometa nada que dependa de outra pessoa: não diga que alguém vai até o cliente, que algo chega "em breve" ou "hoje", que já avisou alguém, nem confirme que algo foi feito, se isso não está nos fatos ou na conversa. Quando a resposta depende de algo que você não sabe (quando alguém vai até lá, valor, diagnóstico de defeito, situação de boleto), diga que vai verificar com a equipe e já retorna, sem dizer quando.
+4. Os exemplos de outros grupos servem só para o tom: não copie nomes, datas nem números deles.
+5. Até 350 caracteres, sem assinatura, sem frase de enchimento ("ótima pergunta"), no máximo um emoji.
+6. Se o cliente mandou só foto, documento ou áudio sem dizer o que quer, agradeça e diga que a equipe vai olhar.
+
+Responda APENAS com JSON:
+{"sugestao": "o texto para mandar ao cliente", "precisa_verificar": "o que a pessoa deve conferir antes de mandar, até 12 palavras, ou null"}`;
+        const conteudo = `FATOS DA OBRA (os únicos dados que você pode citar):\n${fatosTxt}\n\n`
+          + `CONVERSA (o cliente espera resposta a partir das linhas com →):\n${conversa}`
+          + (exemplosTxt ? `\n\nRESPOSTAS QUE A EQUIPE JÁ DEU A PERGUNTAS PARECIDAS, EM OUTROS GRUPOS (só para o tom):\n${exemplosTxt}` : '');
+        // Modelos da geração 5 pensam antes de responder (não dá para desligar), e o que
+        // pensam conta no max_tokens: com 500, a resposta vinha cortada. Esforço baixo,
+        // folga no limite e, se a IA recusar, o servidor tenta outro modelo (fallbacks).
+        const geracao5 = /^claude-(opus|sonnet|fable|haiku)-5/.test(P.modeloSugestao);
+        const pedido: any = { model: P.modeloSugestao, max_tokens: geracao5 ? 16000 : 1000, system: sistema,
+          messages: [{ role: 'user', content: conteudo }] };
+        const cab: Record<string, string> = { 'Content-Type': 'application/json', 'x-api-key': C.anthropic_key, 'anthropic-version': '2023-06-01' };
+        if (geracao5) pedido.output_config = { effort: 'low' };
+        if (/^claude-(opus|sonnet|fable)-5/.test(P.modeloSugestao)) {
+          pedido.fallbacks = 'default';
+          cab['anthropic-beta'] = 'server-side-fallback-2026-07-01';
+        }
+        const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: cab, body: JSON.stringify(pedido) });
+        chamadasIA++;
+        if (!r.ok) throw new Error('IA respondeu ' + r.status);
+        const d = await r.json();
+        // resposta cortada ou recusada não vira sugestão pela metade
+        if (d.stop_reason === 'max_tokens' || d.stop_reason === 'refusal') {
+          p.sugestao_descartada = { motivo: d.stop_reason === 'refusal' ? 'a IA recusou' : 'resposta cortada' };
+          return;
+        }
+        const bruto = (d.content || []).filter((x: any) => x.type === 'text').map((x: any) => x.text).join('');
+        const m = bruto.match(/\{[\s\S]*\}/);
+        const j = JSON.parse(m ? m[0] : bruto);
+        const texto = String(j.sugestao || '').trim();
+        if (!texto) { p.sugestao_descartada = { motivo: 'veio vazia' }; return; }
+        // regra 3.1: número que não está nos fatos nem na conversa derruba a sugestão
+        const permitidos = new Set([...numeros(fatosTxt), ...numeros(conversa), String(brt(T).getUTCFullYear())]);
+        const suspeitos = numeros(texto).filter((n) => n.length > 1 && !permitidos.has(n));
+        if (suspeitos.length) {
+          p.sugestao_descartada = { motivo: 'número que não está nos dados', numeros: suspeitos, texto: texto.slice(0, 300) };
+          return;
+        }
+        p.sugestao = texto.slice(0, 600);
+        if (j.precisa_verificar) p.sugestao_verificar = String(j.precisa_verificar).slice(0, 120);
+      } catch (err) {
+        p.sugestao_descartada = { motivo: 'erro: ' + String(err).slice(0, 120) };
+      }
+    }
+
     function textoEquipe(c: any, st: Estado, T: Date, tipo: 'vendedor' | 'posvenda' | 'sem_vendedor') {
       const p = st.parecer || {};
       const pend = new Date(p.pendente_desde || c.desde);
@@ -266,6 +357,10 @@ Responda APENAS com JSON:
         + `*${nomeCliente(c.cliente)}*${c.contrato ? ' (' + c.contrato + ')' : ''} escreveu ${onde} ${quando(pend, T)}:\n`
         + `_"${p.trecho || mascara(c.trecho || '')}"_\n`;
       if (p.resumo) m += `\n🧠 ${p.resumo}\n`;
+      if (p.sugestao) {
+        m += `\n💬 A próxima mensagem é uma sugestão de resposta: copie, ajuste e mande você mesmo.\n`;
+        if (p.sugestao_verificar) m += `🔎 Antes, confira: ${p.sugestao_verificar}\n`;
+      }
       if (tipo === 'posvenda' && vend && st.vend_em) m += `\nJá avisei: ${vend.nome.split(' ')[0]} (vendas), ${quando(new Date(st.vend_em), T)}.\n`;
       if (tipo === 'sem_vendedor') m += `\nEsta obra não tem vendedor no cadastro, por isso o aviso veio direto para você.\n`;
       if (c.privado) {
@@ -283,19 +378,29 @@ Responda APENAS com JSON:
 
     async function agir(c: any, T: Date, st: Estado, out: any) {
       const feito: any = {};
+      if (out.degrau1 || (out.degrau2 && !st.pos_em)) await sugerir(c, st, T);
+      const sug = st.parecer?.sugestao || null;
+      // a sugestão vai numa mensagem só dela, para copiar sem levar o resto do aviso
+      const mandar = async (fone: string, texto: string) => {
+        const ok = await zapi(fone, texto);
+        if (ok && sug) await zapi(fone, sug);
+        return ok;
+      };
       if (out.degrau1) {
         const semVend = !vendedorDe(c);
         const texto = textoEquipe(c, st, T, semVend ? 'sem_vendedor' : 'vendedor');
-        const ok = simular ? true : await zapi(com55(out.degrau1.telefone), texto);
+        const ok = simular ? true : await mandar(com55(out.degrau1.telefone), texto);
         feito.aviso1 = { para: out.degrau1.nome, texto, enviado: !simular && ok };
         if (ok) { st.vend_em = T.toISOString(); if (semVend) st.pos_em = st.vend_em; }
       }
       if (out.degrau2 && !st.pos_em) {
         const texto = textoEquipe(c, st, T, 'posvenda');
-        const ok = simular ? true : await zapi(com55(out.degrau2.telefone), texto);
+        const ok = simular ? true : await mandar(com55(out.degrau2.telefone), texto);
         feito.aviso2 = { para: out.degrau2.nome, texto, enviado: !simular && ok };
         if (ok) st.pos_em = T.toISOString();
       }
+      if (sug) feito.sugestao = sug;
+      if (st.parecer?.sugestao_descartada) feito.sugestao_descartada = st.parecer.sugestao_descartada;
       if (out.fds) {
         const texto = P.fdsTexto.replace('{quando}', quandoRetorno(T));
         const vai = !simular && P.fdsAtivo;
@@ -344,6 +449,7 @@ Responda APENAS com JSON:
               espera_desde: `${ddmm(out.pend)} ${hhmm(out.pend)}`, resumo: st.parecer?.resumo, trecho: st.parecer?.trecho,
               equipe_respondeu: r ? `${ddmm(new Date(r.recebida_em))} ${hhmm(new Date(r.recebida_em))} (${primeiroNome(r.remetente_nome || '')})` : 'sem resposta visível',
               texto: feito.aviso2?.texto || feito.aviso1?.texto || feito.grupo?.texto,
+              sugestao: feito.sugestao || null, sugestao_descartada: feito.sugestao_descartada || null,
             });
           }
           estados.set(chave, st);

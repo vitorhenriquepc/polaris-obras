@@ -14,6 +14,8 @@ alter sequence public.tarifa_historico_id_seq owned by public.tarifa_historico.i
 
 alter table public.tarifa_historico enable row level security;
 
+create policy apagar_so_admin on public.tarifa_historico as restrictive for delete to public
+  using (is_admin());
 create policy th_auth on public.tarifa_historico for all to public
   using (is_autorizado())
   with check (is_autorizado());
