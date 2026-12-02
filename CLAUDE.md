@@ -1288,8 +1288,8 @@ grava sem, como os de cliente) — botão "📞 Pôr telefone" na aba Hoje e no
 cartão da indicação.
 
 ### O lote de 02/12
-Decisão do Vitor em 02/12 (*"pode fazer todas as melhorias maiores"*: os itens 2 e 7 a
-22, menos o 20, que ele mandou tirar). Cada mudança de banco tem migração em
+Decisão do Vitor em 02/12 (*"pode fazer todas as melhorias maiores"*: os itens 2, 7 a
+16, 18, 19, 21 e 22; o 20 ele mandou tirar). Cada mudança de banco tem migração em
 `migrations/2026-12-02_*.sql`, com o porquê no cabeçalho. O que mudou e onde mora:
 
 - **Resumo do mês espera o número da usina (2).** O `resumo_mensal_obra` devolve
