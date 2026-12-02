@@ -3080,7 +3080,12 @@ Conferido no banco em **22/09/2026**.
       funções do repositório, a IA de texto é da Anthropic (`config.ia_modelo`)
       e a OpenAI só aparece na transcrição; as funções que não estão no
       repositório não foram abertas para conferir.
-- [ ] **Obras da etapa 6 em diante sem data de instalação.** Conferido em 02/12:
+- [x] **Obras da etapa 6 em diante sem data de instalação.** **Gravado em 02/12, a pedido
+      do Vitor:** 20/10 para as duas, sem mensagem
+      (`migrations/2026-12-02_datas_de_instalacao_4402_4674.sql`). A venda delas entrou
+      no DRE de outubro (R$ 14.300 e R$ 150.000, mais o custo da ficha do eletroposto,
+      R$ 9.386,01). O 4402 foi ativado em 01/10: a data fica depois da ativação, e foi a
+      que o Vitor pediu. Conferido em 02/12:
       restam duas, RODRIGO JUNCAL (4402) e o eletroposto do Bassetto (4674). O JORGE
       NAKAZA ganhou 02/10 e a IGREJA, 19/10. Era assim (armadilha 37;
       eram seis em 16/10). Nenhuma tem a venda no DRE. A data é de quem
@@ -3123,7 +3128,9 @@ Conferido no banco em **22/09/2026**.
       **Araçatuba** no SolarView, e a obra em **Lins**: a trava de cidade do
       vinculador (armadilha 27) segura. Se for ela, é pôr "4750" no nome da usina
       no SolarView que o vinculador liga na rodada das 10h40.
-- [ ] **RENATO WATANABE (4582) saiu das mensagens automáticas por engano —
+- [x] **Decidido em 02/12 (Vitor): o RENATO (4582) e o JOAO RILLO (4220) ficam fora das
+      mensagens** ("não estamos fazendo acompanhamento dele"). Ninguém clica em "desfazer
+      saída". O que estava escrito: **RENATO WATANABE (4582) saiu das mensagens automáticas por engano —
       duas vezes.** Em 14/08 ele escreveu *"Vou sair daqui a pouco"* e em 18/09
       *"Hoje vou sair"* / *"Tenho compromisso"* (avisando que não estaria em casa
       quando a equipe fosse), a IA do webhook leu as duas como `sair` e o
@@ -3241,7 +3248,8 @@ Conferido no banco em **22/09/2026**.
       Os quatro clientes (4914, 4903, 4889, 4966) já leram o "instalação concluída"
       às 10:44–10:48; nada foi mandado de novo (o Vitor explicou à Dolores por áudio;
       os outros três, se for o caso, é à mão no grupo).
-- [ ] **JOSÉ VICENTE (4875) e EDILSON (3344) sem o aviso de agendamento.** Em 02/12
+- [x] **JOSÉ VICENTE (4875) e EDILSON (3344) sem o aviso de agendamento.** O José
+      Vicente já foi avisado (Vitor, 02/12). Em 02/12
       o Edilson foi instalado (12/11) e está na 8. O José Vicente foi remarcado para
       08/12 e está na Execução: conferir se ele leu a data nova. Era assim
       (armadilhas 47 e 48). **José Vicente:** a Isabela entrou no grupo às 14:12 de
@@ -3344,12 +3352,13 @@ Conferido no banco em **22/09/2026**.
       represadas). A volta para 15 está agendada para 09/12.
 - [ ] **Avisos da equipe de 02/12 cedo** (conferência, pendências, prazos e cobrança
       de fotos da CJP) não saíram por causa do bloqueio. Mandar ou não é decisão do Vitor.
-- [ ] **Autoleitura:**
-      - a TAYS (rancho) não tem nenhuma leitura futura cadastrada; a última foi em 13/11;
-      - o MARASCA não tem leitura cadastrada entre 19/10 e 18/12;
-      - o UNI AUTO POSTO não tem leitura cadastrada entre 09/10 e 11/12.
-
-      Conferir com a conta de luz e lançar as datas que faltam.
+- [ ] **Autoleitura: lançar o calendário de janeiro quando chegar a conta de dezembro.**
+      Conferido em 02/12: os três relógios têm a próxima leitura lançada. Marasca (sítio),
+      18/12, do cliente; Tays (rancho), 15/12, da CPFL; UNI AUTO POSTO (fazenda), 11/12,
+      do cliente. Depois dessas, não há nada: as datas seguintes vêm nas "Próximas
+      Leituras" da próxima conta. A leitura alterna entre o cliente e a CPFL, e o
+      lembrete só sai para as do cliente. (Antes este item dizia que faltavam datas no
+      meio. Não faltavam: as do meio eram da CPFL.)
 - [ ] **Alerta de espaço e login honesto** (armadilha 50): avisar quando o Storage
       passar de 80% do plano, e a tela de login dizer "sistema fora do ar" quando o erro
       não for de senha.
