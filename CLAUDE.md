@@ -730,25 +730,50 @@ de agosto eram usina recém-ligada.
 
 **Clientes modelo: o GILBERTO (desde 29/09), o JÚNIOR BASSETTO (desde 02/10) e o
 RENATO, da academia ATA (4563, desde 04/11)** (decisões do Vitor). A lista é
-`config.resumo_mensal_obras`. O caminho:
+`config.resumo_mensal_obras`. **Desde 02/12 o resumo vale para todo cliente do
+pós-venda com usina** (Vitor: *"pode estender para os outros clientes"*;
+`config.resumo_mensal_todos = 1`, `migrations/2026-12-02_resumo_do_mes_para_todos.sql`):
+quem é cliente é a `obra_no_posvenda`, e os clientes modelo continuam na frente. O caminho:
 
 1. **dia 2 em diante, 9h** (depois do fechamento do SolarView, 8h30 do dia 2) — a edge function `resumo-mensal` chama
    `resumo_mensal_enfileirar()`, que põe o resumo na régua como `aguardando`
-   (modelo `resumo_mensal`) e avisa a Lívia;
-2. a Lívia aprova no card de sempre do Pós-venda → Régua;
+   (modelo `resumo_mensal`) e avisa a Lívia. Com mais de 10, o aviso dá a conta e o
+   nome só de quem teve dia sem internet;
+2. a Lívia aprova, **um a um**, na aba Hoje do Pós-venda (a mesma lista da régua);
 3. **dia 5 às 9h** — ou o **próximo dia útil** (`proximo_dia_util`: pula
    sábado, domingo e feriado cadastrado) — sai no grupo. **Nunca em fim de
    semana, nunca fora das 9h.** Não aprovado a tempo, a Lívia é avisada e sai
-   às 9h do próximo dia útil depois da aprovação.
+   às 9h do próximo dia útil depois da aprovação. Desde 02/12 o cron roda de 10 em 10
+   minutos, das 9h00 às 9h50, e cada rodada manda até `resumo_mensal_por_rodada` (15),
+   com 1,5 s entre um e outro: o cron espera 60 s pela resposta, e são ~60 resumos. O
+   "falta aprovar" e o "falta o número" do cliente modelo vão só na rodada das 9h00.
+
+**Medido em 02/12, novembro:** dos 69 clientes do pós-venda com usina, 60 entram na
+régua. Ficam de fora 7 sem o número do mês de uma usina (a pós-venda é avisada uma vez) e
+o Renato e o João Rillo, que saíram das mensagens.
+
+⚠️ **Usina sem comunicação no mês** (pedido do Vitor: *"informando que dia tal ficou
+desconectado do Wi-Fi, então esse mês não conseguimos acompanhar o dado"*). Os dias
+zerados com o SolarView dizendo `datalogger offline` saem em **"📶 Dias sem internet"**:
+*"De 25/11 a 30/11, a usina ficou desconectada do Wi-Fi, então não conseguimos acompanhar
+a geração desses dias. Pelo sol, a geração esperada era de cerca de 113 kWh (≈ R$ 90),
+que não estão no total acima."* Logo abaixo da economia vai *"Esses números não incluem
+os dias sem internet (veja abaixo)"*. Sem leitura nenhuma no período (o nosso sistema
+parado de 24/11 a 02/12, armadilha 50), vale a leitura de logo antes ou de logo depois. Os
+outros dias zerados continuam em "⚠️ Dias sem geração". **A comparação com o mês anterior
+só sai se nenhum dos dois meses teve dia zerado.** E quando o primeiro mês com dado é mais
+de um mês depois da instalação (João Vitor, Arnaldo), o acumulado diz *"Desde setembro/2026
+(desde quando temos o registro da usina)"* e o retorno do investimento não sai. Empresa e
+igreja sem `chamar_de` leem *"Olá!"*, não *"Olá, Igreja!"*. No ensaio de novembro, 47 dos
+69 textos saíram iguais aos de antes, byte a byte, e os outros 22 mudaram só por isso.
 
 ⚠️ **O disparo das 17h não manda este modelo**: `regua_modelos.envio_proprio`
 tira o `resumo_mensal` da `regua_fila`. Sem isso, um resumo aprovado depois
 das 9h sairia às 17h, contra o combinado.
 
-⚠️ **O resumo antigo (dia 5, `mensagens-usina-auto`) continua para os
-outros**: por **usina**, escrito pela IA, teto de 25 por rodada. Ele **pula
-as obras do cliente modelo** — senão o Gilberto receberia dois. Estender o
-modelo a mais clientes é só acrescentar a obra na config.
+⚠️ **O resumo antigo (dia 5, `mensagens-usina-auto`, escrito pela IA) está desligado
+desde 02/12** (`pilula_mensal_ativa = 0`): com o resumo para todos, o cliente receberia
+dois. Era por **usina**, teto de 25 por rodada, e pulava as obras do cliente modelo.
 
 A linha **"🔌 desligada"** entra no texto a pedido do Vitor: dias em que o
 cliente desligou (domingos, sábados, feriados), o que deixou de gerar pelo
@@ -1498,10 +1523,10 @@ Pedidos novos do mesmo dia (Vitor):
 | `inversor_kw_da_descricao(texto)` | a potência total dos inversores lida da descrição do card ("2x HUAWEI 10kW" = 20; a bateria não conta); nula quando não dá para ler. É dela que saem as colunas calculadas `obras.inversor_kw` e `obras.fast_track`. O painel tem a mesma conta (`inversorKw`) (02/12) |
 | `trava_compra_sem_aprovacao()` (gatilho `trg_trava_compra`) | sem Fast Track e sem `projeto_aprovado_em`, recusa a obra da trilha padrão entrar na Compra do Material (etapa 4) ou depois, com o motivo em português; anota `projeto_enviado_em` quando a obra entra na Aprovação (02/12) |
 | `instalacao_pendente(relatorio_em, inicio, fim)` | **a instalação ainda vai acontecer?** Relatório do instalador não enviado e o último dia marcado (instalação ou término) é hoje ou depois, no dia de Brasília; sem data, `false`. Escolhe o texto da `cpfl_texto` e segura a obra na Execução no `trg_cpfl` (05/11) |
-| `resumo_mensal_obra(obra, mes)` | **o resumo do mês de um cliente**, todas as usinas juntas, com o texto pronto para o grupo e os números em json — geração, economia, tempo, dias sem geração com o previsto, retorno do investimento, bandeira. Sem IA, não grava. Recusa mês aberto e mês da instalação |
+| `resumo_mensal_obra(obra, mes)` | **o resumo do mês de um cliente**, todas as usinas juntas, com o texto pronto para o grupo e os números em json — geração, economia, tempo, dias sem geração com o previsto, retorno do investimento, bandeira. Sem IA, não grava. Recusa mês aberto e mês da instalação. Desde 02/12, os dias sem comunicação saem em "📶 Dias sem internet" e devolvem `sem_comunicacao`; registro que começa depois da instalação devolve `registro_completo = false` |
 | `usina_geracao_manual(usina, mes, kwh, parcial_ate, nota, simular)` | lança o mês de uma usina **sem API**, lido no app do fabricante. Recusa sobrescrever mês da plataforma e "até o dia" fora do mês |
 | `usina_historico_definir(usina, kwh, ate, fonte, simular)` | grava o que a usina gerou **antes** do monitoramento daqui (o passado que a plataforma não devolve). Exige dizer a fonte |
-| `resumo_mensal_enfileirar(mes, envio, simular)` | põe na régua, como `aguardando`, o resumo das obras do cliente modelo; envio no dia 5 ou no próximo dia útil, nunca hoje; um por obra por mês |
+| `resumo_mensal_enfileirar(mes, envio, simular)` | põe na régua, como `aguardando`, o resumo das obras do cliente modelo e, com `resumo_mensal_todos = 1` (desde 02/12), de todo cliente do pós-venda com usina; envio no dia 5 ou no próximo dia útil, nunca hoje; um por obra por mês |
 | `proximo_dia_util(data)` | o primeiro dia útil em `data` ou depois — pula sábado, domingo e `feriados` (o `dia_util_ate` anda para trás e não olha feriado) |
 | `obras_cobranca_fotos()` | quem a `cobranca-fotos` (8h, seg–sáb) cobra no grupo da equipe: obra **com data de instalação** já passada, faltando foto obrigatória, no máximo 2 avisos. Vale na execução (6–7; 2–3 na manutenção) e, desde 16/10, por **30 dias depois da ativação** (`cobranca_fotos_dias_pos_ativacao`) — a TANAKA foi ativada com 0 de 11 fotos e a cobrança tinha parado |
 | `trava_datas_obra()` (gatilho `trg_datas_obra`) | recusa em `obras` data antes de 2020 ou a mais de 3 anos de hoje nos campos digitados (fechamento, instalação, término, conclusão, vistoria, trava). Só confere o campo que **mudou**. Mensagem: *"Data impossível em data de instalação: 01/01/0001. Confira o ano."* |
@@ -1523,14 +1548,14 @@ Pedidos novos do mesmo dia (Vitor):
 10h40 vincula usina nova · 11h resumo da régua (seg–sex) ·
 14h30 geração parcial (seg/qua/sex) · 17h dispara a régua (seg–sex) ·
 **07h10 sol e chuva de cada usina + bandeira da ANEEL** (`radiacao-diaria`, todo dia) ·
-**09h resumo do mês do cliente modelo** (`resumo-mensal`, seg–sex: enfileira a partir do dia 2, envia o aprovado no dia 5 ou no próximo dia útil) ·
+**09h resumo do mês, de todos os clientes desde 02/12** (`resumo-mensal`, seg–sex, de 10 em 10 minutos até 9h50: enfileira a partir do dia 2, envia o aprovado no dia 5 ou no próximo dia útil, em levas de 15) ·
 **9h aviso de autoleitura no dia · 18h aviso da véspera** (seg–sex) ·
 9h aviso de vencimento de plano, D-30 e D-7, **na régua para aprovar** (seg–sex; desde 02/12 sai às 17h, depois de aprovado) ·
 **10h pesquisa de satisfação (NPS), seg–sex** (`nps-envio-v2-diario`; era todo dia até 02/12) ·
 **a cada 10 min, das 8h às 20h50: a mensagem chegou ao grupo?** (`entrega-conferir` → `resp_posvenda`, todo dia; armadilha 47) ·
 **09h20/13h20/16h20 tira da régua o aviso de usina que voltou** (`regua-usina-voltou`, todo dia; §4, "Usina sem internet") ·
 **de hora em hora, das 8h45 às 18h45: o "voltou?" do SolarView** (`usina-status-volta`, todo dia; só registra a volta, sem alerta; §4, "A causa é da queda") ·
-dia 2 fechamento · dia 5 resumo mensal · dia 6 marcos · dia 10 lembrete de
+dia 2 fechamento · dia 5 resumo mensal da IA (desligado desde 02/12) · dia 6 marcos · dia 10 lembrete de
 tarifa · domingo 11h30 limpa órfãos
 
 **Fim de semana: vigilância roda, mensagem para cliente não.** Decisão do Vitor.
@@ -1589,6 +1614,9 @@ Prefira criar parâmetro a chumbar número no código.
 | `saude_critico_dias` | 2 | dias de sol comunicando e sem gerar para virar crítico |
 | `resumo_mensal_ativo` | 1 | liga o `resumo-mensal` (9h) |
 | `resumo_mensal_obras` | obras do Gilberto, do UNI AUTO POSTO (Júnior Bassetto) e da academia ATA (Renato, 4563, desde 04/11) | **quem é cliente modelo** — ids de obra separados por vírgula. Quem está aqui sai do resumo da IA |
+| `resumo_mensal_todos` | **1** (desde 02/12) | o resumo do mês vale para todo cliente do pós-venda com usina, além dos clientes modelo |
+| `resumo_mensal_por_rodada` | 15 | quantos resumos o `resumo-mensal` manda por rodada (o cron espera 60 s; roda de 10 em 10 minutos nas 9h) |
+| `pilula_mensal_ativa` | **0** (desde 02/12) | o resumo do mês escrito pela IA (`mensagens-usina-auto`, dia 5). Desligado: o resumo para todos tomou o lugar |
 | `resumo_sem_acumulado_obras` | obra do UNI AUTO POSTO | obras cujo resumo **não** traz o "Desde a instalação" nem o retorno do investimento — o Júnior viu o acumulado só no primeiro (setembro) |
 | `resumo_mensal_dia` · `resumo_mensal_preparo_dia` | 5 · 2 | dia do envio (ou o próximo dia útil) · a partir de quando o resumo entra na régua para aprovar |
 | `resumo_sol_pct` | 75 | no resumo mensal, "dia de sol" é radiação ≥ 75% do melhor dia do mês no lugar; abaixo de `saude_rad_min` é nublado; o resto, parcialmente nublado |
@@ -2948,9 +2976,13 @@ Conferido no banco em **22/09/2026**.
       `valor_projeto` do Gilberto gravado em 29/09 (R$ 103.000 — virou
       receita de maio no DRE pelo `trg_dre_from_obra`). A economia usa a
       tarifa **provisória** (0,7968).
-- [ ] **Estender o resumo do cliente modelo aos outros?** Decisão do Vitor
-      depois de ver o do Gilberto. É só acrescentar a obra em
-      `config.resumo_mensal_obras`; o resumo da IA pula quem estiver lá.
+- [ ] **Resumo do mês para todos: ver a primeira leva** (no ar em 02/12, §4). Em 03/12
+      às 9h entram ~60 resumos de novembro para aprovar, para sair às 9h de 07/12. Antes
+      de aprovar os 7 que pararam juntos em 25/11 (ENI, LUZIA, SANDRA e os quatro do
+      Sabino: PONCIANO, OLIONI, EDVALDO e Ismael), confirmar com um deles se o Wi-Fi caiu
+      mesmo: o texto diz que a usina ficou desconectada do Wi-Fi, e começarem no mesmo
+      dia, em cidades e marcas diferentes, sugere uma causa comum. Em 07/12, conferir
+      as levas (9h00 a 9h50) e a cópia de cada um voltando do grupo.
 - [x] **Saúde da usina: no ar desde 28/09** (PR #39). Arquivo publicado baixado,
       idêntico ao repositório, sintaxe validada e o teste do Chromium repetido
       contra ele: 9 de 9. O Vitor aprovou em
@@ -3272,9 +3304,9 @@ Conferido no banco em **22/09/2026**.
       (armadilha 16) — não mexido.
       **Em 02/12:** o 777 não saiu. Ficou `aguardando` e foi pulado em 15/11 ("passou da
       janela"), então o Júnior não recebeu o resumo de outubro. As duas usinas da
-      fazenda continuam sem outubro e sem novembro. O resumo de novembro entra na régua
-      em 03/12 às 9h, porque o das 9h de 02/12 caiu no bloqueio, e vai dizer 0 kWh nas
-      duas.
+      fazenda continuam sem outubro e sem novembro. O resumo de novembro **não** entra
+      enquanto faltar o número das duas (item 2: a função para e a pós-venda é avisada
+      às 9h, até o dia 10). O Vitor ficou de mandar os números do app.
 - [x] ~~**Usina que cai e volta: aviso de internet só depois de 48 h**~~ **No ar em
       05/11** (Vitor: "pode fazer a regra das 48h"; §4, "Usina sem internet"). No
       teste com os dados do dia, a rodada de problemas escreveria **0** avisos (a
