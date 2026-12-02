@@ -74,14 +74,26 @@ optout_em, autoconsumo_remoto, projeto_enviado_em, projeto_aprovado_em, e as cal
 inversor_kw e fast_track) · `etapas` + `etapas_historico` · `travas_historico` ·
 `obra_relatorios` · `obra_nota`
 
-⚠️ A tela grava **`cliente` (texto)**, e o `cliente_id` **não vem depois**: os 68
-clientes foram criados numa carga única em 06/09 (mais a Tays e o UNI AUTO POSTO, pelo
-cadastro de plano), e nenhuma obra criada depois de 10/09 ganhou cliente — **39** em
-02/12, 25 delas já no pós-venda. Nunca exija `cliente_id` numa trava, e **nunca faça
-`JOIN clientes` obrigatório** numa lista de trabalho: a `v_usinas_monitoradas` fazia, e
-as usinas dessas obras ficavam ligadas e sem leitura (armadilha 53). Sem cliente, a obra
-também fica sem `chamar_de`, e o NPS volta a ser por obra (o lado seguro). Criar os
-clientes que faltam — e juntar quem tem duas obras — é decisão pendente (§10).
+⚠️ A tela grava **`cliente` (texto)**, e **desde 02/12 o `cliente_id` vem sozinho**
+(Vitor: *"pode criar automático"*; `migrations/2026-12-02_clientes_das_obras.sql`). Até
+então ele não vinha: os 68 clientes foram uma carga única em 06/09, e nenhuma obra criada
+depois de 10/09 tinha cliente — 39 em 02/12, 25 delas no pós-venda —, o que deixou quatro
+usinas ligadas e sem leitura desde outubro (armadilha 53). Hoje:
+- o gatilho **`trg_obra_cliente_auto`** (BEFORE INSERT OR UPDATE, só quando
+  `cliente_id` é nulo) dá o cliente na hora: o de um cadastro que já existe, se o
+  **telefone é o mesmo (`fone_nucleo`) e há pelo menos uma palavra do nome em comum**
+  (`cliente_da_obra_achar`); senão, um cliente novo com nome, telefone, cidade e
+  aniversário da obra. **Nunca junta só pelo nome**, e o telefone sozinho também não
+  basta: a manutenção da Fatima Rino (3067) usa o telefone da ELOANA (4147), e são
+  pessoas diferentes. Uma falha nunca derruba a gravação da obra;
+- as 39 foram feitas em 02/12 por `clientes_criar_das_obras(simular)`: 38 cadastros
+  novos e a manutenção "CONFIGURAÇÃO HUAWEI - Luciana" junto com a Luciana Babetto (4973).
+  As 4 usinas sem cliente ganharam o da obra.
+
+Mesmo assim, **nunca exija `cliente_id` numa trava** nem faça `JOIN clientes`
+obrigatório numa lista de trabalho: obra sem nome fica sem cliente, e o gatilho pode
+falhar (vai só um aviso no log). O cadastro nasce da obra e não acompanha correção
+depois: trocar o nome ou o telefone no card não muda o cliente.
 
 ⚠️ **A etapa 8 TEM mensagem — ela não mora na tabela `etapas`.**
 `etapas.mensagem_wa` da 8 é **vazia**, e quem lê só a tabela conclui que o dia
@@ -701,8 +713,8 @@ incomodar, o lugar de segurar é o `google_agendado_para` do `nps-resposta`.
 ⚠️ **O NPS é por CLIENTE desde 17/09** (decisão do Vitor). A tabela `nps`
 continua **única por `obra_id`** — o que mudou é quem é *perguntado*:
 `obras_para_nps()` exclui obra cujo `cliente_id` já respondeu em outra. A trava
-**só vale quando `cliente_id` existe** (4 das 75 obras não têm, porque a tela
-grava `cliente` texto e o id vem depois); sem ele cai no comportamento antigo,
+**só vale quando `cliente_id` existe** (desde 02/12 toda obra ganha um, §4 "Obras";
+até então as obras novas ficavam sem); sem ele cai no comportamento antigo,
 por obra — o lado seguro, que nunca cala um NPS legítimo. Medido: **1 obra**
 muda de comportamento, o eletroposto do Bassetto (4674, etapa 1), cujo cliente
 já deu 10 na manutenção. Consequência a saber: quem comprar um **segundo
@@ -1557,6 +1569,7 @@ Pedidos novos do mesmo dia (Vitor):
 | `atendimento_fatos(obra)` · `atendimento_respostas_parecidas(texto, obra, limite)` | o que a sugestão de resposta pode afirmar (etapa, prazo, datas, relatório, link, usinas) · como a equipe respondeu perguntas parecidas em outros grupos (180 dias). Só service_role (02/12) |
 | `mascarar_credenciais(texto)` | esconde só o valor da senha (e o login da mesma mensagem), sem apagar a conversa; o gatilho `mascara_credencial` usa no insert e no update (02/12) |
 | `obra_no_posvenda(obra)` | quem é cliente do pós-venda: chegou na última etapa da trilha, não foi cancelada, não é a obra da visita do plano, e a manutenção só conta se o cliente não tiver outra obra ativa (02/12) |
+| `cliente_da_obra_achar(nome, telefone)` · `obra_cliente_auto()` (gatilho `trg_obra_cliente_auto`) · `clientes_criar_das_obras(simular)` | **toda obra ganha cliente** (02/12): junta a um cadastro que já existe só com o mesmo telefone (`fone_nucleo`) **e** uma palavra do nome em comum (`nomes_tem_palavra_comum`); senão cria com os dados da obra. O gatilho age na obra sem `cliente_id` ao inserir ou salvar e nunca derruba a gravação; a rotina faz as que já existem, uma a uma, e simula por padrão. Só service_role |
 | `nps_avisa_nota_baixa()` (gatilho `trg_nps_nota_baixa`) | nota abaixo de 9 pelo formulário avisa a pós-venda no privado, pelo `nps-resposta` (`{avisar_nps}`); de novo só se a nota ou o comentário mudarem. Uma falha do aviso nunca derruba a resposta do cliente (02/12) |
 
 ---
@@ -2700,7 +2713,8 @@ número. O `perf_ratio` já está calibrado (0,78); o `economia_por_kwh` não.
     (`migrations/2026-12-02_usinas_sem_cliente_monitoradas.sql`). Na mesma passada, o
     limite de 80 usinas por rodada dos crons de geração subiu para 150: a lista vem sem
     ordem, e passando de 80 algumas ficariam sem leitura a cada dia, também caladas
-    (eram 71; com as quatro, 75).
+    (eram 71; com as quatro, 75). A raiz, obra sem cliente, foi resolvida na mesma
+    noite: toda obra ganha cliente sozinha (§4, "Obras").
     ⚠️ **A primeira leitura mostrou um vínculo errado.** O Alessandro estava ligado a
     uma usina de 2024 com o mesmo nome (7,7 kWp, id 960238): a da obra (2,48 kWp,
     *"...Taparo 4865"*, id 986525) só entrou no SolarView depois que o vinculador já
@@ -3525,10 +3539,11 @@ Conferido no banco em **22/09/2026**.
       a cliente é decisão do Vitor. ⚠️ A régua dela segue: o pedido de indicação
       (`d45_indica1`) está marcado para 07/01. Falta decidir se quem deu nota abaixo de 9
       recebe pedido de indicação (8 é neutro no NPS; detrator é de 0 a 6).
-- [ ] **39 obras sem `cliente_id`** (§4, "Obras"; armadilha 53). O monitoramento já não
-      depende dele. Falta decidir: criar os clientes que faltam, juntando a obra a um
-      cadastro que já exista quando for a mesma pessoa (conferir pelo telefone ou pelo
-      CPF, nunca pelo nome), e passar a criar o cliente quando a obra nasce.
+- [x] ~~**39 obras sem `cliente_id`**~~ **Feito em 02/12** (Vitor: *"pode criar
+      automático"*; §4, "Obras"): 38 cadastros novos, 1 junção (a manutenção da Luciana
+      Babetto), e o gatilho dá o cliente a toda obra nova. Ficou para olhar: o "EDILSON
+      CAVASANA" da manutenção (sem contrato) e o Edilson Cavassana da 3344 viraram dois
+      cadastros, porque os telefones são diferentes. Se forem a mesma pessoa, junta-se à mão.
 - [ ] **Alessandro (4865) tem uma usina de 2024 no SolarView** (7,7 kWp, id 960238,
       Araçatuba), além da que instalamos em outubro (986525, ligada em 02/12). Ela entra
       como do cliente (`obra_usina.papel = 'herdada'` ou `'expansao'`)? Se foi nossa, de
