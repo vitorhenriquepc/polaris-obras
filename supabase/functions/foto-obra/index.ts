@@ -306,6 +306,27 @@ Deno.serve(async (req: Request) => {
       msgFinal += `\n\n*Equipe Polaris Energia Solar* ☀️`;
       await fetch(`${base}/send-text`, { method: 'POST', headers: zH, body: JSON.stringify({ phone: gid, message: msgFinal }) });
 
+      // O pedido do OK sai UMA vez, junto do relatório, quando o termo não foi
+      // assinado na obra (decisão do Vitor em 17/10, no ar em 02/12). É ele que abre a
+      // janela do OK: aceite_pedido_em, que o processar_aceite_whatsapp aceita por 30
+      // dias. Antes a janela abria na etapa 8, com ou sem relatório, e um "ok"
+      // qualquer no grupo viraria aceite de relatório que não existia (armadilha 21).
+      // Sem lembrete depois. Leva a assinatura: é automática e não fecha pendência.
+      let pediuOk = false;
+      if (!obra.aceite_em) {
+        const txtOk = `✅ *Pode conferir com calma*\n\n`
+          + `Se estiver tudo certo com a ${servico} e com o relatório acima, *responda OK aqui no grupo*`
+          + ` — assim registramos que você conferiu e aprovou.\n\n`
+          + `Ficou alguma dúvida? É só escrever aqui.\n\n*Equipe Polaris Energia Solar* ☀️`;
+        await new Promise((res) => setTimeout(res, 1500));
+        const rOk = await fetch(`${base}/send-text`, { method: 'POST', headers: zH,
+          body: JSON.stringify({ phone: gid, message: txtOk }) }).catch(() => null);
+        if (rOk && rOk.ok) {
+          pediuOk = true;
+          await admin.from('obras').update({ aceite_pedido_em: hojeBR() }).eq('id', obra.id).is('aceite_em', null);
+        }
+      }
+
       let avisoParceiro = false;
       const { data: info } = await admin.rpc('obra_para_instalador_grupo', { p_obra: obra.id });
       if (info?.instalador_grupo) {
@@ -327,7 +348,7 @@ Deno.serve(async (req: Request) => {
         }
       }
 
-      return json({ ok: true, enviadas, total_fotos: imagens.length, videos: nVid, trilha, etapa_destino: etapaDestino, etapa_avancada: avancou, etapa_nome: proxNome, aviso_parceiro: avisoParceiro });
+      return json({ ok: true, enviadas, total_fotos: imagens.length, videos: nVid, trilha, etapa_destino: etapaDestino, etapa_avancada: avancou, etapa_nome: proxNome, aviso_parceiro: avisoParceiro, pediu_ok: pediuOk });
     }
 
     return json({ error: 'Ação desconhecida.' }, 400);
