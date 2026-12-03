@@ -1198,18 +1198,20 @@ envio ao grupo falha, o aviso vai no privado, como antes. O código é o `avisar
 ao vendedor e os outros 13 avisos da pós-venda continuam no privado. ⚠️ O número de final
 0335 continua no grupo sem cadastro: ele lê esses avisos.
 
-**O SolarZ também fala com o cliente pelo número da Isabela** (achado em 03/12). Às 7h01, a
+**Uma automação de fora também fala com o cliente pelo número da Isabela** (achado em 03/12). Às 7h01, a
 Rosilei (4373) recebeu no WhatsApp pessoal duas mensagens que não saíram do nosso sistema:
 *"Seu sistema solar completou 6 meses de operação — e esse é o momento ideal para uma
 manutenção preventiva... essa perda pode chegar a 20% ou mais"* e *"Meio ano de energia
 solar... Veja sua geração acumulada no Solarz... indique e ganhe"*, assinadas *"equipe
 Pós-Venda Polaris Energia"*. Saíram pela Z-API (`via_api = true`), mas nenhuma função nossa
-rodou naquele minuto e nenhum texto nosso tem essas frases: é automação do SolarZ ligada à
-instância POS-VENDA. Só apareceu porque, desde 02/12, o webhook grava o privado da Isabela;
-antes disso, não há como saber desde quando ele manda nem para quantos. Nos grupos não há
-nada parecido desde 15/10. Ele fura a regra 3.5 (ninguém aprova) e repete a régua (6 meses,
+rodou naquele minuto e nenhum texto nosso tem essas frases. A origem ainda não está achada: o
+texto cita o Solarz, mas o Vitor diz que não tem automação nenhuma no SolarZ, só no SolarView
+(03/12). Só apareceu porque, desde 02/12, o webhook grava o privado da Isabela; antes disso,
+não há como saber desde quando a automação manda nem para quantos. Nos grupos não há nada
+parecido desde 15/10. Ela fura a regra 3.5 (ninguém aprova) e repete a régua (6 meses,
 indicação). Às 7h24 o Lourival, do telefone da obra, respondeu em áudio perguntando das
-revisões "que estão na garantia", e a conversa seguiu no grupo. Desligar é no SolarZ: decisão
+revisões "que estão na garantia", e a conversa seguiu no grupo. Achar a origem (as automações
+do SolarView, e se o número da Isabela ainda está conectado ao SolarZ) e decidir se continua é
 do Vitor (§10).
 
 **Uma pessoa, mais de um número** (14/10). `equipe.telefones_extra` guarda os
@@ -3632,8 +3634,8 @@ Conferido no banco em **22/09/2026**.
       *"...contava com uma experiência de 3 meses antes do primeiro pagamento, o que não
       houve... acreditava que ao ter um apagão, teria energia em casa... ele não deixou
       claro sobre a necessidade de uma bateria com o triplo do preço"*. A reclamação é
-      da venda. O aviso dela não foi mandado (a nota é de antes do gatilho): quem procura
-      a cliente é decisão do Vitor. ⚠️ A régua dela segue: o pedido de indicação
+      da venda. O aviso dela não foi mandado (a nota é de antes do gatilho). **O Vitor já
+      está ciente (03/12).** ⚠️ A régua dela segue: o pedido de indicação
       (`d45_indica1`) está marcado para 07/01. Falta decidir se quem deu nota abaixo de 9
       recebe pedido de indicação (8 é neutro no NPS; detrator é de 0 a 6).
 - [x] ~~**39 obras sem `cliente_id`**~~ **Feito em 02/12** (Vitor: *"pode criar
@@ -3724,9 +3726,9 @@ Conferido no banco em **22/09/2026**.
       por enquanto"*. O Lourival recusou só a lavagem: a visita que o instalador marcou
       ele quer. Quem manda tem de ajustar, e é para isso que a sugestão não sai sozinha
       (regra 3.5).
-- [ ] **SolarZ mandando mensagem ao cliente pelo número da Isabela: decisão do Vitor**
-      (03/12; §4, "Quem recebe o quê"). Desligar a automação de WhatsApp no SolarZ, ou
-      manter e só registrar. A régua tem para a Rosilei (4373) o `d180_manutencao`, sobre o
+- [ ] **Automação de fora mandando mensagem ao cliente pelo número da Isabela: achar a
+      origem** (03/12; §4, "Quem recebe o quê"). O texto cita o Solarz, mas o Vitor não tem
+      automação no SolarZ, só no SolarView. Achando: manter e só registrar, ou desligar. A régua tem para a Rosilei (4373) o `d180_manutencao`, sobre o
       mesmo assunto: não saía em 03/12 (6 por dia, ela era a 15ª). Recomendação: segurar
       até alguém responder o Lourival.
 - [ ] **O vigia dos crons: conferir a primeira semana** (03/12, armadilha 55).
