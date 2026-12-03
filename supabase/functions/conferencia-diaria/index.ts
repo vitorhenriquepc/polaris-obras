@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { avisarEquipe } from './avisar_equipe.ts';
 
 function json(b: unknown, s = 200) {
   return new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } });
@@ -34,25 +35,22 @@ Deno.serve(async (req) => {
     const novos = lista.filter((a) => (antes.get(a.achado) || 0) < a.qtd);
     if (!novos.length && !body.forcar) return json({ ok: true, achados: lista.length, sem_novidade: true });
 
-    const ZI = (Deno.env.get('ZAPI_INSTANCE_ID') || '').trim();
-    const ZT = (Deno.env.get('ZAPI_TOKEN') || Deno.env.get('ZAPI_INSTANCE_TOKEN') || '').trim();
-    const ZC = (Deno.env.get('ZAPI_CLIENT_TOKEN') || '').trim();
     const destino = C.conferencia_telefone
       || (await admin.from('equipe').select('telefone').eq('resp_posvenda', true)
             .eq('ativo', true).maybeSingle()).data?.telefone;
 
-    if (ZI && ZT && ZC && destino) {
+    // 03/12: o aviso pode ir para o grupo do pós-venda, com menção (avisar_equipe.ts).
+    // Se o grupo falha, vai no privado, como sempre foi.
+    let envio = null;
+    if (destino) {
       const msg = `🔍 *Conferência do sistema — ${lista.length} ponto${lista.length > 1 ? 's' : ''} para olhar*\n\n`
         + lista.slice(0, 10).map((a: any) =>
             `• ${a.achado}: *${a.qtd}*${(antes.get(a.achado) || 0) < a.qtd ? ' ← novo' : ''}`).join('\n')
         + `\n\n_Sem ação urgente: é uma varredura preventiva._`;
-      await fetch(`https://api.z-api.io/instances/${ZI}/token/${ZT}/send-text`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json', 'Client-Token': ZC },
-        body: JSON.stringify({ phone: destino, message: msg }),
-      });
+      envio = await avisarEquipe({ C, tipo: 'conferencia', texto: msg, privado: destino });
     }
 
-    return json({ ok: true, achados: lista.length, novos: novos.length, lista });
+    return json({ ok: true, achados: lista.length, novos: novos.length, lista, envio });
   } catch (e) {
     return json({ erro: String(e) }, 500);
   }

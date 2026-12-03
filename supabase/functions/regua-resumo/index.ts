@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { avisarEquipe, destinoDoAviso } from './avisar_equipe.ts';
 
 function json(b: unknown, s = 200) {
   return new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } });
@@ -39,7 +40,7 @@ Deno.serve(async (req) => {
     }
 
     if (saiHoje.length) {
-      msg += `\n*${saiHoje.length} sai${saiHoje.length > 1 ? 'em' : ''} hoje às 17h, sem precisar de você:*\n`;
+      msg += `\n*${saiHoje.length} ${saiHoje.length > 1 ? 'saem' : 'sai'} hoje às 17h, sem precisar de você:*\n`;
       msg += saiHoje.slice(0, 8).map((e: any) => `• ${e.cliente} — ${e.assunto}`).join('\n');
       if (saiHoje.length > 8) msg += `\n_e mais ${saiHoje.length - 8}_`;
       msg += '\n';
@@ -53,23 +54,20 @@ Deno.serve(async (req) => {
       msg += '\n_Abra o Pós-venda → Régua para ler e aprovar. O que não for aprovado não sai._';
     }
 
-    if (body.simular) return json({ ok: true, simulado: true, mensagem: msg });
+    if (body.simular) {
+      return json({ ok: true, simulado: true, destino: destinoDoAviso(C, 'regua_resumo'), mensagem: msg });
+    }
 
-    const ZI = (Deno.env.get('ZAPI_INSTANCE_ID') || '').trim();
-    const ZT = (Deno.env.get('ZAPI_TOKEN') || Deno.env.get('ZAPI_INSTANCE_TOKEN') || '').trim();
-    const ZC = (Deno.env.get('ZAPI_CLIENT_TOKEN') || '').trim();
     const { data: resp } = await admin.from('equipe').select('nome,telefone')
       .eq('resp_posvenda', true).eq('ativo', true).maybeSingle();
-    if (!ZI || !ZT || !ZC || !resp?.telefone) return json({ erro: 'sem canal ou sem responsavel' }, 500);
+    if (!resp?.telefone) return json({ erro: 'sem responsavel pelo pos-venda' }, 500);
 
-    const env = await fetch(`https://api.z-api.io/instances/${ZI}/token/${ZT}/send-text`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json', 'Client-Token': ZC },
-      body: JSON.stringify({ phone: resp.telefone, message: msg }),
-    });
-    const det = await env.json().catch(() => ({}));
+    // 03/12: o aviso pode ir para o grupo do pós-venda, com menção (avisar_equipe.ts).
+    // Se o grupo falha, vai no privado, como sempre foi.
+    const envio = await avisarEquipe({ C, tipo: 'regua_resumo', texto: msg, privado: resp.telefone });
 
-    return json({ ok: env.ok, para: resp.nome, esperando: esperando.length,
-                  sai_hoje: saiHoje.length, detalhe: det });
+    return json({ ok: envio.ok, para: resp.nome, esperando: esperando.length,
+                  sai_hoje: saiHoje.length, destino: envio.destino, canais: envio.canais });
   } catch (e) {
     return json({ erro: String(e) }, 500);
   }
