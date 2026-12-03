@@ -1182,9 +1182,35 @@ e as 5 correções que esperam o ok dele, está em
 https://claude.ai/artifact/14aH4BeZm52NSuRxk62zf8 (§10).
 
 **O grupo do pós-venda** ("Polaris - Pós venda", criado pelo Vitor em 02/12) está em
-`config.posvenda_grupo_id`. A Isabela está nele, mas nenhum aviso vai para lá ainda.
-Quem está no grupo se confere sem gravar nada, pelo `resolver-grupos-lote` (v10) com
-`{convite, membros: true}`. Ele procura a Isabela pelo telefone **e pelo LID** (armadilha 54).
+`config.posvenda_grupo_id`. Quem está no grupo se confere sem gravar nada, pelo
+`resolver-grupos-lote` (v10) com `{convite, membros: true}`. Ele procura a Isabela pelo
+telefone **e pelo LID** (armadilha 54).
+
+**Desde 03/12 os quatro avisos fixos do dia vão ao grupo, com menção à Lívia** (Vitor: *"liga
+tudo"*; no ar às 10h52). São a conferência das 7h30 (`conferencia-diaria`), as pendências
+das 8h (`alerta-pendencias`), as obras sem usina no monitoramento das 10h40
+(`solarview-vincular`) e a régua das 11h (`regua-resumo`). Quem decide o destino é
+`config.avisos_destino`, em pares `tipo:destino` (`conferencia`, `pendencias`, `vinculo`,
+`regua_resumo`; destino `grupo`, `privado` ou `ambos`; tipo fora da lista vai no privado). Se o
+envio ao grupo falha, o aviso vai no privado, como antes. O código é o `avisar_equipe.ts`, o
+**mesmo arquivo** nas quatro funções: mudou um, copie para os outros. A menção segue a Z-API
+("Mencionar membro"): `@<número>` no texto e `mentioned: [<número>]` no corpo. O aviso de 1 h
+ao vendedor e os outros 13 avisos da pós-venda continuam no privado. ⚠️ O número de final
+0335 continua no grupo sem cadastro: ele lê esses avisos.
+
+**O SolarZ também fala com o cliente pelo número da Isabela** (achado em 03/12). Às 7h01, a
+Rosilei (4373) recebeu no WhatsApp pessoal duas mensagens que não saíram do nosso sistema:
+*"Seu sistema solar completou 6 meses de operação — e esse é o momento ideal para uma
+manutenção preventiva... essa perda pode chegar a 20% ou mais"* e *"Meio ano de energia
+solar... Veja sua geração acumulada no Solarz... indique e ganhe"*, assinadas *"equipe
+Pós-Venda Polaris Energia"*. Saíram pela Z-API (`via_api = true`), mas nenhuma função nossa
+rodou naquele minuto e nenhum texto nosso tem essas frases: é automação do SolarZ ligada à
+instância POS-VENDA. Só apareceu porque, desde 02/12, o webhook grava o privado da Isabela;
+antes disso, não há como saber desde quando ele manda nem para quantos. Nos grupos não há
+nada parecido desde 15/10. Ele fura a regra 3.5 (ninguém aprova) e repete a régua (6 meses,
+indicação). Às 7h24 o Lourival, do telefone da obra, respondeu em áudio perguntando das
+revisões "que estão na garantia", e a conversa seguiu no grupo. Desligar é no SolarZ: decisão
+do Vitor (§10).
 
 **Uma pessoa, mais de um número** (14/10). `equipe.telefones_extra` guarda os
 outros números de quem escreve nos grupos — hoje o Jefferson (…1313 no
@@ -1518,7 +1544,8 @@ Pedidos novos do mesmo dia (Vitor):
 | `indicacoes_resumo(obra)` | funil; só conta o que fechou |
 | `pendencias_posvenda()` | o que a Lívia recebe às 8h — **usina sem gerar** (com há quantos dias o cliente foi avisado), promotor sem avaliação no Google, brinde a entregar, sem NPS, sem aniversário; **com nome, não só número**. A chave `respostas` volta vazia desde 02/12 (§4, a lista "Respostas" saiu) |
 | `regua_fila(limite)` | o que sai hoje às 17h |
-| `regua_resumo_dia()` | o que a Lívia recebe às 11h |
+| `regua_resumo_dia()` | o que a Lívia recebe às 11h. Desde 03/12 o "sai hoje" segue a regra do disparo das 17h: pula bloqueio e quem não tem grupo, e para em `regua_por_dia`. Antes listava a fila inteira e dizia "15 saem" com 6 saindo |
+| `cron_registrar(job, request_id)` · `cron_vigiar(simular)` | anota cada chamada dos crons de horário fixo em `cron_chamada` · de 5 em 5 minutos refaz só a que nem saiu do banco (até 3 tentativas, até 45 min). Armadilha 55 |
 | `obras_para_nps()` | quem recebe o NPS: **só depois da última etapa da trilha**, e **um por cliente** — quem já respondeu numa obra não é perguntado de novo |
 | `nps_cobranca_google(obra)` | o texto da **segunda cobrança** da avaliação, para a pessoa ler e mandar no grupo; recusa nota < 9, quem já avaliou e obra sem grupo |
 | `obra_ativa(obra)` | **a definição única de "está ativa"**: chegou na última etapa da própria trilha |
@@ -1607,8 +1634,14 @@ Pedidos novos do mesmo dia (Vitor):
 **a cada 10 min, das 8h às 20h50: a mensagem chegou ao grupo?** (`entrega-conferir` → `resp_posvenda`, todo dia; armadilha 47) ·
 **09h20/13h20/16h20 tira da régua o aviso de usina que voltou** (`regua-usina-voltou`, todo dia; §4, "Usina sem internet") ·
 **de hora em hora, das 8h45 às 18h45: o "voltou?" do SolarView** (`usina-status-volta`, todo dia; só registra a volta, sem alerta; §4, "A causa é da queda") ·
+**a cada 5 min: o vigia dos crons** (`cron-vigia`, SQL puro; refaz a chamada que nem saiu do banco, armadilha 55) ·
 dia 2 fechamento · dia 5 resumo mensal da IA (desligado desde 02/12) · dia 6 marcos · dia 10 lembrete de
 tarifa · domingo 11h30 limpa órfãos
+
+Desde 03/12 a conferência das 7h30, as pendências das 8h, o aviso das 10h40 e a régua das 11h
+vão ao **grupo do pós-venda**, com menção à Lívia (`config.avisos_destino`, §4 "Quem recebe o
+quê"). Os 27 crons de horário fixo chamam pelo `cron_registrar` (armadilha 55); os que usavam
+o tempo limite padrão de 5 s passaram a 30 s.
 
 **Fim de semana: vigilância roda, mensagem para cliente não.** Decisão do Vitor.
 
@@ -1692,7 +1725,9 @@ Prefira criar parâmetro a chumbar número no código.
 | `usina_conferir_pedido_em` | carimbo | o último "Conferir agora" pedido pela tela; segura o segundo pedido por 2 minutos (02/12) |
 | `privado_ativo` · `privado_desconhecido_aviso` · `privado_aviso_max_dia` | 1 · 1 · 10 | o webhook lê o privado da Isabela · avisa a pós-venda de número desconhecido · no máximo esse tanto de avisos por dia (02/12) |
 | `atendimento_sugestao_ativa` · `atendimento_sugestao_modelo` | 1 · o maior modelo | a sugestão de resposta junto do aviso da escada; o modelo é separado do `ia_modelo` da triagem (02/12) |
-| `posvenda_grupo_id` | o grupo "Polaris - Pós venda" | o grupo interno da pós-venda (02/12). A Isabela está nele. Nenhuma função lê a chave ainda: falta ligar os avisos (§10) |
+| `posvenda_grupo_id` | o grupo "Polaris - Pós venda" | o grupo interno da pós-venda (02/12). A Isabela está nele. É para onde vão os avisos que `avisos_destino` manda ao grupo |
+| `avisos_destino` | `conferencia:grupo,pendencias:grupo,vinculo:grupo,regua_resumo:grupo` (desde 03/12) | para onde vai cada aviso fixo da equipe: `grupo` (com menção), `privado` ou `ambos`. Tipo fora da lista vai no privado; grupo que falha cai no privado (`avisar_equipe.ts`) |
+| `cron_vigia_ativo` · `cron_vigia_tentativas` · `cron_vigia_janela_min` | 1 · 3 · 45 | o vigia dos crons (armadilha 55): liga/desliga, tentativas no total, e até quantos minutos depois da primeira ele ainda refaz. Desligar o vigia não desliga os crons |
 
 ⚠️ A `config` tem RLS: a tela só enxerga `agenda_token`, `grupo_fixos`,
 `iptu_envio_ativo` e `provisao_posvenda_desde`. Chave nova que a tela
@@ -2759,6 +2794,33 @@ número. O `perf_ratio` já está calibrado (0,78); o `economia_por_kwh` não.
     avisa à toa. **Antes de afirmar que alguém não está num grupo, confira o formato do
     identificador.**
 
+55. **A chamada do cron pode morrer antes de sair do banco, e o cron diz "succeeded".** Na
+    madrugada e na manhã de 03/12 o pg_net ficou preso procurando o endereço do servidor
+    (DNS) às 4h, 5h, 7h, 7h10 e 8h. O `net._http_response` mostra a assinatura: *"Timeout
+    of 5000 ms reached ... (DNS time: 5001 ms ... HTTP Request/Response time: 0.000000
+    ms)"*. Tempo de HTTP zero quer dizer que nada foi enviado. O aviso das 8h da Lívia e o
+    sol e chuva das 7h10 só saíram porque foram mandados de novo à mão, às 8h43 e 8h44. O
+    `cron.job_run_details` registrou "succeeded" nos dois, porque só anota que a chamada
+    entrou na fila (armadilha 18). Às 8h, as chamadas com tempo limite longo passaram, só
+    que 5 s atrasadas: o DNS respondeu na segunda tentativa. As que morreram tinham os 5 s
+    padrão. Desde 03/12 (`migrations/2026-12-03_cron_vigia.sql`):
+    - os 27 crons de horário fixo chamam pelo `cron_registrar(job, request_id)`, que anota
+      a chamada em `cron_chamada` e nunca a derruba;
+    - o `cron_vigiar()` roda de 5 em 5 minutos (cron `cron-vigia`, SQL puro). Ele refaz,
+      rodando de novo o comando do `cron.job`, **só** a chamada que nem saiu do banco: tempo
+      de HTTP zero, *could not resolve* ou *couldn't connect*. Faz isso até 3 tentativas e
+      só até 45 minutos depois da primeira. Chamada que chegou e só demorou fica como
+      `chegou_sem_resposta` e não se refaz, porque a função rodou: refazer mandaria em dobro;
+    - quem usava os 5 s padrão passou a 30 s.
+
+    Os de minuto em minuto e os de hora em hora ficaram de fora: a rodada seguinte já faz
+    esse papel. Testado com um cron de teste apontado para uma porta fechada. A 1ª e a 2ª
+    tentativas foram refeitas, a 3ª ficou `desistiu`, e o cron de teste foi apagado. ⚠️ Ao
+    testar pelo `execute_sql`: `net.http_post` só sai **quando a transação termina**. Um
+    `pg_sleep` na mesma chamada não deixa a resposta chegar; leia `net._http_response` numa
+    chamada à parte. **Quando um aviso "não saiu", olhe o `net._http_response` antes do
+    `cron.job_run_details`.**
+
 ---
 
 ## 10. Estado e pendências
@@ -3068,10 +3130,10 @@ Conferido no banco em **22/09/2026**.
       `valor_projeto` do Gilberto gravado em 29/09 (R$ 103.000 — virou
       receita de maio no DRE pelo `trg_dre_from_obra`). A economia usa a
       tarifa **provisória** (0,7968).
-- [ ] **Resumo do mês para todos: ver a primeira leva** (no ar em 02/12, §4). Em 03/12
-      às 9h entram **64** resumos de novembro para aprovar (simulado em 02/12 à noite; eram
-      60 até as quatro usinas da armadilha 53 voltarem a ser lidas), 11 com dias sem
-      internet, para sair às 9h de 07/12. Ficam fora o UNI AUTO POSTO (número da fazenda),
+- [ ] **Resumo do mês para todos: ver a primeira leva** (no ar em 02/12, §4). **Entraram
+      64** resumos de novembro às 9h de 03/12, como na simulação (eram 60 até as quatro
+      usinas da armadilha 53 voltarem a ser lidas), 11 com dias sem internet, para sair às
+      9h de 07/12. Às 10h50 nenhum estava aprovado. Ficam fora o UNI AUTO POSTO (número da fazenda),
       LUCINEI e SOLANGE (paradas) e o Renato e o João Rillo (saíram das mensagens). Antes
       de aprovar os 7 que pararam juntos em 25/11 (item "Sete usinas", abaixo), confirmar
       com um deles o que aconteceu: o texto diz que a usina ficou desconectada do Wi-Fi.
@@ -3338,9 +3400,11 @@ Conferido no banco em **22/09/2026**.
       Gustavo, 4889 Renan, 4903 Gledson, 4905 Bruno Mello, 4914 DOLORES, 4916 MARIA
       NAIANE, 4924 JULIANO, 4934 Welton, 4956 ANTONIO, 4966 MARCELO, 4967 LEONARDO, 4969
       FERNANDO, 4973 Luciana Babetto, 4975 ALINE, 4985 LUIZ CARLOS e 5042 KELLY.
-      **O THALES (4695) liga sozinho em 03/12 às 10h40**: ele está lá como
-      *"...Araújo4695"*, e o vinculador não via o contrato grudado no nome (v8, armadilha
-      53). **Edilson Cavassana (3344):** a usina com o nome dele no SolarView (973083) diz
+      **O THALES (4695) foi ligado sozinho em 03/12 às 10h40**, pelo contrato no nome
+      (*"...Araújo4695"*, id 986526; o vinculador não via o contrato grudado no nome até a
+      v8, armadilha 53). Foi o único ligado; restam 21. Lido em seguida: 76 dias, a geração
+      começa em 22/10 (ativado em 23/10), nada antes da instalação, mediana de 4,25
+      kWh/kWp por dia. O vínculo está certo. **Edilson Cavassana (3344):** a usina com o nome dele no SolarView (973083) diz
       instalação em 01/11/2025 e potência 0, e a obra foi instalada em 12/11/2026; se for
       ela, é pôr "3344" no nome lá. **LUCIANA CORDEIRO (4750):** item próprio, abaixo.
       (Em 23/10 a lista era JORGE NAKAZA, Patrick e THALES; os dois primeiros estão
@@ -3606,8 +3670,13 @@ Conferido no banco em **22/09/2026**.
       estava antes da compra, então ainda não houve recusa de verdade nem envio anotado
       sozinho. Conferir na primeira obra nova que entrar em "Aprovação na
       Concessionária": o `projeto_enviado_em` e o selo do cartão.
-- [ ] **Grupo do pós-venda e revisão de quem recebe o quê: esperando o Vitor** (02/12,
-      https://claude.ai/artifact/14aH4BeZm52NSuRxk62zf8). O grupo "Polaris - Pós venda" foi
+- [ ] **Grupo do pós-venda e revisão de quem recebe o quê** (02/12,
+      https://claude.ai/artifact/14aH4BeZm52NSuRxk62zf8). **A primeira fase está no ar desde
+      03/12 às 10h52** (Vitor: *"liga tudo"*): os avisos das 7h30, 8h, 10h40 e 11h vão ao
+      grupo com menção à Lívia (§4, "Quem recebe o quê"). Conferir na primeira semana se a
+      menção aparece e se algum caiu no privado (o retorno de cada função diz o canal, em
+      `net._http_response`). O Vitor ligou sem dizer quem é o final 0335, que segue no grupo.
+      O grupo "Polaris - Pós venda" foi
       criado pelo Vitor e já está em `config.posvenda_grupo_id`. Às 23h27 de 02/12 tinha 5
       pessoas: Lívia, Vitor (administrador), Ana Claudia, a Isabela e um número fora do
       cadastro (final 0335). ⚠️ Às 21h eu disse ao Vitor que a Isabela **não** estava no
@@ -3642,14 +3711,33 @@ Conferido no banco em **22/09/2026**.
       obrigatórias, e o card da obra nasce dela. Quem instala vê as fotos no link da obra.
 - [ ] **Conferir o `via_api` nas primeiras mensagens nossas** (02/12): a Z-API não
       documenta o `fromApi`. Se ele vier `true` também no que alguém digita no WhatsApp
-      da Isabela, a resposta digitada deixaria de fechar a espera.
-- [ ] **A primeira sugestão de resposta de verdade** (02/12): ler a que for junto do
-      próximo aviso da escada e conferir se só afirma o que está no banco e na conversa.
+      da Isabela, a resposta digitada deixaria de fechar a espera. Na noite de 02/12 para
+      03/12, as 12 mensagens que saíram pela API vieram com `true`, inclusive as duas do
+      SolarZ. Falta ver uma digitada à mão vir com `false`.
+- [x] **A primeira sugestão de resposta de verdade** (03/12, 10h15, ao Emerson, vendedor da
+      Rosilei 4373). *"...Pelo nosso monitoramento, o sistema de Bilac está gerando
+      normalmente... Sobre o que foi falado na instalação a respeito das manutenções
+      gratuitas, vou verificar com a equipe e já retorno."* O número confere com o banco:
+      a usina é em Bilac e fez 21,7 a 30,3 kWh por dia nos 5 dias anteriores. Ela mesma
+      pediu para conferir duas coisas: quem fala é o Lourival, não a Rosilei, e o que o
+      instalador prometeu. Mas abre com *"combinado, então não vamos agendar a manutenção
+      por enquanto"*. O Lourival recusou só a lavagem: a visita que o instalador marcou
+      ele quer. Quem manda tem de ajustar, e é para isso que a sugestão não sai sozinha
+      (regra 3.5).
+- [ ] **SolarZ mandando mensagem ao cliente pelo número da Isabela: decisão do Vitor**
+      (03/12; §4, "Quem recebe o quê"). Desligar a automação de WhatsApp no SolarZ, ou
+      manter e só registrar. A régua tem para a Rosilei (4373) o `d180_manutencao`, sobre o
+      mesmo assunto: não saía em 03/12 (6 por dia, ela era a 15ª). Recomendação: segurar
+      até alguém responder o Lourival.
+- [ ] **O vigia dos crons: conferir a primeira semana** (03/12, armadilha 55).
+      `select job, resultado, count(*) from cron_chamada group by 1, 2` não pode ter
+      `desistiu` nem `sem_registro` sem explicação. Até 10h55 de 03/12 eram 8 chamadas
+      reais, todas `http_200`.
 - [ ] **Funções antigas e de teste para apagar no painel do Supabase:**
       `webhook-whatsapp` (a v1), `nps-envio` (a v1), `nps-simular`, `solarz-teste`,
-      `webhook-teste-deploy`, `lembrete-google`, `agendamento-aviso` e `classificar-ia`.
-      No levantamento do item 12, nenhuma tinha cron nem chamada das telas. Apagar é
-      com quem tem o painel (armadilha 34).
+      `webhook-teste-deploy`, `lembrete-google`, `agendamento-aviso`, `classificar-ia` e
+      `enviar-os`. Reconferido em 03/12: nenhuma tem cron nem chamada das telas ou do
+      repositório. Apagar é com quem tem o painel (armadilha 34).
 
 Próximos módulos: garantia e nota fiscal · tela de indicação com o funil novo ·
 comercial (só depois do financeiro confiável).

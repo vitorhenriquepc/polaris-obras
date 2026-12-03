@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { avisarEquipe } from './avisar_equipe.ts';
 
 const BASE = 'https://api.solarview.com.br/v2';
 const UA = 'POLARISENERGIASOLAR (polarisenergiasolar; engenharia@polarisenergiasolar.com)';
@@ -251,27 +252,24 @@ Deno.serve(async (req) => {
                      usina: melhor.nome, nota, por: detalhe });
     }
 
+    // 03/12: o aviso pode ir para o grupo do pós-venda, com menção (avisar_equipe.ts).
+    // Se o grupo falha, vai no privado, como sempre foi.
+    let envio = null;
     if (duvidosos.length && !body.simular && (C.solarview_avisa_pendente || '1') === '1') {
-      const ZI = (Deno.env.get('ZAPI_INSTANCE_ID') || '').trim();
-      const ZT = (Deno.env.get('ZAPI_TOKEN') || Deno.env.get('ZAPI_INSTANCE_TOKEN') || '').trim();
-      const ZC = (Deno.env.get('ZAPI_CLIENT_TOKEN') || '').trim();
       const { data: resp } = await admin.from('equipe').select('telefone')
         .eq('resp_posvenda', true).eq('ativo', true).maybeSingle();
-      if (ZI && ZT && ZC && resp?.telefone) {
+      if (resp?.telefone) {
         let msg = `🔌 *${duvidosos.length} obra${duvidosos.length > 1 ? 's' : ''} sem usina no monitoramento*\n\n`;
         for (const d of duvidosos.slice(0, 8)) {
           msg += `• ${String(d.cliente || '').split(' ').slice(0, 2).join(' ')} (${d.contrato || 'sem contrato'})\n`;
         }
         msg += `\n_Cadastre no SolarView com o contrato no nome que eu conecto sozinho._`;
-        await fetch(`https://api.z-api.io/instances/${ZI}/token/${ZT}/send-text`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json', 'Client-Token': ZC },
-          body: JSON.stringify({ phone: resp.telefone, message: msg }),
-        });
+        envio = await avisarEquipe({ C, tipo: 'vinculo', texto: msg, privado: resp.telefone });
       }
     }
 
     return json({ ok: true, pendentes: pendentes.length, ligados: ligados.length,
-                  sem_certeza: duvidosos.length, detalhe: { ligados, duvidosos } });
+                  sem_certeza: duvidosos.length, envio, detalhe: { ligados, duvidosos } });
   } catch (e) {
     return json({ erro: String(e) }, 500);
   }

@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { avisarEquipe, destinoDoAviso } from './avisar_equipe.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -154,17 +155,23 @@ Deno.serve(async (req: Request) => {
       .select('nome, telefone').eq('resp_posvenda', true).eq('ativo', true).maybeSingle();
     if (!r?.telefone) return json({ error: 'Sem responsável pelo pós-venda definido.' }, 500);
 
+    // 03/12: o aviso pode ir para o grupo do pós-venda, com menção (avisar_equipe.ts).
+    // Se o grupo falha, vai no privado, como sempre foi.
+    const { data: cfgDest } = await admin.from('config').select('chave, valor')
+      .in('chave', ['avisos_destino', 'posvenda_grupo_id']);
+    const C: Record<string, string> = {};
+    (cfgDest || []).forEach((c: any) => { C[c.chave] = c.valor; });
+
     // Simular nao envia nada: devolve a mensagem exata para conferir antes.
-    if (simular) return json({ ok: true, simulado: true, para: r.nome, itens: total, mensagem: msg });
+    if (simular) {
+      return json({ ok: true, simulado: true, para: r.nome, itens: total,
+                    destino: destinoDoAviso(C, 'pendencias'), mensagem: msg });
+    }
 
-    const base = `https://api.z-api.io/instances/${ZI}/token/${ZT}`;
-    const env = await fetch(`${base}/send-text`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Client-Token': ZC },
-      body: JSON.stringify({ phone: r.telefone, message: msg }),
-    });
+    const envio = await avisarEquipe({ C, tipo: 'pendencias', texto: msg, privado: r.telefone });
 
-    return json({ ok: true, enviado: env.ok, para: r.nome, itens: total });
+    return json({ ok: true, enviado: envio.ok, para: r.nome, itens: total,
+                  destino: envio.destino, canais: envio.canais });
   } catch (err) {
     return json({ error: 'Erro interno: ' + (err as Error).message }, 500);
   }
