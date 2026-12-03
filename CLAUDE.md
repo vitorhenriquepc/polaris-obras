@@ -1182,9 +1182,9 @@ e as 5 correções que esperam o ok dele, está em
 https://claude.ai/artifact/14aH4BeZm52NSuRxk62zf8 (§10).
 
 **O grupo do pós-venda** ("Polaris - Pós venda", criado pelo Vitor em 02/12) está em
-`config.posvenda_grupo_id` e ainda não recebe nada: o número da Isabela não está nele.
-Quem está no grupo se confere sem gravar nada, pelo `resolver-grupos-lote` com
-`{convite, membros: true}`.
+`config.posvenda_grupo_id`. A Isabela está nele, mas nenhum aviso vai para lá ainda.
+Quem está no grupo se confere sem gravar nada, pelo `resolver-grupos-lote` (v10) com
+`{convite, membros: true}`. Ele procura a Isabela pelo telefone **e pelo LID** (armadilha 54).
 
 **Uma pessoa, mais de um número** (14/10). `equipe.telefones_extra` guarda os
 outros números de quem escreve nos grupos — hoje o Jefferson (…1313 no
@@ -1692,7 +1692,7 @@ Prefira criar parâmetro a chumbar número no código.
 | `usina_conferir_pedido_em` | carimbo | o último "Conferir agora" pedido pela tela; segura o segundo pedido por 2 minutos (02/12) |
 | `privado_ativo` · `privado_desconhecido_aviso` · `privado_aviso_max_dia` | 1 · 1 · 10 | o webhook lê o privado da Isabela · avisa a pós-venda de número desconhecido · no máximo esse tanto de avisos por dia (02/12) |
 | `atendimento_sugestao_ativa` · `atendimento_sugestao_modelo` | 1 · o maior modelo | a sugestão de resposta junto do aviso da escada; o modelo é separado do `ia_modelo` da triagem (02/12) |
-| `posvenda_grupo_id` | o grupo "Polaris - Pós venda" | o grupo interno da pós-venda (02/12). Nenhuma função lê ainda: falta a Isabela entrar no grupo e as decisões do §10 |
+| `posvenda_grupo_id` | o grupo "Polaris - Pós venda" | o grupo interno da pós-venda (02/12). A Isabela está nele. Nenhuma função lê a chave ainda: falta ligar os avisos (§10) |
 
 ⚠️ A `config` tem RLS: a tela só enxerga `agenda_token`, `grupo_fixos`,
 `iptu_envio_ativo` e `provisao_posvenda_desde`. Chave nova que a tela
@@ -2745,6 +2745,20 @@ número. O `perf_ratio` já está calibrado (0,78); o `economia_por_kwh` não.
     depois de ligar uma usina, leia uma vez e confira se ela começa a gerar depois da
     instalação e no tamanho da obra.**
 
+54. **Membro de grupo pode vir pelo LID, não pelo telefone.** Em 02/12 a conferência do
+    grupo do pós-venda (`resolver-grupos-lote`, `{membros: true}`) disse que a Isabela não
+    estava no grupo, e o Vitor corrigiu: estava. A Z-API devolve cada membro com `phone` e
+    `lid`, e para a própria Isabela o `phone` veio como LID (14 dígitos, `@lid`), o
+    identificador interno do WhatsApp que não é o número. A comparação era só pelo
+    telefone, e ela virou "número desconhecido, final 3075". Desde a v10 a Isabela é
+    procurada pelo telefone **e** pelo LID (o `/device` devolve os dois). ⚠️ O mesmo
+    pode acontecer com quem escreve nos grupos de cliente: o webhook reconhece a equipe
+    pelo `participantPhone` (`equipe_por_fone`), e um LID não casa com nenhum telefone.
+    Conferido em 02/12: em 45 dias, **nenhuma** mensagem de grupo chegou com remetente em
+    LID. Se um dia aparecer, a resposta da equipe não fecha a espera do cliente e a escada
+    avisa à toa. **Antes de afirmar que alguém não está num grupo, confira o formato do
+    identificador.**
+
 ---
 
 ## 10. Estado e pendências
@@ -3594,14 +3608,17 @@ Conferido no banco em **22/09/2026**.
       Concessionária": o `projeto_enviado_em` e o selo do cartão.
 - [ ] **Grupo do pós-venda e revisão de quem recebe o quê: esperando o Vitor** (02/12,
       https://claude.ai/artifact/14aH4BeZm52NSuRxk62zf8). O grupo "Polaris - Pós venda" foi
-      criado pelo Vitor e já está em `config.posvenda_grupo_id`. Tem 4 pessoas: Lívia, Vitor
-      (administrador), Ana Claudia e um número fora do cadastro (final 3075). **O número da
-      Isabela não está no grupo**, e sem ele nada sai lá. A divisão aprovada: primeiro os
-      avisos fixos do dia (7h30, 8h, 10h40 e 11h) durante uma semana, depois o resto, com
-      menção à Lívia; o aviso de 1 h ao vendedor fica no privado; cada tipo com chave
-      grupo, privado ou os dois. As 7 decisões da página:
-      1. pôr a Isabela no grupo;
-      2. quem é o …3075;
+      criado pelo Vitor e já está em `config.posvenda_grupo_id`. Às 23h27 de 02/12 tinha 5
+      pessoas: Lívia, Vitor (administrador), Ana Claudia, a Isabela e um número fora do
+      cadastro (final 0335). ⚠️ Às 21h eu disse ao Vitor que a Isabela **não** estava no
+      grupo, e estava errado: o WhatsApp mostra a Isabela pelo LID, e a conferência só
+      comparava o telefone (armadilha 54). O "final 3075" que eu apontei como desconhecido
+      era ela. A divisão aprovada: primeiro os avisos fixos do dia (7h30, 8h, 10h40 e 11h)
+      durante uma semana, depois o resto, com menção à Lívia; o aviso de 1 h ao vendedor
+      fica no privado; cada tipo com chave grupo, privado ou os dois. As 7 decisões da
+      página:
+      1. ~~pôr a Isabela no grupo~~: ela já estava;
+      2. quem é o …0335 (o …3075 era a Isabela);
       3. a Ana fica no grupo? A segunda fase leva "cliente sem resposta do vendedor" e nota
          baixa com reclamação da venda;
       4. Lívia em "Pós-venda" e um papel "Financeiro" para a Ana (o check de `equipe.papel`

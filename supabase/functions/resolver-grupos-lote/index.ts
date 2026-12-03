@@ -69,16 +69,44 @@ Deno.serve(async (req: Request) => {
         const { data: eq } = await admin.from('equipe').select('nome, papel, telefone, telefones_extra, ativo, resp_posvenda, resp_alertas');
         const parts: any[] = Array.isArray(gmeta?.participants) ? gmeta.participants : [];
         saida.metadata = gm.ok && parts.length ? 'ok' : ('sem participantes: ' + JSON.stringify(gmeta).slice(0, 160));
-        saida.isabela_conhecida = !!isabela;
-        saida.isabela_no_grupo = isabela ? parts.some((p) => nucleo(p?.phone) === isabela) : null;
+        // 03/12: o WhatsApp pode mostrar um membro pelo "LID" (um identificador que não é o
+        // telefone) em vez do número, e a própria Isabela veio assim no grupo do pós-venda.
+        // Por isso ela é procurada pelo telefone E pelo LID (o /device devolve os dois).
+        // `formato` diz como cada membro veio, sem mostrar o número inteiro.
+        const formato = (t: unknown) => {
+          const s = String(t || '');
+          const d = s.replace(/\D/g, '');
+          if (s.includes('@lid')) return 'lid';
+          if (d.length >= 14 || (d.length >= 12 && !d.startsWith('55'))) return 'lid?';
+          return 'telefone';
+        };
+        const isabelaLid = String(device?.lid || '').replace(/\D/g, '');
+        const lidDe = (p: any) => {
+          const l = String(p?.lid || '').replace(/\D/g, '');
+          if (l) return l;
+          const s = String(p?.phone || '');
+          return s.includes('@lid') ? s.replace(/\D/g, '') : '';
+        };
+        const ehIsabela = (p: any): string | null => {
+          if (isabela && formato(p?.phone) === 'telefone' && nucleo(p?.phone) === isabela) return 'telefone';
+          if (isabelaLid && lidDe(p) === isabelaLid) return 'lid';
+          return null;
+        };
+        saida.isabela_conhecida = !!(isabela || isabelaLid);
+        saida.isabela_final = isabela ? isabela.slice(-4) : null;
+        const achada = parts.map(ehIsabela).find((x) => x) || null;
+        saida.isabela_no_grupo = saida.isabela_conhecida ? !!achada : null;
+        saida.isabela_por = achada;
         saida.membros = parts.map((p) => {
-          const n = nucleo(p?.phone);
+          const n = formato(p?.phone) === 'telefone' ? nucleo(p?.phone) : null;
           const pessoa = (eq || []).find((e: any) => n && (nucleo(e.telefone) === n
             || (Array.isArray(e.telefones_extra) && e.telefones_extra.some((x: string) => nucleo(x) === n))));
-          return { nome: pessoa?.nome || null, papel: pessoa?.papel || null, ativo: pessoa ? pessoa.ativo : null,
+          return { nome: pessoa?.nome || (ehIsabela(p) ? 'Isabela' : null), papel: pessoa?.papel || null,
+                   ativo: pessoa ? pessoa.ativo : null,
                    resp_posvenda: pessoa?.resp_posvenda || false, resp_alertas: pessoa?.resp_alertas || false,
-                   isabela: !!(n && n === isabela), admin: !!(p?.isAdmin || p?.isSuperAdmin),
-                   final: n ? n.slice(-4) : null };
+                   isabela: !!ehIsabela(p), admin: !!(p?.isAdmin || p?.isSuperAdmin),
+                   final: n ? n.slice(-4) : String(p?.phone || '').replace(/\D/g, '').slice(-4),
+                   formato: formato(p?.phone) };
         });
       }
       return json(saida);
