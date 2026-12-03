@@ -10,10 +10,12 @@
 -- 02/12 e não vai neste arquivo, porque o repositório é público. O link de convite também
 -- não vai: com ele, qualquer um entra no grupo. Nenhuma função lê a chave ainda.
 --
--- Conferido no mesmo dia pelo resolver-grupos-lote (v8, {convite, membros: true}, só
--- leitura). O grupo tem 4 pessoas: Lívia, Vitor (administrador), Ana Claudia e um número
--- fora do cadastro da equipe, com final 3075. O número da Isabela NÃO está no grupo, e sem
--- ele nada sai lá. Antes de ligar qualquer aviso, rode de novo:
+-- Conferido no mesmo dia pelo resolver-grupos-lote ({convite, membros: true}, só leitura).
+-- Às 21h a v8 disse que o grupo tinha 4 pessoas, a Isabela fora. Estava errado: a Isabela
+-- vem no grupo pelo LID, não pelo telefone (CLAUDE.md, armadilha 54), e o "final 3075" sem
+-- cadastro era ela. A v10 procura pelos dois. Às 23h27 eram 5 pessoas: Lívia, Vitor
+-- (administrador), Ana Claudia, a Isabela e um número fora do cadastro da equipe (final
+-- 0335). Antes de ligar qualquer aviso, rode de novo:
 --   select net.http_post(url := '<projeto>/functions/v1/resolver-grupos-lote',
 --     headers := jsonb_build_object('Content-Type', 'application/json'),
 --     body := jsonb_build_object('token', (select valor from config where chave = 'cron_token'),
