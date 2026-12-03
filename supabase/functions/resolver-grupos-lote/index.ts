@@ -47,9 +47,41 @@ Deno.serve(async (req: Request) => {
       if (!r.ok || !gid) return json({ ok: false, resposta: JSON.stringify(meta).slice(0, 200) }, r.ok ? 200 : 502);
       const id = norm(gid);
       const { data: obras } = await admin.from('obras').select('id, contrato, cliente, trilha').eq('whatsapp_grupo_id', id);
-      return json({ ok: true, grupo_id: id, nome: meta?.subject || meta?.name || null,
+      const saida: Record<string, unknown> = { ok: true, grupo_id: id, nome: meta?.subject || meta?.name || null,
                     participantes: meta?.size || meta?.participants?.length || null,
-                    ja_cadastrado_em: obras || [] });
+                    ja_cadastrado_em: obras || [] };
+
+      // 02/12: { membros: true } diz também quem está no grupo — o nome de quem é da
+      // equipe e só os 4 últimos dígitos de quem não é — e se o número da Isabela
+      // (o desta instância) está nele. Continua só leitura. Serve para conferir o
+      // grupo interno do pós-venda antes de mandar aviso para lá.
+      if (body.membros) {
+        const nucleo = (t: unknown) => {
+          let d = String(t || '').replace(/\D/g, '');
+          if (d.length >= 12 && d.startsWith('55')) d = d.slice(2);
+          return d.length >= 10 ? d.slice(0, 2) + d.slice(-8) : null;
+        };
+        const gm = await fetch(`${base}/group-metadata/${encodeURIComponent(id)}`, { headers: zH });
+        const gmeta = await gm.json().catch(() => ({}));
+        const dv = await fetch(`${base}/device`, { headers: zH });
+        const device = await dv.json().catch(() => ({}));
+        const isabela = nucleo(device?.phone);
+        const { data: eq } = await admin.from('equipe').select('nome, papel, telefone, telefones_extra, ativo, resp_posvenda, resp_alertas');
+        const parts: any[] = Array.isArray(gmeta?.participants) ? gmeta.participants : [];
+        saida.metadata = gm.ok && parts.length ? 'ok' : ('sem participantes: ' + JSON.stringify(gmeta).slice(0, 160));
+        saida.isabela_conhecida = !!isabela;
+        saida.isabela_no_grupo = isabela ? parts.some((p) => nucleo(p?.phone) === isabela) : null;
+        saida.membros = parts.map((p) => {
+          const n = nucleo(p?.phone);
+          const pessoa = (eq || []).find((e: any) => n && (nucleo(e.telefone) === n
+            || (Array.isArray(e.telefones_extra) && e.telefones_extra.some((x: string) => nucleo(x) === n))));
+          return { nome: pessoa?.nome || null, papel: pessoa?.papel || null, ativo: pessoa ? pessoa.ativo : null,
+                   resp_posvenda: pessoa?.resp_posvenda || false, resp_alertas: pessoa?.resp_alertas || false,
+                   isabela: !!(n && n === isabela), admin: !!(p?.isAdmin || p?.isSuperAdmin),
+                   final: n ? n.slice(-4) : null };
+        });
+      }
+      return json(saida);
     }
 
     if (body.so_status) {
