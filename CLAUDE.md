@@ -645,7 +645,10 @@ placeholder **`{plano_frase}`** do `regua_texto` — o plano atual (e até
 quando vai a cortesia), o Completo pela faixa de módulos com o desconto da
 tabela e o adicional por endereço; acima de 125 módulos, "sob consulta".
 Conferido: as outras 174 mensagens pendentes da régua saíram idênticas antes
-e depois da troca do `regua_texto`.
+e depois da troca do `regua_texto`. Com o texto novo, o d180 **voltou a sair sozinho**
+em 15/10 (Vitor: *"pode liberar a de 6 meses para sair sozinha"*;
+`migrations/2026-10-15_regua_d180_libera.sql`). Hoje nenhum modelo de calendário pede
+aprovação.
 
 ### NPS e avaliação no Google
 ⚠️ **Nota abaixo de 9 avisa a pós-venda pelos dois caminhos** (02/12). Até então, pelo
@@ -1155,8 +1158,8 @@ não pelo nome nem pelo número:
 
 | coluna | quem é hoje | o que chega |
 |---|---|---|
-| `resp_posvenda` | Lívia de Paula | vínculo de usina pendente, conferência das 7h30, resumo da autoleitura |
-| `resp_alertas` | Vitor | vencimento de plano |
+| `resp_posvenda` | Lívia de Paula | 17 tipos de aviso: conferência das 7h30, pendências das 8h, obras sem usina, régua das 11h, mensagens da IA para aprovar, resumo do mês, autoleitura, aniversário, usinas para olhar, mensagem que não chegou, cliente esperando há 2 h, indicação, "pediu para sair?", número desconhecido no privado, nota baixa, transcrição parada e tarifa |
+| `resp_alertas` | Vitor | obras há 30 dias ou mais (8h, todo dia), vencimento de plano, transcrição parada |
 
 `definir_responsavel(equipe, funcao)` troca a pessoa (`is_admin()`), e
 `get_responsavel_posvenda()` diz quem são os dois. A tela é **👥 Equipe ›
@@ -1167,6 +1170,21 @@ Responsáveis**, no painel (02/12, item 11).
 entra no grupo novo) leem `resp_posvenda` e `resp_alertas`. As chaves de número
 (`alerta_destinos`, `alerta_credito_destinos` e `grupo_fixos`) ficaram só de reserva,
 para quando ninguém estiver no papel. Quem recebia não mudou.
+
+⚠️ **O papel da pessoa (`equipe.papel`) não escolhe aviso nenhum** (levantado em 02/12, nas
+~50 funções). Quem recebe sai das marcas `resp_posvenda` e `resp_alertas`, do vendedor da obra
+(o aviso de 1 h da escada e a indicação nova) ou da equipe de campo da obra (no grupo dela).
+Financeiro e engenharia não recebem nada. O cadastro também não bate com quem faz o quê: a
+Lívia está como "Engenharia" e é a pós-venda, e a Ana Claudia está como "Vendedor" e entra no
+sistema com o nível "financeiro". E o "Falar no WhatsApp" do `cliente.html` e do `nps.html` tem
+o celular da Lívia escrito no código, não segue o papel. A revisão, com as 7 decisões do Vitor
+e as 5 correções que esperam o ok dele, está em
+https://claude.ai/artifact/14aH4BeZm52NSuRxk62zf8 (§10).
+
+**O grupo do pós-venda** ("Polaris - Pós venda", criado pelo Vitor em 02/12) está em
+`config.posvenda_grupo_id` e ainda não recebe nada: o número da Isabela não está nele.
+Quem está no grupo se confere sem gravar nada, pelo `resolver-grupos-lote` com
+`{convite, membros: true}`.
 
 **Uma pessoa, mais de um número** (14/10). `equipe.telefones_extra` guarda os
 outros números de quem escreve nos grupos — hoje o Jefferson (…1313 no
@@ -1674,6 +1692,7 @@ Prefira criar parâmetro a chumbar número no código.
 | `usina_conferir_pedido_em` | carimbo | o último "Conferir agora" pedido pela tela; segura o segundo pedido por 2 minutos (02/12) |
 | `privado_ativo` · `privado_desconhecido_aviso` · `privado_aviso_max_dia` | 1 · 1 · 10 | o webhook lê o privado da Isabela · avisa a pós-venda de número desconhecido · no máximo esse tanto de avisos por dia (02/12) |
 | `atendimento_sugestao_ativa` · `atendimento_sugestao_modelo` | 1 · o maior modelo | a sugestão de resposta junto do aviso da escada; o modelo é separado do `ia_modelo` da triagem (02/12) |
+| `posvenda_grupo_id` | o grupo "Polaris - Pós venda" | o grupo interno da pós-venda (02/12). Nenhuma função lê ainda: falta a Isabela entrar no grupo e as decisões do §10 |
 
 ⚠️ A `config` tem RLS: a tela só enxerga `agenda_token`, `grupo_fixos`,
 `iptu_envio_ativo` e `provisao_posvenda_desde`. Chave nova que a tela
@@ -3545,12 +3564,16 @@ Conferido no banco em **22/09/2026**.
       manutenção (sem contrato, aberta em 13/11 para 18/11) tinha virado um cadastro à
       parte, porque o telefone é outro; o Vitor confirmou que *"é a mesma obra do Edilson
       3344"*, e ficou um cadastro só (`migrations/2026-12-02_edilson_cadastro_unico.sql`;
-      107 clientes). O card da manutenção continua na etapa 1, "Agendada" para 18/11:
-      concluir ou cancelar é da equipe.
-- [ ] **EDILSON CAVASSANA (3344): o relatório do instalador nunca saiu.** Instalada em
-      12/11 e ativa desde 16/11, sem relatório e sem o OK do termo. A CJP foi cobrada as
-      duas vezes que a cobrança automática faz (a última em 13/11), e depois disso ninguém
-      cobra. Sem o relatório, o cliente não recebe o link nem o pedido do OK.
+      107 clientes). O card da manutenção foi cancelado na mesma noite, a pedido do Vitor
+      (item abaixo).
+- [x] **EDILSON CAVASSANA (3344): o relatório do instalador não vai existir** (Vitor,
+      02/12: a CJP mandou as fotos pelo WhatsApp, e elas estão nos arquivos da empresa). A
+      obra está ativa desde 16/11. A cobrança das fotos já tinha feito os 2 avisos, o último
+      em 14/11, e nada mais cobra. O cliente não recebe o link do relatório nem o pedido do
+      OK do termo. O card de manutenção "EDILSON CAVASANA", da mesma obra, foi
+      **cancelado** às 20h38 de 02/12, a pedido do Vitor (*"pode desconsiderar"*;
+      `migrations/2026-12-02_edilson_manutencao_cancelada.sql`). Ele saiu do quadro, da
+      agenda e da cobrança, o link da CJP para ele deixou de valer, e o histórico ficou.
 - [ ] **Alessandro (4865) tem uma usina de 2024 no SolarView** (7,7 kWp, id 960238,
       Araçatuba), além da que instalamos em outubro (986525, ligada em 02/12). Ela entra
       como do cliente (`obra_usina.papel = 'herdada'` ou `'expansao'`)? Se foi nossa, de
@@ -3569,6 +3592,33 @@ Conferido no banco em **22/09/2026**.
       estava antes da compra, então ainda não houve recusa de verdade nem envio anotado
       sozinho. Conferir na primeira obra nova que entrar em "Aprovação na
       Concessionária": o `projeto_enviado_em` e o selo do cartão.
+- [ ] **Grupo do pós-venda e revisão de quem recebe o quê: esperando o Vitor** (02/12,
+      https://claude.ai/artifact/14aH4BeZm52NSuRxk62zf8). O grupo "Polaris - Pós venda" foi
+      criado pelo Vitor e já está em `config.posvenda_grupo_id`. Tem 4 pessoas: Lívia, Vitor
+      (administrador), Ana Claudia e um número fora do cadastro (final 3075). **O número da
+      Isabela não está no grupo**, e sem ele nada sai lá. A divisão aprovada: primeiro os
+      avisos fixos do dia (7h30, 8h, 10h40 e 11h) durante uma semana, depois o resto, com
+      menção à Lívia; o aviso de 1 h ao vendedor fica no privado; cada tipo com chave
+      grupo, privado ou os dois. As 7 decisões da página:
+      1. pôr a Isabela no grupo;
+      2. quem é o …3075;
+      3. a Ana fica no grupo? A segunda fase leva "cliente sem resposta do vendedor" e nota
+         baixa com reclamação da venda;
+      4. Lívia em "Pós-venda" e um papel "Financeiro" para a Ana (o check de `equipe.papel`
+         ainda não tem "Financeiro");
+      5. avisos para o financeiro e a engenharia, que hoje não recebem nada;
+      6. grupo para as equipes Bruno GGX e Guilherme Carvalho, ou marcar como inativas;
+      7. o "Falar no WhatsApp" das páginas do cliente seguir o papel.
+
+      Também esperam o ok do Vitor 5 correções que não mudam quem recebe o quê:
+      - a nota que a IA lê com confiança abaixo de 7 se perde: o `nps-resposta` devolve
+        `avisar_equipe` e não avisa ninguém;
+      - o texto do "Criar grupo" diz que entram "engenharia + pós-venda", e entram o
+        vendedor e os dois papéis;
+      - a tela Responsáveis lista 7 dos 17 avisos;
+      - a recusa para obra cancelada só existe no painel; o `notificar-grupo` não confere
+        `cancelada_em`, então o `posvenda.html` e o `relatorio.html` passam;
+      - a `enviar-os`, sem chamador, entra na lista de funções para apagar.
 - [ ] **Visita técnica do vendedor: esperando as quatro decisões do Vitor** (proposta
       de 02/12, https://claude.ai/artifact/24qqAvSPN4DKDpwTPNqbXH). É o começo do
       comercial: a visita vira uma oportunidade antes da venda, com 8 fotos guiadas
