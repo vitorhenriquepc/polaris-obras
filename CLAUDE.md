@@ -3756,9 +3756,20 @@ Conferido no banco em **22/09/2026**.
       `webhook-teste-deploy`, `lembrete-google`, `agendamento-aviso`, `classificar-ia` e
       `enviar-os`. Reconferido em 03/12: nenhuma tem cron nem chamada das telas ou do
       repositório. Apagar é com quem tem o painel (armadilha 34).
+- [ ] **Mapa do comercial no Ploomes** (pedido do Vitor, 04/12). O comercial vive no
+      Ploomes, e nada dele está no nosso sistema (nenhuma menção no repositório). O Vitor
+      vai rodar no Cowork um prompt que lê o Ploomes pelo Chrome, **sem mudar nada e sem
+      chave de API**, e conta tudo nos últimos 12 meses (dez/2025 a nov/2026): funis e
+      etapas, campos e quanto são preenchidos, proposta, produtos, atividades e visita
+      técnica, perdas e origens, automações e integrações, financiamento e comissão. Também
+      faz o de-para com os campos do card da obra. Esperando o `mapa-ploomes-comercial.md`,
+      o `campos.csv` e o `etapas.csv`. Esses arquivos **não entram no repositório**, que é
+      público: têm taxa de ganho e faturamento. As planilhas exportadas do Ploomes têm dado
+      de cliente e ficam no computador do Vitor. Com o mapa, o próximo passo é a proposta do
+      módulo comercial, junto com a visita técnica que está em espera.
 
 Próximos módulos: garantia e nota fiscal · tela de indicação com o funil novo ·
-comercial (só depois do financeiro confiável).
+comercial (o mapa do Ploomes está a caminho; ver acima).
 
 ---
 
