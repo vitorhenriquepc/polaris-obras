@@ -3707,8 +3707,9 @@ Conferido no banco em **22/09/2026**.
       - a recusa para obra cancelada só existe no painel; o `notificar-grupo` não confere
         `cancelada_em`, então o `posvenda.html` e o `relatorio.html` passam;
       - a `enviar-os`, sem chamador, entra na lista de funções para apagar.
-- [ ] **Visita técnica do vendedor: esperando as quatro decisões do Vitor** (proposta
-      de 02/12, https://claude.ai/artifact/24qqAvSPN4DKDpwTPNqbXH). É o começo do
+- [ ] **Visita técnica do vendedor: em espera** (Vitor, 04/12: *"por enquanto seguramos
+      esse projeto"*). A proposta de 02/12 (https://claude.ai/artifact/24qqAvSPN4DKDpwTPNqbXH)
+      fica como está, com as quatro decisões em aberto, e nada foi construído. É o começo do
       comercial: a visita vira uma oportunidade antes da venda, com 8 fotos guiadas
       obrigatórias, e o card da obra nasce dela. Quem instala vê as fotos no link da obra.
 - [ ] **Conferir o `via_api` nas primeiras mensagens nossas** (02/12): a Z-API não
