@@ -1562,7 +1562,7 @@ const o=getObra(id);
 if(!o||o.etapa_numero===n) return;
 await mudarEtapa(id,n);
 }
-let travaEdit=null, CPFL_ANTES=null, DTI_ANTES=null;
+let CPFL_ANTES=null;
 function fmtD(d){ if(!d) return ''; const x=parseDate(d); if(!x) return '';
   return String(x.getDate()).padStart(2,'0')+'/'+String(x.getMonth()+1).padStart(2,'0'); }
 function prazoHtml(o){
@@ -1826,24 +1826,9 @@ async function avisarCpfl(id, manual){
     +(d.instalacao_pendente?' · pedida antes da instalação'+(d.etapa<ETAPA_VISTORIA?', a obra segue na Execução':''):''), 4500);
   return true;
 }
-function travaBotoes(o){
-  travaEdit = o.trava||'';
-  CPFL_ANTES = o.cpfl_solicitado_em||null;
-  DTI_ANTES = o.data_instalacao||null;
-  let h=`<button type="button" class="tbtn livre ${!travaEdit?'on':''}" onclick="setTravaEdit('')">✅ Nada travando</button>`;
-  for(const t of TRAVAS){
-    h+=`<button type="button" class="tbtn ${travaEdit===t.codigo?'on':''}" onclick="setTravaEdit('${t.codigo}')">${t.icone||''} ${esc(t.nome.replace('Aguardando ',''))}</button>`;
-  }
-  return h;
-}
-function setTravaEdit(cod){
-  travaEdit=cod;
-  const el=document.getElementById('travaSel'); if(!el) return;
-  el.querySelectorAll('.tbtn').forEach((b,i)=>{
-    const alvo = i===0 ? '' : (TRAVAS[i-1]||{}).codigo;
-    b.classList.toggle('on', alvo===cod);
-  });
-}
+/* "O que está travando esta obra?" saiu do card em 04/12 (Vitor: "não estamos utilizando";
+   as 3 travas da história são da 4686, de 27/07 a 09/09). O card não grava mais trava nem
+   trava_obs. A tarja e o filtro "Travadas" ficam: só aparecem se alguma obra tiver trava. */
 function tarjaTrava(o){
   if(!o.trava) return '';
   const t=travaInfo(o.trava); if(!t) return '';
@@ -2742,7 +2727,6 @@ function buscarCadastrado(){
   set('f_pot',c.potencia_kwp!=null?String(c.potencia_kwp).replace('.',','):'');
   set('f_qtm',c.qtd_modulos); set('f_grp',c.whatsapp_grupo_id);
   set('f_km',c.distancia_km); set('f_cidade',c.cidade); set('f_valor',c.valor_projeto);
-  set('f_conc',c.concessionaria);
   set('f_mdm',c.modelo_modulo); set('f_inv',c.inversor_descricao); ftAtualiza();
   const sel=(id,v)=>{const e=document.getElementById(id); if(e&&v) e.value=v;};
   sel('f_org',c.origem_lead); sel('f_tel2',c.tipo_telhado);
@@ -2907,11 +2891,6 @@ ${o.trilha==='manutencao'?`
 <div class="fld"><label>Quem instalou o sistema (se foi outra empresa)</label>
 <input id="f_sisorig" value="${esc(o.sistema_origem||'')}" placeholder="Nome da empresa, ou 'não sabe'"></div>
 `:''}
-${ehMan?'':`
-<div class="fld"><label>O que está travando esta obra?</label>
-<div class="travasel" id="travaSel">${travaBotoes(o)}</div>
-<input id="f_travaobs" value="${esc(o.trava_obs||'')}" placeholder="Observação (opcional): protocolo, nome do contato..." style="margin-top:7px">
-</div>`}
 ${(!temVistoria(o) || (o.etapa_numero||0) < ETAPA_MOSTRA_VISTORIA)?'':`
 <div class="fld" ${o.etapa_numero>=8?'style="opacity:.55"':''}><label>Vistoria da concessionária solicitada em ${o.etapa_numero>=8?'<span style="color:#58b868;font-weight:700">· sistema já ativo</span>':''}</label>
 <div class="grid2" style="gap:8px">
@@ -2941,7 +2920,7 @@ ${ehMan?'':`
 </div>
 </div></details>`}
 <details class="bloco" ${o.data_instalacao||o.entrega_material_em?'open':''}>
-<summary>📅 Agenda e equipe ${o.data_instalacao||o.instalador_id||o.entrega_material_em?'<span class="pt"></span>':''}<span class="qt">${ehMan?4:8} campos</span><span class="seta">▶</span></summary>
+<summary>📅 Agenda e equipe ${o.data_instalacao||o.instalador_id||o.entrega_material_em?'<span class="pt"></span>':''}<span class="qt">${ehMan?4:7} campos</span><span class="seta">▶</span></summary>
 <div class="blocoIn">
 <div class="grid2">
 <div class="fld"><label>${o.trilha==='manutencao'?'Início do atendimento 📣':'Data instalação (agenda)'}</label><input id="f_dti" type="date" value="${o.data_instalacao||''}" onchange="calcDias()"></div>
@@ -2953,9 +2932,7 @@ ${ehMan?'':`
 ${ehMan?'':`
 <div class="grid2">
 <div class="fld"><label>📦 Entrega do material</label><input id="f_entmat" type="date" value="${o.entrega_material_em||''}"></div>
-<div class="fld"><label>De quem vem / o que vem</label><input id="f_entobs" value="${esc(o.entrega_material_obs||'')}" maxlength="160" placeholder="Ex.: distribuidora, módulos e inversor"></div>
 </div>
-<div class="flddica" style="margin:-4px 0 10px">Aparece na agenda do escritório no dia da entrega e no cartão do quadro. Ninguém é avisado.</div>
 <div class="grid2">
 <div class="fld"><label>Data fechamento</label><input id="f_dtf" type="date" value="${o.data_fechamento||''}"></div>
 <div class="fld"><label>Data conclusão</label><input id="f_dtc" type="date" value="${o.data_conclusao||''}"></div>
@@ -2963,7 +2940,7 @@ ${ehMan?'':`
 <div class="fld"><label>ID do grupo WhatsApp</label><input id="f_grp" value="${esc(o.whatsapp_grupo_id||'')}" placeholder="cole se o grupo já existe"></div>
 </div></details>
 <details class="bloco">
-<summary>📍 Local e projeto ${o.cidade||o.endereco||o.tipo_telhado?'<span class="pt"></span>':''}<span class="qt">${ehMan?7:8} campos</span><span class="seta">▶</span></summary>
+<summary>📍 Local e projeto ${o.cidade||o.endereco||o.tipo_telhado?'<span class="pt"></span>':''}<span class="qt">${ehMan?6:7} campos</span><span class="seta">▶</span></summary>
 <div class="blocoIn">
 <div class="fld"><label>Tipo de projeto</label><select id="f_trilha" onchange="trocarTrilha(this.value)">${trOpts}</select></div>
 <div class="grid2">
@@ -2977,13 +2954,6 @@ ${ehMan?'':`
 <div class="fld"><label>Distância até a obra (km)</label><input id="f_km" type="number" inputmode="decimal" step="0.1" min="0" value="${o.distancia_km!=null?o.distancia_km:''}" placeholder="35">
 <div class="flddica">Obra na própria cidade: escreva <b>0</b>. Zero é resposta; em branco é pendência.</div></div>
 </div>
-<div class="fld"><label>Concessionária de energia</label>
-<input id="f_conc" list="listaConc" value="${esc(o.concessionaria||'')}" placeholder="CPFL">
-<datalist id="listaConc">
-<option value="CPFL"><option value="Elektro"><option value="Energisa"><option value="EDP">
-<option value="Enel"><option value="CEMIG"><option value="Copel"><option value="RGE">
-<option value="Neoenergia"><option value="Equatorial"><option value="Light"><option value="Celesc">
-</datalist></div>
 <div class="fld"><label>Endereço da obra</label><input id="f_end" value="${esc(o.endereco||'')}" placeholder="Rua, número, bairro, cidade - SP"></div>
 ${ehMan?'':`
 <div class="fld"><label>Incluso no serviço</label><div style="display:flex;gap:14px;padding:11px 2px">
@@ -3098,25 +3068,16 @@ data_conclusao: vOuMantem('f_dtc','data_conclusao')
 observacoes:document.getElementById('f_obs').value.trim()||null,
 vendedor_id:document.getElementById('f_vend').value||null,
 origem_lead:document.getElementById('f_org').value||null,
-concessionaria:(document.getElementById('f_conc')||{}).value||null,
 valor_projeto:parseFloat((document.getElementById('f_valor')||{}).value)||null,
 tipo_manutencao:(document.getElementById('f_tipoman')||{}).value||null,
 motivo_manutencao:((document.getElementById('f_motman')||{}).value||'').trim()||null,
 cliente_externo:((document.getElementById('f_ext')||{}).value==='1'),
 sistema_origem:(document.getElementById('f_sisorig')||{}).value||null,
-trava: document.getElementById('travaSel') ? (travaEdit||null)
-                                          : (_oA?(_oA.trava||null):null),
 cpfl_solicitado_em:vOuMantem('f_cpfl','cpfl_solicitado_em'),
-trava_obs: document.getElementById('travaSel')
-             ? (travaEdit?((document.getElementById('f_travaobs')||{}).value||null):null)
-             : (_oA?(_oA.trava_obs||null):null),
 distancia_km:kmDoCampo(),
 data_instalacao:document.getElementById('f_dti').value||null,
 data_fim:(document.getElementById('f_dfim')||{}).value||null,
 entrega_material_em:vOuMantem('f_entmat','entrega_material_em'),
-entrega_material_obs: document.getElementById('f_entobs')
-  ? ((document.getElementById('f_entobs').value||'').trim()||null)
-  : (_oA?(_oA.entrega_material_obs||null):null),
 instalador_id:document.getElementById('f_inst').value||null,
 autoconsumo_remoto: document.getElementById('f_remoto')
   ? (document.getElementById('f_remoto').value==='1') : !!(_oA&&_oA.autoconsumo_remoto),

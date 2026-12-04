@@ -160,6 +160,17 @@ equipe só o link do checklist (se o relatório ainda não foi enviado). Data fo
 de 2020 a 3 anos à frente é recusada na tela e no banco (`trava_datas_obra`,
 armadilha 38).
 
+**O card não tem mais a concessionária** (Vitor, 04/12: *"esse dado não utiliza muito, pode
+tirar"* e *"não precisa deixar padrão CPFL, não estou utilizando essa informação"*). O painel
+parou de mandar o campo: a obra que já existe guarda o que tinha, e a obra nova nasce em
+branco. ⚠️ O nome vai no texto ao cliente (*"já pedimos a vistoria da CPFL"*). Em branco, as
+mensagens dizem *"concessionária de energia"* (`cpfl_texto`, `nome_concessionaria`,
+`regua_texto`, o `nomeConc` do painel e o `foto-obra`), e o quadro, a agenda e a
+`atendimento_fatos` mostram CPFL. Em 04/12, 108 obras tinham CPFL e uma tinha Enel (a 5109,
+de São Paulo); 19 estavam em branco. Um padrão `'CPFL'` na coluna valeu das 10h49 às 12h28
+de 04/12 e foi desfeito a pedido do Vitor (`migrations/2026-12-04_concessionaria_padrao_cpfl.sql`
+e `..._sem_padrao.sql`); nenhuma obra nasceu dele.
+
 ### O quadro na ordem da data e a vistoria na agenda do escritório
 Decisão do Vitor em 29/10 (propostas 1, 2 e 3 da página "Agenda e prioridade
 das obras"); no ar em 30/10 às 18h20 (#60). Até então toda coluna do kanban seguia os dias desde o fechamento,
@@ -272,9 +283,12 @@ depois da aprovação** da concessionária. "Fast Track" é o art. 73-A, III da 
   01/12"* ou *"❔ Fast Track? falta a potência"*. A lista (Cartões) mostra o mesmo.
 
 Medido em 02/12, na trilha padrão: 78 obras são Fast Track, 12 não e 5 ficam em aberto.
-Nenhuma estava antes da compra, então a trava começa a valer nas obras novas. A trava
-"aguardando concessionária" do card continua como era: o Vitor disse que nunca a usaram
-(*"bem raro"*), e nada a liga ao Fast Track.
+Nenhuma estava antes da compra, então a trava começa a valer nas obras novas. O bloco
+**"O que está travando esta obra?"** do card (a trava "aguardando concessionária" e as
+outras) **saiu em 04/12** (Vitor: *"não estamos utilizando"*). As 3 travas da história são
+da 4686, de 27/07 a 09/09, e nenhuma obra estava travada. O card não grava mais `trava` nem
+`trava_obs`. As colunas e o `travas_historico` ficam, e a tarja e o chip "Travadas" só
+aparecem se alguma obra tiver trava. Nada a ligava ao Fast Track.
 
 ⚠️ Coluna calculada ainda não existe no `NEW` de um gatilho `BEFORE`: o `trg_trava_compra`
 refaz a conta da descrição. E, se a leitura da descrição mudar, as colunas calculadas das
@@ -1195,8 +1209,8 @@ das 8h (`alerta-pendencias`), as obras sem usina no monitoramento das 10h40
 envio ao grupo falha, o aviso vai no privado, como antes. O código é o `avisar_equipe.ts`, o
 **mesmo arquivo** nas quatro funções: mudou um, copie para os outros. A menção segue a Z-API
 ("Mencionar membro"): `@<número>` no texto e `mentioned: [<número>]` no corpo. O aviso de 1 h
-ao vendedor e os outros 13 avisos da pós-venda continuam no privado. ⚠️ O número de final
-0335 continua no grupo sem cadastro: ele lê esses avisos.
+ao vendedor e os outros 13 avisos da pós-venda continuam no privado. O número de final 0335,
+que está no grupo sem cadastro e lê esses avisos, é da empresa (Vitor, 04/12).
 
 **Uma automação de fora também fala com o cliente pelo número da Isabela** (achado em 03/12). Às 7h01, a
 Rosilei (4373) recebeu no WhatsApp pessoal duas mensagens que não saíram do nosso sistema:
@@ -1511,9 +1525,11 @@ Pedidos novos do mesmo dia (Vitor):
 - **A agenda abre direto.** No painel, o 📅 mostra **"Abrir ↗"** ao lado do **"📋
   Copiar link"**, na agenda geral e na de cada equipe. A equipe sem link ganha um na
   hora e a aba abre já com ele.
-- **Entrega do material na agenda.** `obras.entrega_material_em` e
-  `entrega_material_obs` (até 160 caracteres) ficam no bloco "Agenda e equipe" do card
-  (não aparecem na manutenção). O cartão do quadro e a lista mostram *"📦 Entrega
+- **Entrega do material na agenda.** `obras.entrega_material_em` fica no bloco "Agenda e
+  equipe" do card (não aparece na manutenção). O campo "De quem vem / o que vem"
+  (`entrega_material_obs`) e o texto de ajuda **saíram do card em 04/12** (Vitor: *"tira esse
+  texto de baixo e de quem vem o material"*). A coluna ficou, vazia em todas as obras; a
+  agenda e o quadro ainda a mostram se um dia tiver texto. O cartão do quadro e a lista mostram *"📦 Entrega
   05/12"* até a obra chegar à Execução. Quando a data passa, o selo fica amarelo:
   *"Entrega era 01/12 · chegou?"*. A agenda geral mostra a entrega no dia, em roxo, e a
   de cada equipe não mostra. Ninguém é avisado. A data passa pela trava de datas
@@ -3135,10 +3151,13 @@ Conferido no banco em **22/09/2026**.
 - [ ] **Resumo do mês para todos: ver a primeira leva** (no ar em 02/12, §4). **Entraram
       64** resumos de novembro às 9h de 03/12, como na simulação (eram 60 até as quatro
       usinas da armadilha 53 voltarem a ser lidas), 11 com dias sem internet, para sair às
-      9h de 07/12. Às 10h50 nenhum estava aprovado. Ficam fora o UNI AUTO POSTO (número da fazenda),
-      LUCINEI e SOLANGE (paradas) e o Renato e o João Rillo (saíram das mensagens). Antes
-      de aprovar os 7 que pararam juntos em 25/11 (item "Sete usinas", abaixo), confirmar
-      com um deles o que aconteceu: o texto diz que a usina ficou desconectada do Wi-Fi.
+      9h de 07/12. Ficam fora o UNI AUTO POSTO (número da fazenda), LUCINEI e SOLANGE
+      (paradas) e o Renato e o João Rillo (saíram das mensagens). **O Vitor aprovou os 64 em
+      04/12, das 9h07 às 9h09**, inclusive os 7 das usinas paradas desde 25/11 (era falta de
+      Wi-Fi, item "Sete usinas" abaixo: o texto diz que a usina ficou desconectada do Wi-Fi,
+      e bate). O envio manda o texto guardado, sem refazer; às 10h20 de 04/12 os 64 batiam
+      byte a byte com o `resumo_mensal_obra`. Uma conferência está marcada para 07/12 às 8h30:
+      se uma usina voltou e devolveu os dias, o texto dela muda, e ele volta para aprovação.
       Em 07/12, conferir as levas (9h00 a 9h50) e a cópia de cada um voltando do grupo.
 - [x] **Saúde da usina: no ar desde 28/09** (PR #39). Arquivo publicado baixado,
       idêntico ao repositório, sintaxe validada e o teste do Chromium repetido
@@ -3587,27 +3606,18 @@ Conferido no banco em **22/09/2026**.
       Às 13h38 o Vitor passou quatro obras para a etapa 8, e a cópia das mensagens
       voltou em segundos (200). Depois disso as mensagens dos clientes voltaram a
       entrar. O número da Isabela estava conectado (`connected` e `smartphoneConnected`).
-- [ ] **Sete usinas sem comunicar desde 25/11:** ENI e SANDRA (Bilac), LUZIA
-      (Araçatuba) e as quatro do Sabino (PONCIANO, OLIONI, EDVALDO e Ismael). Levantado
-      em 02/12: as sete geraram normal em 24/11 e não mandam nada desde 25/11 (zeros de
-      `datalogger offline`, "não medi", armadilha 5). Em 25/11 houve temporal na região:
-      de 18,8 a 20,5 mm no ponto do Sabino, 15,1 em Araçatuba e 7,3 em Bilac; no Sabino
-      caíram as quatro. São cinco Huawei e duas Sungrow, e das ~35 Huawei só essas cinco
-      caíram: não é a plataforma. O mais provável é a falta de luz ou o temporal terem
-      derrubado o roteador ou o dongle, que não voltou sozinho. É palpite: falta
-      confirmar com um cliente. Seguiam sem comunicar na leitura das 16h15 de 02/12, sem
-      "dado de hoje" chegando.
+- [ ] **Sete usinas sem comunicar desde 25/11: era falta de Wi-Fi** (Vitor, 04/12; a equipe
+      anotou a causa nas 7 no mesmo dia, *"perdeu a conexão do wifi"*). São ENI e SANDRA
+      (Bilac), LUZIA (Araçatuba) e as quatro do Sabino (PONCIANO, OLIONI, EDVALDO e Ismael).
+      Geraram normal em 24/11 e não mandam nada desde 25/11 (zeros de `datalogger offline`,
+      "não medi", armadilha 5), dia de temporal na região: de 18,8 a 20,5 mm no ponto do
+      Sabino, 15,1 em Araçatuba e 7,3 em Bilac. Seguiam sem comunicar às 10h de 04/12.
       ⚠️ O sistema conta a queda a partir da primeira leitura depois do bloqueio (02/12,
-      13h15), não de 25/11. Pela regra das 48 h, o aviso de internet da IA só seria
-      escrito em **07/12 às 10h20**, o mesmo dia em que o resumo (que já fala dos dias
-      sem internet) sai às 9h.
-      **Recomendação:** falar com eles em 03/12 — ligar para um do Sabino e um de Bilac:
-      faltou luz em 25/11? o inversor está aceso? o Wi-Fi de casa funciona? —, orientar a
-      religar o roteador e o dongle e, se não voltar, fazer uma viagem só: Promissão
-      (JACIR, sem comunicar desde 12/11) fica no caminho do Sabino. Se voltarem antes de
-      07/12, o inversor pode devolver os dias guardados (foi assim com o JOAO JOSE em
-      24/09), e aí o texto do resumo desses 7 tem de ser refeito antes de aprovar. Em
-      07/12, recusar o aviso de internet de quem a equipe já procurou.
+      13h15), não de 25/11: pela regra das 48 h, o aviso de internet da IA é escrito em
+      **07/12 às 10h20** e espera aprovação. Recusar o de quem a equipe já procurou. Se
+      voltarem antes das 9h de 07/12, o inversor pode devolver os dias guardados (foi assim
+      com o JOAO JOSE em 24/09) e o texto do resumo muda: é o que a conferência das 8h30
+      pega (item "Resumo do mês para todos", acima).
 - [ ] **Régua espaçada:** `regua_por_dia` está em 6 desde 02/12 (eram 19 mensagens
       represadas). A volta para 15 está agendada para 09/12.
 - [x] ~~**Avisos da equipe de 02/12 cedo**~~ (conferência, pendências, prazos e cobrança
@@ -3655,9 +3665,11 @@ Conferido no banco em **22/09/2026**.
       `migrations/2026-12-02_edilson_manutencao_cancelada.sql`). Ele saiu do quadro, da
       agenda e da cobrança, o link da CJP para ele deixou de valer, e o histórico ficou.
 - [ ] **Alessandro (4865) tem uma usina de 2024 no SolarView** (7,7 kWp, id 960238,
-      Araçatuba), além da que instalamos em outubro (986525, ligada em 02/12). Ela entra
-      como do cliente (`obra_usina.papel = 'herdada'` ou `'expansao'`)? Se foi nossa, de
-      que obra? E, no SolarView, a cidade da usina nova está "Taboão da Serra".
+      Araçatuba), além da que instalamos em outubro (986525, ligada em 02/12). **É dele**
+      (Vitor, 04/12). Falta saber quem a instalou: outra empresa (`obra_usina.papel =
+      'herdada'`) ou a Polaris (o sistema não tem outra obra dele). Ligar depois do resumo de
+      07/12, que foi aprovado sem ela: ligar antes muda o texto. E, no SolarView, a cidade da
+      usina nova está "Taboão da Serra".
 - [x] **Coordenada da cidade para o OLIONI (Sabino) e o RODRIGO (Bilac)** (02/12). Os dois
       estavam sem coordenada nenhuma e caíam no ponto de Araçatuba. Agora usam a média
       das vizinhas da mesma cidade
@@ -3677,7 +3689,7 @@ Conferido no banco em **22/09/2026**.
       03/12 às 10h52** (Vitor: *"liga tudo"*): os avisos das 7h30, 8h, 10h40 e 11h vão ao
       grupo com menção à Lívia (§4, "Quem recebe o quê"). Conferir na primeira semana se a
       menção aparece e se algum caiu no privado (o retorno de cada função diz o canal, em
-      `net._http_response`). O Vitor ligou sem dizer quem é o final 0335, que segue no grupo.
+      `net._http_response`). O final 0335, que segue no grupo, é da empresa (Vitor, 04/12).
       O grupo "Polaris - Pós venda" foi
       criado pelo Vitor e já está em `config.posvenda_grupo_id`. Às 23h27 de 02/12 tinha 5
       pessoas: Lívia, Vitor (administrador), Ana Claudia, a Isabela e um número fora do
@@ -3689,7 +3701,7 @@ Conferido no banco em **22/09/2026**.
       fica no privado; cada tipo com chave grupo, privado ou os dois. As 7 decisões da
       página:
       1. ~~pôr a Isabela no grupo~~: ela já estava;
-      2. quem é o …0335 (o …3075 era a Isabela);
+      2. ~~quem é o …0335~~: é da empresa (o …3075 era a Isabela);
       3. a Ana fica no grupo? A segunda fase leva "cliente sem resposta do vendedor" e nota
          baixa com reclamação da venda;
       4. Lívia em "Pós-venda" e um papel "Financeiro" para a Ana (o check de `equipe.papel`
@@ -3707,8 +3719,9 @@ Conferido no banco em **22/09/2026**.
       - a recusa para obra cancelada só existe no painel; o `notificar-grupo` não confere
         `cancelada_em`, então o `posvenda.html` e o `relatorio.html` passam;
       - a `enviar-os`, sem chamador, entra na lista de funções para apagar.
-- [ ] **Visita técnica do vendedor: esperando as quatro decisões do Vitor** (proposta
-      de 02/12, https://claude.ai/artifact/24qqAvSPN4DKDpwTPNqbXH). É o começo do
+- [ ] **Visita técnica do vendedor: em espera** (Vitor, 04/12: *"por enquanto seguramos
+      esse projeto"*). A proposta de 02/12 (https://claude.ai/artifact/24qqAvSPN4DKDpwTPNqbXH)
+      fica como está, com as quatro decisões em aberto, e nada foi construído. É o começo do
       comercial: a visita vira uma oportunidade antes da venda, com 8 fotos guiadas
       obrigatórias, e o card da obra nasce dela. Quem instala vê as fotos no link da obra.
 - [ ] **Conferir o `via_api` nas primeiras mensagens nossas** (02/12): a Z-API não
@@ -3728,9 +3741,12 @@ Conferido no banco em **22/09/2026**.
       (regra 3.5).
 - [ ] **Automação de fora mandando mensagem ao cliente pelo número da Isabela: achar a
       origem** (03/12; §4, "Quem recebe o quê"). O texto cita o Solarz, mas o Vitor não tem
-      automação no SolarZ, só no SolarView. Achando: manter e só registrar, ou desligar. A régua tem para a Rosilei (4373) o `d180_manutencao`, sobre o
-      mesmo assunto: não saía em 03/12 (6 por dia, ela era a 15ª). Recomendação: segurar
-      até alguém responder o Lourival.
+      automação no SolarZ, só no SolarView. Achando: manter e só registrar, ou desligar. A
+      régua tem para a Rosilei (4373) o `d180_manutencao`, sobre o mesmo assunto: não saiu
+      em 03/12 (6 por dia, ela era a 15ª) e, na fila de 04/12, sai em 07/12 às 17h.
+      **A manutenção é cobrada: R$ 30 por placa** (Vitor, 04/12). Não existem as duas
+      manutenções sem custo que o Lourival ouviu; os R$ 360 que a Lívia passou são as 12
+      placas da Rosilei.
 - [ ] **O vigia dos crons: conferir a primeira semana** (03/12, armadilha 55).
       `select job, resultado, count(*) from cron_chamada group by 1, 2` não pode ter
       `desistiu` nem `sem_registro` sem explicação. Até 10h55 de 03/12 eram 8 chamadas
@@ -3740,9 +3756,20 @@ Conferido no banco em **22/09/2026**.
       `webhook-teste-deploy`, `lembrete-google`, `agendamento-aviso`, `classificar-ia` e
       `enviar-os`. Reconferido em 03/12: nenhuma tem cron nem chamada das telas ou do
       repositório. Apagar é com quem tem o painel (armadilha 34).
+- [ ] **Mapa do comercial no Ploomes** (pedido do Vitor, 04/12). O comercial vive no
+      Ploomes, e nada dele está no nosso sistema (nenhuma menção no repositório). O Vitor
+      vai rodar no Cowork um prompt que lê o Ploomes pelo Chrome, **sem mudar nada e sem
+      chave de API**, e conta tudo nos últimos 12 meses (dez/2025 a nov/2026): funis e
+      etapas, campos e quanto são preenchidos, proposta, produtos, atividades e visita
+      técnica, perdas e origens, automações e integrações, financiamento e comissão. Também
+      faz o de-para com os campos do card da obra. Esperando o `mapa-ploomes-comercial.md`,
+      o `campos.csv` e o `etapas.csv`. Esses arquivos **não entram no repositório**, que é
+      público: têm taxa de ganho e faturamento. As planilhas exportadas do Ploomes têm dado
+      de cliente e ficam no computador do Vitor. Com o mapa, o próximo passo é a proposta do
+      módulo comercial, junto com a visita técnica que está em espera.
 
 Próximos módulos: garantia e nota fiscal · tela de indicação com o funil novo ·
-comercial (só depois do financeiro confiável).
+comercial (o mapa do Ploomes está a caminho; ver acima).
 
 ---
 
