@@ -160,6 +160,16 @@ equipe só o link do checklist (se o relatório ainda não foi enviado). Data fo
 de 2020 a 3 anos à frente é recusada na tela e no banco (`trava_datas_obra`,
 armadilha 38).
 
+**O card não tem mais a concessionária** (Vitor, 04/12: *"esse dado não utiliza muito, pode
+tirar"*; `migrations/2026-12-04_concessionaria_padrao_cpfl.sql`). Toda obra preenchida era
+CPFL (95), e o nome vai no texto ao cliente (*"já pedimos a vistoria da CPFL"*). A coluna
+`obras.concessionaria` ganhou o padrão `'CPFL'` e o painel parou de mandar o campo: a obra
+nova nasce com CPFL, e a que já existia guarda o que tinha. ⚠️ A que está em branco (19 em
+04/12: 12 manutenções e 7 obras de venda) lê *"concessionária de energia"* nas mensagens
+(`cpfl_texto`, `nome_concessionaria`, `regua_texto`, o `nomeConc` do painel e o
+`foto-obra`), enquanto o quadro, a agenda e a `atendimento_fatos` mostram CPFL. Obra de outra
+concessionária, se um dia houver, se corrige no banco.
+
 ### O quadro na ordem da data e a vistoria na agenda do escritório
 Decisão do Vitor em 29/10 (propostas 1, 2 e 3 da página "Agenda e prioridade
 das obras"); no ar em 30/10 às 18h20 (#60). Até então toda coluna do kanban seguia os dias desde o fechamento,

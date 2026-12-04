@@ -2727,7 +2727,6 @@ function buscarCadastrado(){
   set('f_pot',c.potencia_kwp!=null?String(c.potencia_kwp).replace('.',','):'');
   set('f_qtm',c.qtd_modulos); set('f_grp',c.whatsapp_grupo_id);
   set('f_km',c.distancia_km); set('f_cidade',c.cidade); set('f_valor',c.valor_projeto);
-  set('f_conc',c.concessionaria);
   set('f_mdm',c.modelo_modulo); set('f_inv',c.inversor_descricao); ftAtualiza();
   const sel=(id,v)=>{const e=document.getElementById(id); if(e&&v) e.value=v;};
   sel('f_org',c.origem_lead); sel('f_tel2',c.tipo_telhado);
@@ -2941,7 +2940,7 @@ ${ehMan?'':`
 <div class="fld"><label>ID do grupo WhatsApp</label><input id="f_grp" value="${esc(o.whatsapp_grupo_id||'')}" placeholder="cole se o grupo já existe"></div>
 </div></details>
 <details class="bloco">
-<summary>📍 Local e projeto ${o.cidade||o.endereco||o.tipo_telhado?'<span class="pt"></span>':''}<span class="qt">${ehMan?7:8} campos</span><span class="seta">▶</span></summary>
+<summary>📍 Local e projeto ${o.cidade||o.endereco||o.tipo_telhado?'<span class="pt"></span>':''}<span class="qt">${ehMan?6:7} campos</span><span class="seta">▶</span></summary>
 <div class="blocoIn">
 <div class="fld"><label>Tipo de projeto</label><select id="f_trilha" onchange="trocarTrilha(this.value)">${trOpts}</select></div>
 <div class="grid2">
@@ -2955,13 +2954,6 @@ ${ehMan?'':`
 <div class="fld"><label>Distância até a obra (km)</label><input id="f_km" type="number" inputmode="decimal" step="0.1" min="0" value="${o.distancia_km!=null?o.distancia_km:''}" placeholder="35">
 <div class="flddica">Obra na própria cidade: escreva <b>0</b>. Zero é resposta; em branco é pendência.</div></div>
 </div>
-<div class="fld"><label>Concessionária de energia</label>
-<input id="f_conc" list="listaConc" value="${esc(o.concessionaria||'')}" placeholder="CPFL">
-<datalist id="listaConc">
-<option value="CPFL"><option value="Elektro"><option value="Energisa"><option value="EDP">
-<option value="Enel"><option value="CEMIG"><option value="Copel"><option value="RGE">
-<option value="Neoenergia"><option value="Equatorial"><option value="Light"><option value="Celesc">
-</datalist></div>
 <div class="fld"><label>Endereço da obra</label><input id="f_end" value="${esc(o.endereco||'')}" placeholder="Rua, número, bairro, cidade - SP"></div>
 ${ehMan?'':`
 <div class="fld"><label>Incluso no serviço</label><div style="display:flex;gap:14px;padding:11px 2px">
@@ -3076,7 +3068,6 @@ data_conclusao: vOuMantem('f_dtc','data_conclusao')
 observacoes:document.getElementById('f_obs').value.trim()||null,
 vendedor_id:document.getElementById('f_vend').value||null,
 origem_lead:document.getElementById('f_org').value||null,
-concessionaria:(document.getElementById('f_conc')||{}).value||null,
 valor_projeto:parseFloat((document.getElementById('f_valor')||{}).value)||null,
 tipo_manutencao:(document.getElementById('f_tipoman')||{}).value||null,
 motivo_manutencao:((document.getElementById('f_motman')||{}).value||'').trim()||null,
