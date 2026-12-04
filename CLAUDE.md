@@ -3767,6 +3767,24 @@ Conferido no banco em **22/09/2026**.
       público: têm taxa de ganho e faturamento. As planilhas exportadas do Ploomes têm dado
       de cliente e ficam no computador do Vitor. Com o mapa, o próximo passo é a proposta do
       módulo comercial, junto com a visita técnica que está em espera.
+- [ ] **Tráfego pago e comissão** (reunião do Vitor com o financeiro, 04/12). O custo hoje é
+      R$ 2.000 de gestão e R$ 4.000 de anúncio (R$ 2.000 no Meta e R$ 2.000 no Google). Pelo
+      sistema, de março a novembro o tráfego trouxe 32 das 112 vendas e R$ 521.730 dos
+      R$ 2,04 milhões (em novembro, 7 de 21). Se o custo foi esse nos 9 meses, saiu a R$ 1.690
+      por venda: o tráfego se paga se a margem da venda passa de uns 10%. Quem marca a origem é o
+      vendedor, no card, e nenhuma das 32 diz se veio do Meta ou do Google (`origem_detalhe`
+      vazio). A sugestão:
+      - manter o anúncio e renegociar a gestão;
+      - mudar uma coisa de cada vez;
+      - confirmar que as contas e o pixel estão no nome da Polaris;
+      - medir por canal, em janelas de 90 dias.
+
+      Falta o ok do Vitor para deixar Meta ou Google obrigatório no card. A Meta tem servidor
+      MCP oficial, que lê e altera as campanhas; o do Google só lê. A ideia de baixar a comissão
+      do tráfego de 5% para 3% (uns R$ 1.160 por mês) ficou para depois. Antes, a origem tem de
+      ser marcada na entrada do lead, porque com comissão menor o vendedor ganha mais marcando
+      outra origem. O modelo sugerido é 3% mais 2% de bônus por conversão, e o vínculo dos
+      vendedores (CLT ou PJ) tem de passar pelo contador.
 
 Próximos módulos: garantia e nota fiscal · tela de indicação com o funil novo ·
 comercial (o mapa do Ploomes está a caminho; ver acima).
