@@ -1,5 +1,9 @@
 -- 2026-12-04 — Obra nova nasce com a concessionária CPFL
 --
+-- ⚠️ Desfeita no mesmo dia, às 12h28, a pedido do Vitor: ver
+-- 2026-12-04_concessionaria_sem_padrao.sql. Valeu das 10h49 às 12h28, e nenhuma obra nasceu
+-- dela.
+--
 -- Por quê: o Vitor tirou do card o campo "Concessionária de energia" em 04/12 ("esse dado
 -- não utiliza muito, pode tirar"). Na manhã de 04/12, 95 obras tinham CPFL e as outras
 -- estavam em branco; nenhuma tinha outro valor. O nome vai no texto ao cliente: a vistoria

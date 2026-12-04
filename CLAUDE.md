@@ -161,14 +161,15 @@ de 2020 a 3 anos à frente é recusada na tela e no banco (`trava_datas_obra`,
 armadilha 38).
 
 **O card não tem mais a concessionária** (Vitor, 04/12: *"esse dado não utiliza muito, pode
-tirar"*; `migrations/2026-12-04_concessionaria_padrao_cpfl.sql`). Toda obra preenchida era
-CPFL (95), e o nome vai no texto ao cliente (*"já pedimos a vistoria da CPFL"*). A coluna
-`obras.concessionaria` ganhou o padrão `'CPFL'` e o painel parou de mandar o campo: a obra
-nova nasce com CPFL, e a que já existia guarda o que tinha. ⚠️ A que está em branco (19 em
-04/12: 12 manutenções e 7 obras de venda) lê *"concessionária de energia"* nas mensagens
-(`cpfl_texto`, `nome_concessionaria`, `regua_texto`, o `nomeConc` do painel e o
-`foto-obra`), enquanto o quadro, a agenda e a `atendimento_fatos` mostram CPFL. Obra de outra
-concessionária, se um dia houver, se corrige no banco.
+tirar"* e *"não precisa deixar padrão CPFL, não estou utilizando essa informação"*). O painel
+parou de mandar o campo: a obra que já existe guarda o que tinha, e a obra nova nasce em
+branco. ⚠️ O nome vai no texto ao cliente (*"já pedimos a vistoria da CPFL"*). Em branco, as
+mensagens dizem *"concessionária de energia"* (`cpfl_texto`, `nome_concessionaria`,
+`regua_texto`, o `nomeConc` do painel e o `foto-obra`), e o quadro, a agenda e a
+`atendimento_fatos` mostram CPFL. Em 04/12, 108 obras tinham CPFL e uma tinha Enel (a 5109,
+de São Paulo); 19 estavam em branco. Um padrão `'CPFL'` na coluna valeu das 10h49 às 12h28
+de 04/12 e foi desfeito a pedido do Vitor (`migrations/2026-12-04_concessionaria_padrao_cpfl.sql`
+e `..._sem_padrao.sql`); nenhuma obra nasceu dele.
 
 ### O quadro na ordem da data e a vistoria na agenda do escritório
 Decisão do Vitor em 29/10 (propostas 1, 2 e 3 da página "Agenda e prioridade
