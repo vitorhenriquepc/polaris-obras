@@ -3266,15 +3266,38 @@ const opts=campo=>{
   return (tem?'':'<option value="" selected disabled>— escolha —</option>')
     + ativos.map(p=>`<option value="${p.id}" ${p[campo]?'selected':''}>${esc(p.nome)}</option>`).join('');
 };
-const nota='color:var(--muted);font-size:11.5px;display:block;margin-top:4px;line-height:1.35';
+// a lista inteira do que cada papel recebe (05/12; antes citava 7 dos 17 da pós-venda).
+// Avisos novos entram aqui e no CLAUDE.md (§4, "Quem recebe o quê").
+const lista=itens=>`<details style="margin-top:4px"><summary style="cursor:pointer;color:var(--muted);font-size:11.5px">${itens.length} tipos de aviso</summary><ul style="margin:6px 0 0;padding-left:16px;color:var(--muted);font-size:11.5px;line-height:1.4">${itens.map(t=>`<li>${t}</li>`).join('')}</ul></details>`;
+const AVISOS_POSVENDA=['Conferência do sistema, só com novidade (7h30, no grupo do pós-venda)',
+  'Pendências do dia: usinas paradas, conexão instável, indicações, geração faltando, Google, brinde, sem pesquisa, aniversário (8h, no grupo)',
+  'Obras entregues sem usina no monitoramento (10h40, no grupo)',
+  'O que a régua manda hoje (11h, no grupo) e quantas saíram (17h)',
+  'Mensagens da IA e marcos de retorno esperando revisão',
+  'Resumo do mês: esperando revisão, parado por falta do número, enviado (dias 2 a 10)',
+  'Usinas para olhar, nas leituras do SolarView',
+  'Autoleitura: o que saiu e o que falhou (9h e 18h)',
+  'Aniversário de cliente (9h)',
+  'Mensagem que não chegou ao grupo do cliente',
+  'Cliente sem resposta há 2 horas úteis, com sugestão de resposta (1 hora se a obra não tem vendedor)',
+  'Indicação nova (junto com o vendedor) e indicação parada',
+  '"Pediu para sair das mensagens?"',
+  'Número desconhecido escreveu no privado da Isabela',
+  'Nota da pesquisa abaixo de 9',
+  'Resposta da pesquisa que a IA não entendeu com segurança, para registrar à mão',
+  'A transcrição dos áudios parou (também para os alertas)',
+  'Hora de conferir a tarifa de energia (dia 10)'];
+const AVISOS_ALERTAS=['Obras em andamento há 30 dias ou mais (8h, todo dia)',
+  'Planos vencendo: o que entrou na régua para aprovar e quem está sem grupo (9h)',
+  'A transcrição dos áudios parou'];
 return `<div id="eqResp" style="display:none;margin-top:14px;border-top:1px solid rgba(143,166,184,.25);padding-top:12px">
 <div style="font-weight:800;margin-bottom:4px">Quem recebe os avisos</div>
-<p style="color:var(--muted);font-size:12px;margin:0 0 10px">Os avisos vão para a pessoa do papel, não para um número fixo. Trocar aqui muda também quem entra nos grupos novos de cliente.</p>
+<p style="color:var(--muted);font-size:12px;margin:0 0 10px">Os avisos vão para a pessoa do papel, não para um número fixo. Trocar aqui muda também quem entra nos grupos novos de cliente. Os quatro avisos fixos do dia (7h30, 8h, 10h40 e 11h) vão ao grupo do pós-venda, com menção a quem está no papel; o resto, no privado.</p>
 <div class="grid2">
 <div class="fld"><label>Pós-venda</label><select id="r_posvenda" onchange="definirResp('posvenda',this.value)">${opts('resp_posvenda')}</select>
-<span style="${nota}">aviso das 8h, conferência das 7h30, cliente esperando resposta (Isabela), vínculo de usina, autoleitura, resumo do mês, crédito da transcrição</span></div>
+${lista(AVISOS_POSVENDA)}</div>
 <div class="fld"><label>Alertas</label><select id="r_alertas" onchange="definirResp('alertas',this.value)">${opts('resp_alertas')}</select>
-<span style="${nota}">prazos das obras, vencimento de plano, crédito da transcrição</span></div>
+${lista(AVISOS_ALERTAS)}</div>
 </div></div>`;
 }
 async function definirResp(funcao,id){
@@ -3289,7 +3312,7 @@ toast(`Pronto: ${funcao==='posvenda'?'pós-venda':'alertas'} agora com ${nome} �
 function editEquipe(id){
 const p = id ? EQUIPE.find(x=>x.id===id) : {};
 const novo=!id;
-const pOpts=['Vendedor','Instalador','Diretor','Pós-venda','Engenharia','Outro'].map(x=>`<option ${x===(p.papel||'Vendedor')?'selected':''}>${x}</option>`).join('');
+const pOpts=['Vendedor','Instalador','Diretor','Pós-venda','Engenharia','Financeiro','Outro'].map(x=>`<option ${x===(p.papel||'Vendedor')?'selected':''}>${x}</option>`).join('');
 const ov=document.createElement('div'); ov.className='ov on'; ov.id='ovEqForm';
 ov.innerHTML=`<div class="modal">
 <h2>${novo?'Nova pessoa':'Editar pessoa'}</h2>
@@ -3357,10 +3380,26 @@ if(error){ let m=error.message; try{ const j=await error.context.json(); if(j&&j
 if(data&&data.error) return { error:data.error, repetida:!!data.repetida };
 return { data };
 }
+/* Quem o criar-grupo põe no grupo novo (05/12): o cliente, o vendedor da obra e quem está
+   nos papéis de pós-venda e de alertas, com telefone; sem ninguém nos papéis, os números de
+   reserva da config (grupo_fixos). A confirmação dizia "engenharia + pós-venda". */
+function quemEntraNoGrupo(o){
+if(!EQUIPE.length) return 'o cliente, o vendedor da obra e quem está nos papéis de pós-venda e de alertas';
+const lista=[];
+const poe=(p,rot)=>{ const j=lista.find(x=>x.id===p.id); if(j){ if(j.rot.indexOf(rot)<0) j.rot.push(rot); } else lista.push({id:p.id,nome:p.nome,rot:[rot]}); };
+const vend=o.vendedor_id?EQUIPE.find(p=>p.id===o.vendedor_id):null;
+if(vend&&String(vend.telefone||'').trim()) poe(vend,'vendedor');
+const papeis=EQUIPE.filter(p=>p.ativo===true&&(p.resp_posvenda||p.resp_alertas)&&String(p.telefone||'').trim());
+papeis.filter(p=>p.resp_posvenda).forEach(p=>poe(p,'pós-venda'));
+papeis.filter(p=>p.resp_alertas).forEach(p=>poe(p,'alertas'));
+const partes=['o cliente'].concat(lista.map(x=>x.nome+' ('+x.rot.join(' e ')+')'));
+if(!papeis.length) partes.push('os números de reserva da configuração');
+return partes.length>1 ? partes.slice(0,-1).join(', ')+' e '+partes[partes.length-1] : partes[0];
+}
 async function criarGrupo(id){
 const o=getObra(id);
 if(!o.telefone){ toast('Cadastre o telefone do cliente primeiro'); openForm(id,true); return; }
-if(!confirm(`Criar o grupo "Polaris ☀️ ${o.cliente}${o.contrato?' #'+o.contrato:''}" e enviar as boas-vindas?\n\nVai adicionar: cliente${o.vendedor_id?' + vendedor':''} + engenharia + pós-venda.`)) return;
+if(!confirm(`Criar o grupo "Polaris ☀️ ${o.cliente}${o.contrato?' #'+o.contrato:''}" e enviar as boas-vindas?\n\nVai adicionar: ${quemEntraNoGrupo(o)}.`)) return;
 toast('Criando grupo...');
 const r = await invokeFn('criar-grupo', { obra_id:id });
 if(r.error){ toast('Erro: '+r.error); return; }

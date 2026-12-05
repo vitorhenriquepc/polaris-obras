@@ -85,8 +85,31 @@ Deno.serve(async (req) => {
     try { p = JSON.parse(bruto.replace(/```json|```/g, '').trim()); }
     catch (_) { return json({ acao: 'nada', motivo: 'json invalido' }); }
 
-    if (!p.tem_nota || p.nota == null) return json({ acao: 'nada', motivo: 'sem nota', leitura: p });
-    if ((p.confianca ?? 0) < 7) return json({ acao: 'avisar_equipe', motivo: 'confianca baixa', leitura: p });
+    // Nota incerta (05/12, correção 1 da revisão de 02/12): nada é registrado e nada é
+    // respondido ao cliente, como antes, mas a pós-venda fica sabendo, para registrar à mão
+    // se for a nota. Até aqui a função devolvia "avisar_equipe" e não avisava ninguém. E a
+    // resposta indecisa nem chegava aí: "9 ou 10 sei la" a IA lê como "sem nota" com
+    // confiança 3 (ensaio de 05/12). Por isso conta também o texto com número que a IA leu
+    // sem segurança. Com confiança alta, "ok", "8.000 de entrada" e "obrigado" seguem calados.
+    const mencionaNumero = /(^|[^\d])(10|[0-9])([^\d]|$)|\b(zero|dois|duas|tr[eê]s|quatro|cinco|seis|sete|oito|nove|dez)\b/i.test(texto);
+    const incerta = (p.confianca ?? 0) < 7 && (p.tem_nota && p.nota != null ? true : mencionaNumero);
+    if (!incerta && (!p.tem_nota || p.nota == null)) return json({ acao: 'nada', motivo: 'sem nota', leitura: p });
+    if (incerta) {
+      const { data: jaTem } = await admin.from('nps').select('id').eq('obra_id', obraId).maybeSingle();
+      if (jaTem) return json({ acao: 'nada', motivo: 'ja tinha nota', leitura: p });
+      const { data: ob } = await admin.from('obras').select('cliente,contrato').eq('id', obraId).maybeSingle();
+      const msg = `🤔 *Resposta da pesquisa para conferir — ${ob?.cliente || 'cliente'}*${ob?.contrato ? ' #' + ob.contrato : ''}\n\n`
+        + `O que escreveu: "${texto.length > 300 ? texto.slice(0, 300) + '…' : texto}"\n\n`
+        + (p.tem_nota && p.nota != null
+            ? `A IA achou que pode ser a nota ${p.nota}, mas sem segurança.`
+            : 'A IA não teve certeza se isso é a nota.')
+        + ` Nada foi registrado e nada foi respondido ao cliente.\n\n`
+        + `_Se for a nota, registre na ficha do cliente, no Pós-venda: "➕ Registrar resposta que veio por fora"._`;
+      if (simular) return json({ acao: 'avisar_equipe', motivo: 'confianca baixa', simular: true, mensagem: msg, leitura: p });
+      let avisou = false;
+      try { avisou = await avisarPosvenda(admin, msg); } catch (_) { /* nao bloqueia */ }
+      return json({ acao: 'avisar_equipe', motivo: 'confianca baixa', avisou, leitura: p });
+    }
 
     // Decisão do Vitor (17/09): SER PROMOTOR JÁ LIBERA o convite do Google.
     // Antes exigia `nota >= 9 && elogio limpo`, e nota 10 com qualquer ressalva
