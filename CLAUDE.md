@@ -3742,7 +3742,10 @@ Conferido no banco em **22/09/2026**.
 
       As 5 correções, com o ok do Vitor em 05/12: o banco e as funções no mesmo dia (o
       `notificar-grupo` v18 e o `nps-resposta` v6), e as telas (painel, `cliente.html` e
-      `nps.html`) depois das 18h:
+      `nps.html`) às 18h06 (#93). O site serviu as três às 18h07; a sintaxe foi validada no
+      arquivo publicado e os testes do Chromium, repetidos contra ele, passaram (painel 16,
+      páginas 8, card 22, Fast Track 34). A página do cliente, aberta sem login contra o banco
+      de verdade, leva ao número da pós-venda:
       - ~~a nota que a IA lê com confiança abaixo de 7 se perde~~: avisa a pós-venda (§4, "NPS");
       - ~~o texto do "Criar grupo"~~: diz os nomes de quem entra;
       - ~~a tela Responsáveis lista 7 dos 17 avisos~~: lista os 18 e os 3;
