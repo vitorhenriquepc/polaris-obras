@@ -319,6 +319,12 @@ financeiro, o Início, os relatórios pendentes, a agenda, o lembrete da vésper
 cobrança das fotos, as travas e o **link do instalador** (passa a dizer "link
 inválido"). O painel também **recusa mensagem para o grupo de obra cancelada**
 (última porta, no `invoke` das funções — que só passou a valer em 27/10, armadilha 43).
+**Desde 05/12 a recusa mora também no servidor**, e vale para toda tela: a reserva do envio
+(`envio_grupo_reservar`, armadilha 46) pergunta à `grupo_cancelado_bloqueio(grupo)` e recusa o
+grupo cujas obras estão **todas** canceladas (a obra que segue ativa no mesmo grupo continua
+mandando). O `notificar-grupo` (v18) devolve *"Esta obra foi cancelada em 23/10. A mensagem não
+foi para o grupo."* O pós-venda e a página do relatório mandavam por cima
+(`migrations/2026-12-05_envio_recusa_obra_cancelada.sql`).
 
 O que **fica de propósito**: o grupo e a escada da Isabela (se a cliente escrever no
 meio da negociação, alguém é avisado), o dinheiro do extrato e a conciliação (a
@@ -678,6 +684,15 @@ automática disse a ele; pelo formulário, pelo gatilho **`trg_nps_nota_baixa`**
 Nada vai ao cliente. Ensaiado pelo caminho do formulário, sem gravar: nota 7 avisa, a
 mesma resposta de novo não, nota que cai para 6 avisa outra vez, nota 10 não, nota
 digitada pela equipe não. A nota da DOLORES é de antes e não foi avisada (§10).
+
+⚠️ **Resposta que a IA não entende com segurança também avisa** (05/12, `nps-resposta` v6).
+Com a confiança da leitura abaixo de 7, a resposta não era registrada e a função devolvia
+`avisar_equipe` sem avisar ninguém. Hoje a pós-venda recebe no privado *"🤔 Resposta da
+pesquisa para conferir"*, com o que o cliente escreveu, para registrar à mão na ficha
+(*"➕ Registrar resposta que veio por fora"*). Vale quando a IA achou uma nota sem segurança e
+quando, sem nota, o texto cita um número ("9 ou 10 sei lá"); obra que já tem nota não avisa.
+Nada vai ao cliente. Ensaiado em modo simular, sem enviar: *"9 ou 10 sei la kkk"* avisa,
+*"Nota 10!..."* registra, *"ok, obrigado pela instalação"* não faz nada.
 
 ⚠️ **O convite AUTOMÁTICO do Google sai UMA vez e nunca mais.** Quem agenda é o
 `nps-resposta`, no instante em que a nota entra (`nps.google_agendado_para`); a
@@ -1172,28 +1187,35 @@ não pelo nome nem pelo número:
 
 | coluna | quem é hoje | o que chega |
 |---|---|---|
-| `resp_posvenda` | Lívia de Paula | 17 tipos de aviso: conferência das 7h30, pendências das 8h, obras sem usina, régua das 11h, mensagens da IA para aprovar, resumo do mês, autoleitura, aniversário, usinas para olhar, mensagem que não chegou, cliente esperando há 2 h, indicação, "pediu para sair?", número desconhecido no privado, nota baixa, transcrição parada e tarifa |
+| `resp_posvenda` | Lívia de Paula | 18 tipos de aviso: conferência das 7h30, pendências das 8h, obras sem usina, régua das 11h, mensagens da IA para aprovar, resumo do mês, autoleitura, aniversário, usinas para olhar, mensagem que não chegou, cliente esperando há 2 h, indicação, "pediu para sair?", número desconhecido no privado, nota baixa, resposta da pesquisa para conferir (05/12), transcrição parada e tarifa |
 | `resp_alertas` | Vitor | obras há 30 dias ou mais (8h, todo dia), vencimento de plano, transcrição parada |
 
 `definir_responsavel(equipe, funcao)` troca a pessoa (`is_admin()`), e
 `get_responsavel_posvenda()` diz quem são os dois. A tela é **👥 Equipe ›
-Responsáveis**, no painel (02/12, item 11).
+Responsáveis**, no painel (02/12, item 11). Desde 05/12 ela mostra a lista inteira de cada papel
+(18 e 3); aviso novo entra lá (`AVISOS_POSVENDA` e `AVISOS_ALERTAS` no `painel.html`) e aqui.
 
 **Desde 02/12 os avisos seguem o papel** (item 11): a `alerta-prazos` lê
 `resp_alertas`, e a `transcrever-fila` (crédito da OpenAI) e a `criar-grupo` (quem
 entra no grupo novo) leem `resp_posvenda` e `resp_alertas`. As chaves de número
 (`alerta_destinos`, `alerta_credito_destinos` e `grupo_fixos`) ficaram só de reserva,
-para quando ninguém estiver no papel. Quem recebia não mudou.
+para quando ninguém estiver no papel. Quem recebia não mudou. A confirmação do "Criar grupo"
+no painel diz os nomes desde 05/12 (*"o cliente, Jefferson Yamada (vendedor), Livia de Paula
+(pós-venda) e Vitor Carvalho (alertas)"*, `quemEntraNoGrupo`); antes dizia "engenharia +
+pós-venda", e a engenharia nunca entrou.
 
 ⚠️ **O papel da pessoa (`equipe.papel`) não escolhe aviso nenhum** (levantado em 02/12, nas
 ~50 funções). Quem recebe sai das marcas `resp_posvenda` e `resp_alertas`, do vendedor da obra
 (o aviso de 1 h da escada e a indicação nova) ou da equipe de campo da obra (no grupo dela).
-Financeiro e engenharia não recebem nada. O cadastro também não bate com quem faz o quê: a
-Lívia está como "Engenharia" e é a pós-venda, e a Ana Claudia está como "Vendedor" e entra no
-sistema com o nível "financeiro". E o "Falar no WhatsApp" do `cliente.html` e do `nps.html` tem
-o celular da Lívia escrito no código, não segue o papel. A revisão, com as 7 decisões do Vitor
-e as 5 correções que esperam o ok dele, está em
-https://claude.ai/artifact/14aH4BeZm52NSuRxk62zf8 (§10).
+Financeiro e engenharia não recebem nada. Desde 05/12 o cadastro bate com quem faz o quê: a
+Lívia passou de "Engenharia" a "Pós-venda", e a Ana Claudia de "Vendedor" a **"Financeiro"**
+(papel novo), com "também vende" marcado. Ela é a vendedora de 12 obras, e a lista de
+vendedores do card e do financeiro aceita o papel "Vendedor" **ou** a marca `vende`
+(`migrations/2026-12-05_papeis_da_equipe.sql`). E o "Falar no WhatsApp" do `cliente.html` e do
+`nps.html` segue quem está na pós-venda: o `get_acompanhamento` e o `get_nps` devolvem
+`whatsapp_posvenda` (`contato_posvenda_whatsapp()`), e o número do código ficou de reserva
+(`migrations/2026-12-05_whatsapp_da_posvenda.sql`). A revisão, com as 7 decisões do Vitor e as 5
+correções, está em https://claude.ai/artifact/14aH4BeZm52NSuRxk62zf8 (§10).
 
 **O grupo do pós-venda** ("Polaris - Pós venda", criado pelo Vitor em 02/12) está em
 `config.posvenda_grupo_id`. Quem está no grupo se confere sem gravar nada, pelo
@@ -1585,6 +1607,7 @@ Pedidos novos do mesmo dia (Vitor):
 | `uc_leituras_salvar_lote(uc, itens)` | lança várias datas de leitura numa transação só |
 | `uc_leitura_atualizar` · `uc_leitura_apagar` | corrigem uma data; apagar é recusado se o cliente já foi avisado |
 | `autoleitura_resumo_texto(uc)` | o calendário inteiro para mandar no grupo, com os canais que de fato existem |
+| `contato_posvenda_whatsapp()` | o WhatsApp de quem está na pós-venda (`resp_posvenda`), com o 55; o "Falar no WhatsApp" das páginas do cliente e da pesquisa vem dela, pelo `get_acompanhamento` e pelo `get_nps`. Só service_role (05/12) |
 | `get_responsavel_posvenda()` | quem é o `resp_posvenda` e o `resp_alertas` hoje |
 | `equipe_por_fone(fone)` | quem da equipe escreveu — pelo `telefone` **ou** pelos `telefones_extra`. É dele que sai o `da_equipe` das mensagens dos grupos |
 | `obra_do_grupo(grupo)` | **a obra dona de um grupo de WhatsApp** quando ele está em mais de uma (visita do plano nunca; em andamento primeiro; depois a mais antiga). É por ela que o webhook grava a mensagem |
@@ -1600,6 +1623,7 @@ Pedidos novos do mesmo dia (Vitor):
 | `registrar_optin_manual(obra, origem)` | autorização pela equipe **e** o "desfazer saída" da ficha: tira o opt-out, mantém a autorização original, devolve a régua cancelada pelo opt-out que ainda está no prazo e conta em `consentimentos` o que caiu |
 | `regua_bloqueio(obra, modelo)` | por que uma mensagem da régua não sai hoje — sem grupo, opt-out, **"pediu para sair?" esperando a equipe** (3 dias), sem autorização, já indicou, sem geração. O disparo das 17h pula toda linha com bloqueio |
 | `webhook_ja_visto(id, texto)` · `webhook_esquecer(id, texto)` | a trava do webhook contra a mesma mensagem entregue de novo pela Z-API · solta a trava quando a gravação falha (só service_role) |
+| `grupo_cancelado_bloqueio(grupo)` | a frase da recusa quando todas as obras do grupo estão canceladas (nula se não estão); a `envio_grupo_reservar` pergunta a ela antes de reservar. Só service_role (05/12) |
 | `envio_grupo_reservar(grupo, texto)` · `envio_grupo_concluir(id, ok)` | a trava do `notificar-grupo` contra o **mesmo texto para o mesmo grupo em 24 h** (JULIANO 4924, 29/10): reserva atômica antes de mandar, marca se a Z-API aceitou (`envios_grupo`). Só service_role — armadilha 46 |
 | `quadro_tempos()` | **o quadro na ordem da data**: desde quando cada obra está na etapa de agora (a última entrada no `etapas_historico`) e, por trilha e etapa, o tempo em que 85% das obras saíram da coluna nos últimos 180 dias — é o limite do cartão parado (vermelho). Sem as entradas cadastradas depois (meia-noite UTC) e sem passagem de menos de 1 hora; coluna com menos de 8 medidas não tem limite. Só leitura, `is_autorizado()` |
 | `get_agenda(token)` | a agenda das equipes (`instalador.html?agenda=…`, **sem login** — o anon tem de alcançar, armadilha 26): obras da equipe, ou de todas no link geral. **Só o link geral** devolve também `vistorias` — as abertas da trilha padrão, para aparecerem no dia do prazo (29/10) |
@@ -3702,23 +3726,29 @@ Conferido no banco em **22/09/2026**.
       página:
       1. ~~pôr a Isabela no grupo~~: ela já estava;
       2. ~~quem é o …0335~~: é da empresa (o …3075 era a Isabela);
-      3. a Ana fica no grupo? A segunda fase leva "cliente sem resposta do vendedor" e nota
-         baixa com reclamação da venda;
-      4. Lívia em "Pós-venda" e um papel "Financeiro" para a Ana (o check de `equipe.papel`
-         ainda não tem "Financeiro");
-      5. avisos para o financeiro e a engenharia, que hoje não recebem nada;
-      6. grupo para as equipes Bruno GGX e Guilherme Carvalho, ou marcar como inativas;
-      7. o "Falar no WhatsApp" das páginas do cliente seguir o papel.
+      3. ~~a Ana fica no grupo?~~ Fica (Vitor, 05/12). A segunda fase (o resto dos avisos da
+         Lívia no grupo, com menção) entra depois da semana da primeira, a partir de 10/12,
+         com o ok do Vitor;
+      4. ~~papéis~~: feito em 05/12. Lívia em "Pós-venda", Ana em "Financeiro" (papel novo) e
+         "também vende";
+      5. avisos para o financeiro: a recomendação (um resumo por dia do que caiu na fila da
+         conciliação) **depende do extrato entrar com frequência**. A última importação foi
+         em 06/10, com movimentos até 06/10: o resumo sairia vazio todo dia, e 3 das 4
+         parcelas vencidas sem baixa venceram depois do fim do extrato (podem estar pagas).
+         Fica para quando o OFX for importado toda semana. Engenharia, depois;
+      6. grupo para as equipes Bruno GGX e Guilherme Carvalho, ou marcar como inativas:
+         **falta o Vitor dizer** se elas ainda trabalham com a Polaris e mandar o grupo;
+      7. ~~WhatsApp das páginas~~: feito em 05/12, segue o papel.
 
-      Também esperam o ok do Vitor 5 correções que não mudam quem recebe o quê:
-      - a nota que a IA lê com confiança abaixo de 7 se perde: o `nps-resposta` devolve
-        `avisar_equipe` e não avisa ninguém;
-      - o texto do "Criar grupo" diz que entram "engenharia + pós-venda", e entram o
-        vendedor e os dois papéis;
-      - a tela Responsáveis lista 7 dos 17 avisos;
-      - a recusa para obra cancelada só existe no painel; o `notificar-grupo` não confere
-        `cancelada_em`, então o `posvenda.html` e o `relatorio.html` passam;
-      - a `enviar-os`, sem chamador, entra na lista de funções para apagar.
+      As 5 correções, com o ok do Vitor em 05/12: o banco e as funções no mesmo dia (o
+      `notificar-grupo` v18 e o `nps-resposta` v6), e as telas (painel, `cliente.html` e
+      `nps.html`) depois das 18h:
+      - ~~a nota que a IA lê com confiança abaixo de 7 se perde~~: avisa a pós-venda (§4, "NPS");
+      - ~~o texto do "Criar grupo"~~: diz os nomes de quem entra;
+      - ~~a tela Responsáveis lista 7 dos 17 avisos~~: lista os 18 e os 3;
+      - ~~a recusa para obra cancelada só existe no painel~~: mora no servidor (§4, "Obra
+        cancelada");
+      - ~~a `enviar-os`~~: está na lista de funções para apagar.
 - [ ] **Visita técnica do vendedor: em espera** (Vitor, 04/12: *"por enquanto seguramos
       esse projeto"*). A proposta de 02/12 (https://claude.ai/artifact/24qqAvSPN4DKDpwTPNqbXH)
       fica como está, com as quatro decisões em aberto, e nada foi construído. É o começo do
@@ -3767,6 +3797,24 @@ Conferido no banco em **22/09/2026**.
       público: têm taxa de ganho e faturamento. As planilhas exportadas do Ploomes têm dado
       de cliente e ficam no computador do Vitor. Com o mapa, o próximo passo é a proposta do
       módulo comercial, junto com a visita técnica que está em espera.
+- [ ] **Tráfego pago e comissão** (reunião do Vitor com o financeiro, 04/12). O custo hoje é
+      R$ 2.000 de gestão e R$ 4.000 de anúncio (R$ 2.000 no Meta e R$ 2.000 no Google). Pelo
+      sistema, de março a novembro o tráfego trouxe 32 das 112 vendas e R$ 521.730 dos
+      R$ 2,04 milhões (em novembro, 7 de 21). Se o custo foi esse nos 9 meses, saiu a R$ 1.690
+      por venda: o tráfego se paga se a margem da venda passa de uns 10%. Quem marca a origem é o
+      vendedor, no card, e nenhuma das 32 diz se veio do Meta ou do Google (`origem_detalhe`
+      vazio). A sugestão:
+      - manter o anúncio e renegociar a gestão;
+      - mudar uma coisa de cada vez;
+      - confirmar que as contas e o pixel estão no nome da Polaris;
+      - medir por canal, em janelas de 90 dias.
+
+      Falta o ok do Vitor para deixar Meta ou Google obrigatório no card. A Meta tem servidor
+      MCP oficial, que lê e altera as campanhas; o do Google só lê. A ideia de baixar a comissão
+      do tráfego de 5% para 3% (uns R$ 1.160 por mês) ficou para depois. Antes, a origem tem de
+      ser marcada na entrada do lead, porque com comissão menor o vendedor ganha mais marcando
+      outra origem. O modelo sugerido é 3% mais 2% de bônus por conversão, e o vínculo dos
+      vendedores (CLT ou PJ) tem de passar pelo contador.
 
 Próximos módulos: garantia e nota fiscal · tela de indicação com o funil novo ·
 comercial (o mapa do Ploomes está a caminho; ver acima).

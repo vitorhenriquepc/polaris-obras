@@ -139,6 +139,9 @@ var sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 var qs=new URLSearchParams(location.search), SLUG=qs.get('id'), TOKEN=qs.get('t');
 var LOGO='https://obras.polarisenergiasolar.com/logo.png', WHATS='5518930852573';
 var GOOGLE_REVIEW='https://g.page/r/CUf-E27VPrELEBM/review';
+// o "Falar com nossa equipe" leva a quem está na pós-venda (05/12): o número vem do
+// get_nps; o WHATS daqui é reserva, se ele não vier
+function whatsPosvenda(){ var n=String((D&&D.whatsapp_posvenda)||''); return /^55\d{10,11}$/.test(n)?n:WHATS; }
 function cfgLoja(){return{end:(D&&D.loja_endereco)||'',hor:(D&&D.loja_horario)||''};}
 var D=null, nota=null;
 function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
@@ -222,7 +225,7 @@ function obrigado(n,jaEra){
               +'<div id="gavbox">'+googleStatusHtml()+'</div></div>'
               +'<a class="cta" target="_blank" href="https://wa.me/?text='+txtInd+'">💬 Indicar a Polaris a um amigo</a>'
               +'<a class="cta alt" href="relatorio.html?id='+encodeURIComponent(SLUG)+'">📄 Ver o relatório da minha obra</a>';
-  else h+='<a class="cta" target="_blank" href="https://wa.me/'+WHATS+'">💬 Falar com nossa equipe</a>';
+  else h+='<a class="cta" target="_blank" href="https://wa.me/'+whatsPosvenda()+'">💬 Falar com nossa equipe</a>';
   h+='</div></div><div class="ft">Nota registrada: <b>'+n+'/10</b></div>';
   document.getElementById('root').innerHTML=h;
 }
