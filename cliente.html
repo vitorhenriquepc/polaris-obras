@@ -145,6 +145,9 @@ var sb=supabase.createClient('https://dakubhcgohiwzyqiegqf.supabase.co','sb_publ
 var SLUG=new URLSearchParams(location.search).get('id');
 var LOGO='https://obras.polarisenergiasolar.com/logo.png';
 var WHATS='5518930852573';
+// o "Falar no WhatsApp" leva a quem está na pós-venda (05/12): o número vem do
+// get_acompanhamento; o daqui é reserva, se ele não vier
+function whatsPosvenda(){ var n=String((D&&D.whatsapp_posvenda)||''); return /^55\d{10,11}$/.test(n)?n:WHATS; }
 var D=null, GAL=[], gi=0;
 
 function esc(s){return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
@@ -243,7 +246,7 @@ function render(){
   /* AJUDA */
   h+='<div class="help rv"><div class="ic">💬</div><div style="flex:1;min-width:200px"><b>Alguma dúvida sobre sua obra?</b>'
     +'<p>Nossa equipe de pós-venda acompanha cada etapa e está à disposição.</p></div>'
-    +'<a href="https://wa.me/'+WHATS+'" target="_blank">Falar no WhatsApp</a></div>';
+    +'<a href="https://wa.me/'+whatsPosvenda()+'" target="_blank">Falar no WhatsApp</a></div>';
 
   h+='</div>';
 
