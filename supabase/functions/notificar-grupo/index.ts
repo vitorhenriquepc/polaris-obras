@@ -81,6 +81,11 @@ Deno.serve(async (req: Request) => {
     // que a Z-API recusou não segura o próximo. Sem conseguir conferir, não manda.
     // A recusa volta 200 com `error`, que é o que toda tela já mostra ao usuário.
     const { data: res, error: eRes } = await admin.rpc('envio_grupo_reservar', { p_grupo: gid, p_texto: String(message) });
+    // Obra cancelada (05/12): a recusa mora na reserva e vale para toda tela que manda
+    // por aqui (painel, pós-venda, relatório). Nada sai; o erro diz por quê.
+    if (res?.bloqueio) {
+      return json({ ok: false, bloqueada: true, error: res.bloqueio });
+    }
     if (eRes || !res || res.erro || (!res.id && !res.ja_enviado)) {
       return json({ error: 'Não consegui conferir se esta mensagem já tinha ido para o grupo, então não mandei. Tente de novo em instantes.' }, 503);
     }
