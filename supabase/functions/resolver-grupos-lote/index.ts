@@ -34,6 +34,53 @@ Deno.serve(async (req: Request) => {
     const base = `https://api.z-api.io/instances/${ZI}/token/${ZT}`;
     const zH = { 'Content-Type': 'application/json', 'Client-Token': ZC };
 
+    // 06/12: { membros_lote: ["<grupo>", ...] } — SÓ LEITURA, como o "membros" abaixo. Diz
+    // quem está em cada grupo pelo núcleo do telefone (DDD + 8 últimos dígitos), sem a equipe
+    // (telefone e telefones_extra) e sem a Isabela. Serve para cruzar com a planilha dos leads
+    // da IA: quem chamou pelo anúncio às vezes é o cônjuge, que está no grupo e nunca escreveu
+    // (a mensagens_recebidas só vê quem escreveu). Membro que vem pelo LID (armadilha 54) não
+    // tem telefone: só é contado. No máximo 40 grupos por chamada (o pedido tem 150 s).
+    if (Array.isArray(body.membros_lote)) {
+      const nucleo = (t: unknown) => {
+        let d = String(t || '').replace(/\D/g, '');
+        if (d.length >= 12 && d.startsWith('55')) d = d.slice(2);
+        return d.length >= 10 ? d.slice(0, 2) + d.slice(-8) : null;
+      };
+      const dv = await fetch(`${base}/device`, { headers: zH });
+      const device = await dv.json().catch(() => ({}));
+      const fora = new Set<string>();
+      const isa = nucleo(device?.phone);
+      if (isa) fora.add(isa);
+      const { data: eq } = await admin.from('equipe').select('telefone, telefones_extra');
+      for (const e of eq || []) {
+        for (const t of [e.telefone, ...(Array.isArray(e.telefones_extra) ? e.telefones_extra : [])]) {
+          const n = nucleo(t);
+          if (n) fora.add(n);
+        }
+      }
+      const grupos: string[] = body.membros_lote.slice(0, 40).map((g: unknown) => String(g));
+      const saida: unknown[] = [];
+      for (const g of grupos) {
+        const gm = await fetch(`${base}/group-metadata/${encodeURIComponent(g)}`, { headers: zH });
+        const meta = await gm.json().catch(() => ({}));
+        const parts: any[] = Array.isArray(meta?.participants) ? meta.participants : [];
+        const numeros: string[] = [];
+        let lid = 0, equipe = 0;
+        for (const p of parts) {
+          const s = String(p?.phone || '');
+          const d = s.replace(/\D/g, '');
+          if (s.includes('@lid') || d.length >= 14 || (d.length >= 12 && !d.startsWith('55'))) { lid++; continue; }
+          const n = nucleo(s);
+          if (!n) continue;
+          if (fora.has(n)) { equipe++; continue; }
+          numeros.push(n);
+        }
+        saida.push({ grupo: g, ok: gm.ok && parts.length > 0, membros: parts.length, equipe, lid, numeros,
+                     ...(gm.ok && parts.length ? {} : { resposta: JSON.stringify(meta).slice(0, 120) }) });
+      }
+      return json({ ok: true, grupos: saida });
+    }
+
     // 02/10: modo SÓ LEITURA. Recebe um link de convite e diz que grupo é —
     // id, nome e tamanho — sem gravar nada em lugar nenhum e sem entrar no
     // grupo. Serve para conferir, antes de ligar, se o link é mesmo o grupo
