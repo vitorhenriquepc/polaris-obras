@@ -3969,13 +3969,16 @@ Conferido no banco em **22/09/2026**.
       IA", no Drive do Vitor, e não entra no repositório. Só valeu contato anterior ao fechamento,
       procurado por três números: o telefone do card, o de quem escreveu no grupo da obra e o de
       quem está no grupo sem nunca ter escrito (`membros_lote`, acima). **39 das 114 vendas** desde
-      17/03 passaram pela planilha: LEAD 24, Google 12 e disparo para lista 3. "LEAD" parece ser o
-      Meta, mas o Vitor ainda não confirmou. O Meta traz cerca de 6 vezes mais gente, e o Google
-      converte cerca de 3 vezes mais: de quem chegou de março a outubro, sai 1 venda a cada 26
-      pessoas no Google e a cada 74 no LEAD. Das 32 vendas marcadas como tráfego, 25 foram achadas
-      (16 LEAD e 9 Google) e 7 não estão na planilha. Outras 11 chegaram pelo anúncio e estão no
-      card como indicação, network, retomada ou prospecção ativa. Ficaram fora da conta os números
-      da equipe e o final 0335, que aparecem na planilha como teste.
+      17/03 passaram pela planilha: Meta 24, Google 12 e disparo para lista 3 (na planilha, o
+      Meta se chama "LEAD"; Vitor, 06/12). Em valor de projeto, o Meta soma R$ 334.980 e o Google
+      R$ 199.132. As 7 vendas de tráfego sem rastro na planilha somam R$ 196.640. Juntas são 43
+      vendas e R$ 730.752, 35% dos R$ 2,06 milhões das 114 (20 vendas estão sem valor no card). O
+      Meta traz cerca de 6 vezes mais gente, e o Google converte cerca de 3 vezes mais: de quem
+      chegou de março a outubro, sai 1 venda a cada 26 pessoas no Google e a cada 74 no Meta. Das
+      32 vendas marcadas como tráfego, 25 foram achadas (16 Meta e 9 Google) e 7 não estão na
+      planilha. Outras 11 chegaram pelo anúncio e estão no card como indicação, network, retomada
+      ou prospecção ativa. Ficaram fora da conta os números da equipe e o final 0335, que aparecem
+      na planilha como teste.
 
 - [ ] **JULIANO BARAVIERA (4924): o valor no card é R$ 21,90**, e a receita de outubro no DRE
       também (achado em 06/12, no cruzamento acima). Confirmar o valor do contrato e corrigir no
