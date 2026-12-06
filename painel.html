@@ -2385,13 +2385,22 @@ function fichaTexto(o){
   if(inc.length) L.push(inc.join(' · '));
   return L.join('\n');
 }
+// Para onde vai o aviso da equipe de campo (Vitor, 06/12): o grupo dela; sem grupo, o
+// WhatsApp do telefone (só equipe ativa). Quem decide de verdade é o servidor
+// (equipe_destino); aqui é só para a tela dizer o que vai acontecer.
+function canalEquipe(eq){
+  if(!eq) return null;
+  if(String(eq.whatsapp_grupo_id||'').trim()) return 'grupo';
+  if(eq.ativo!==false && String(eq.telefone||'').replace(/\D/g,'').length>=10) return 'privado';
+  return null;
+}
 // Os três avisos daqui para baixo devolvem o que aconteceu ({ok} | {error,
 // repetida, velha} | {nada}): o 📣 com escolha mostra o resultado em cada botão.
 async function avisarInstalador(o, antes, depois){
   if(!o.instalador_id){ toast('ℹ️ Equipe não avisada: nenhum instalador definido nesta obra'); return {nada:true}; }
   const eq=EQUIPE.find(x=>x.id===o.instalador_id);
   if(!eq){ toast('ℹ️ Instalador não encontrado na equipe'); return {nada:true}; }
-  if(!eq.whatsapp_grupo_id){ toast('ℹ️ '+eq.nome+' não avisada: cadastre o grupo em 👥 Equipe'); return {nada:true}; }
+  if(!canalEquipe(eq)){ toast('ℹ️ '+eq.nome+' não avisada: cadastre o grupo ou o telefone em 👥 Equipe'); return {nada:true}; }
   const reag=!!antes;
   const linkChk=`${location.origin}/instalador.html?id=${encodeURIComponent(o.slug)}&t=${o.instalador_token}`;
   const maps=o.endereco?`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(o.endereco)}`:'';
@@ -2421,10 +2430,11 @@ async function avisarInstalador(o, antes, depois){
       +'\n\n📋 Checklist de fotos'+(ehMan?'':' da obra')+':\n'+linkChk
       +'\n\nQualquer dúvida, é só chamar. 💪\n\n*Polaris Energia Solar* ☀️';
   }
-  const r=await invokeFn('notificar-grupo',{grupo_id:eq.whatsapp_grupo_id,message:msg});
+  // o servidor escolhe o destino pela equipe (06/12): o grupo dela; sem grupo, o WhatsApp do telefone
+  const r=await invokeFn('notificar-grupo',{equipe_id:eq.id,message:msg});
   anotaAviso(r, o, 'equipe');
   if(r.error) toast(r.repetida ? r.error : '⚠️ Não consegui avisar a equipe '+eq.nome+' ('+r.error+') — use o 📣 para reenviar');
-  else toast('✓ '+eq.nome+' avisada no grupo 🔧');
+  else toast('✓ '+eq.nome+(r.data&&r.data.canal==='privado' ? ' avisada no WhatsApp (a equipe não tem grupo) 🔧' : ' avisada no grupo 🔧'));
   return r.error ? r : {ok:true};
 }
 /* Data que ja passou e REGISTRO, nao agendamento (TANAKA 4745, 16/10). Marcar no
@@ -2438,8 +2448,8 @@ async function dataQueJaPassou(o, direto){
     toast('Data registrada ('+quando+'). Como já passou, ninguém foi avisado de agendamento.'); return {nada:true};
   }
   const eq=EQUIPE.find(x=>x.id===o.instalador_id);
-  if(!eq || !eq.whatsapp_grupo_id){
-    toast('Data registrada ('+quando+'). Ninguém foi avisado: a equipe não tem grupo em 👥 Equipe.'); return {nada:true};
+  if(!eq || !canalEquipe(eq)){
+    toast('Data registrada ('+quando+'). Ninguém foi avisado: a equipe não tem grupo nem telefone em 👥 Equipe.'); return {nada:true};
   }
   // direto: a pessoa escolheu no 📣 o botão do link do checklist
   if(!direto && !confirm('A data ('+quando+') já passou: ninguém vai receber aviso de agendamento.\n\n'
@@ -2453,10 +2463,10 @@ async function dataQueJaPassou(o, direto){
     +'📅 '+(ehMan?'Atendimento':'Instalação')+' em *'+quando+'*\n\n'
     +'O relatório ainda não foi enviado. Checklist de fotos'+(ehMan?'':' da obra')+':\n'+linkChk
     +'\n\nAssim que as fotos estiverem lá, é só enviar pelo link. 🙏\n\n*Polaris Energia Solar* ☀️';
-  const r=await invokeFn('notificar-grupo',{grupo_id:eq.whatsapp_grupo_id,message:msg});
+  const r=await invokeFn('notificar-grupo',{equipe_id:eq.id,message:msg});
   anotaAviso(r, o, 'checklist');
   if(r.error) toast(r.repetida ? r.error : '⚠️ Não consegui mandar o link para '+eq.nome+': '+r.error);
-  else toast('✓ Link do checklist enviado para '+eq.nome+' 🔧');
+  else toast('✓ Link do checklist enviado para '+eq.nome+(r.data&&r.data.canal==='privado' ? ' no WhatsApp' : '')+' 🔧');
   return r.error ? r : {ok:true};
 }
 // direto: veio do 📣 com escolha -- o clique no botão "agendada para ..." já é a
@@ -2577,7 +2587,7 @@ ov.innerHTML=`<div class="modal"><h2>📅 Agendas</h2>
 <div class="eqlist">
 ${geral?`<div class="eqrow"><div><b>🏢 Agenda geral (escritório)</b><span>Obras, manutenções e vistorias de todas as equipes</span></div>
 <div class="eqact"><a class="agabre" href="${geral}" target="_blank" rel="noopener">Abrir ↗</a><button class="agcopia" onclick="copiarUrl('${geral}','Agenda geral')" title="Copiar o link">📋 Copiar link</button></div></div>`:''}
-${insts.map(p=>`<div class="eqrow ${p.ativo?'':'off'}"><div><b>👷 ${esc(p.nome)}</b><span>Somente as obras desta equipe${p.whatsapp_grupo_id?' • grupo configurado ✓':''}</span></div>
+${insts.map(p=>`<div class="eqrow ${p.ativo?'':'off'}"><div><b>👷 ${esc(p.nome)}</b><span>Somente as obras desta equipe${p.whatsapp_grupo_id?' • grupo configurado ✓':(canalEquipe(p)?' • sem grupo: os avisos vão para o WhatsApp':'')}</span></div>
 <div class="eqact"><button class="agabre" onclick="abrirAgendaDe('${p.id}')" title="Abrir a agenda desta equipe">Abrir ↗</button><button class="agcopia" onclick="copiarAgendaDe('${p.id}')" title="Copiar o link para mandar à equipe">📋 Copiar link</button></div></div>`).join('')||'<div class="eqempty">Nenhum instalador cadastrado.</div>'}
 </div>
 <button class="cancel" style="width:100%;margin-top:12px" onclick="document.getElementById('ovAg').remove()">Fechar</button></div>`;
@@ -3328,7 +3338,7 @@ ov.innerHTML=`<div class="modal">
 <div class="fld" id="fldGrupo" style="${(p.papel==='Instalador')?'':'display:none'}"><label>ID do grupo de instalação (opcional)</label>
 <input id="e_grupo" value="${esc(p.whatsapp_grupo_id||'')}" placeholder="cole o link do convite ou o ID do grupo">
 <button class="act act-gh" style="width:100%;margin-top:7px;justify-content:center" onclick="resolverGrupo('${id||''}')">🔗 Descobrir ID pelo link do convite</button>
-<div style="font-size:11px;color:var(--muted);margin-top:6px;line-height:1.45">Cole o link de convite do grupo (chat.whatsapp.com/...) e clique acima — o sistema descobre o ID e preenche sozinho. Ao concluir o checklist, o relatório e a ficha da obra são enviados nesse grupo.</div></div>
+<div style="font-size:11px;color:var(--muted);margin-top:6px;line-height:1.45">Cole o link de convite do grupo (chat.whatsapp.com/...) e clique acima — o sistema descobre o ID e preenche sozinho. Ao concluir o checklist, o relatório e a ficha da obra são enviados nesse grupo. <b>Sem grupo</b>, os avisos da obra (agendamento, véspera, cobrança das fotos e relatório) vão para o WhatsApp acima.</div></div>
 <div class="row">
 ${novo?'':`<button class="cancel" onclick="delEquipe('${id}')" style="color:#ff9a9a">Excluir</button>`}
 <button class="save" id="e_save">${novo?'Adicionar':'Salvar'}</button>
@@ -3493,11 +3503,12 @@ function opcoesAviso(o){
     if(futura) L.push({g:'cliente', k:'agendamento',
       txt:'📅 '+(ehMan?'Atendimento agendado':'Instalação agendada')+' para '+periodoBR(dti,o.data_fim)});
   }
-  if(eq && eq.whatsapp_grupo_id && dti){
-    if(futura) L.push({g:'equipe', k:'equipe', txt:'🔧 '+eq.nome+': data e link do checklist'});
+  const cEq=canalEquipe(eq), noZap=(cEq==='privado'?' (no WhatsApp)':'');
+  if(cEq && dti){
+    if(futura) L.push({g:'equipe', k:'equipe', txt:'🔧 '+eq.nome+noZap+': data e link do checklist'});
     // data que já passou: só o link, enquanto o relatório não saiu e a cobrança das fotos ainda vale (30 dias)
     else if(!o.relatorio_enviado_em && diffDays(parseDate(dti), parseDate(hoje))<=30)
-      L.push({g:'equipe', k:'checklist', txt:'🔗 '+eq.nome+': link do checklist (a data já passou)'});
+      L.push({g:'equipe', k:'checklist', txt:'🔗 '+eq.nome+noZap+': link do checklist (a data já passou)'});
   }
   return L;
 }

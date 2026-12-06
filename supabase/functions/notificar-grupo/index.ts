@@ -46,8 +46,9 @@ Deno.serve(async (req: Request) => {
     const { data: autorizado } = await userClient.rpc('is_autorizado');
     if (!autorizado) return json({ error: 'Acesso não autorizado.' }, 403);
 
-    const { grupo_id, message } = await req.json();
-    if (!grupo_id || !message) return json({ error: 'grupo_id e message são obrigatórios.' }, 400);
+    const body = await req.json().catch(() => ({}));
+    const message = body?.message;
+    let grupo_id = body?.grupo_id;
 
     const base = `https://api.z-api.io/instances/${ZAPI_INSTANCE}/token/${ZAPI_TOKEN}`;
     const zHeaders = { 'Content-Type': 'application/json', 'Client-Token': ZAPI_CLIENT_TOKEN };
@@ -55,6 +56,29 @@ Deno.serve(async (req: Request) => {
       Deno.env.get('SUPABASE_URL')!,
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
     );
+
+    // Equipe de campo (06/12, decisão do Vitor): a tela diz QUEM recebe ({equipe_id}) e o
+    // destino sai do banco (equipe_destino): o grupo da equipe; sem grupo, o WhatsApp do
+    // telefone dela. O número nunca vem da tela, então este caminho só alcança a equipe.
+    let canal: 'grupo' | 'privado' = 'grupo';
+    let equipeId: string | null = null;
+    let equipeNome: string | null = null;
+    if (!grupo_id && body?.equipe_id) {
+      const { data: eq } = await admin.from('equipe')
+        .select('id, nome, whatsapp_grupo_id').eq('id', String(body.equipe_id)).maybeSingle();
+      if (!eq) return json({ ok: false, error: 'Equipe não encontrada no cadastro.' });
+      const { data: destino, error: eDest } = await admin.rpc('equipe_destino', { p_equipe: eq.id });
+      if (eDest) return json({ error: 'Não consegui ler o destino da equipe: ' + eDest.message }, 500);
+      if (!destino) {
+        return json({ ok: false, sem_destino: true,
+          error: `${eq.nome} não tem grupo nem telefone no cadastro (👥 Equipe). Ninguém foi avisado.` });
+      }
+      equipeId = eq.id;
+      equipeNome = eq.nome;
+      canal = String(eq.whatsapp_grupo_id || '').trim() ? 'grupo' : 'privado';
+      grupo_id = destino;
+    }
+    if (!grupo_id || !message) return json({ error: 'grupo_id (ou equipe_id) e message são obrigatórios.' }, 400);
 
     let gid = String(grupo_id).trim();
 
@@ -69,10 +93,13 @@ Deno.serve(async (req: Request) => {
       }
       const novoGid = normalizeGid(resolved);
       await admin.from('obras').update({ whatsapp_grupo_id: novoGid }).eq('whatsapp_grupo_id', grupo_id);
+      if (equipeId) await admin.from('equipe').update({ whatsapp_grupo_id: novoGid }).eq('id', equipeId);
       gid = novoGid;
     }
 
-    gid = normalizeGid(gid);
+    // telefone de gente não ganha o "-group" (o normalizeGid põe em todo número)
+    if (canal === 'grupo') gid = normalizeGid(gid);
+    const onde = canal === 'privado' ? `o WhatsApp de ${equipeNome}` : 'o grupo';
 
     // A mesma mensagem não sai duas vezes para o mesmo grupo em 24 h. JULIANO
     // (4924), 29/10: o aviso da vistoria saiu às 11:02 ao salvar o card e de novo
@@ -91,10 +118,10 @@ Deno.serve(async (req: Request) => {
     }
     if (res.ja_enviado) {
       return json({
-        ok: false, repetida: true, ja_enviado: res.ja_enviado,
+        ok: false, repetida: true, ja_enviado: res.ja_enviado, canal,
         error: res.enviando
-          ? 'Esta mesma mensagem está saindo para o grupo agora. Não mandei de novo.'
-          : `Esta mesma mensagem já foi para o grupo em ${res.quando}. Não mandei de novo.`,
+          ? `Esta mesma mensagem está saindo para ${onde} agora. Não mandei de novo.`
+          : `Esta mesma mensagem já foi para ${onde} em ${res.quando}. Não mandei de novo.`,
       });
     }
 
@@ -112,7 +139,7 @@ Deno.serve(async (req: Request) => {
     await admin.rpc('envio_grupo_concluir', { p_id: res.id, p_ok: r.ok });
     if (!r.ok) return json({ error: 'Z-API (enviar): ' + (data?.error || data?.message || r.status) }, 502);
 
-    return json({ ok: true, grupo: gid, resultado: data });
+    return json({ ok: true, grupo: gid, canal, equipe: equipeNome, resultado: data });
   } catch (err) {
     return json({ error: 'Erro interno: ' + (err as Error).message }, 500);
   }
