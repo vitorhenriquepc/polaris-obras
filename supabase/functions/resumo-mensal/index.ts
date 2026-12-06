@@ -1,18 +1,24 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { avisarEquipe } from './avisar_equipe.ts';
 
 // Resumo do mês do cliente modelo (config.resumo_mensal_obras) e, desde 02/12, de todo
 // cliente do pós-venda com usina (config.resumo_mensal_todos = 1; Vitor: "pode estender
 // para os outros clientes"). Roda das 9h00 às 9h50, de 10 em 10 minutos, segunda a
 // sexta, pelo cron `resumo-mensal`:
 //
-//  1. a partir do dia `resumo_mensal_preparo_dia` (3), põe na régua o resumo do
-//     mês que fechou, como `aguardando` (resumo_mensal_enfileirar), e avisa a
-//     Lívia que tem resumo para aprovar;
-//  2. envia no grupo o que já foi APROVADO e está programado para hoje ou antes
-//     (dia 5, ou o próximo dia útil). Nada sai sem aprovação (regra 3.5). Em levas de
-//     até `resumo_mensal_por_rodada` (15) por rodada, 1,5 s entre uma e outra: o cron
-//     espera 60 s, e com todos os clientes são ~60 resumos no mesmo dia. O que não
-//     coube sai na rodada seguinte, ainda nas 9h.
+//  1. a partir do dia `resumo_mensal_preparo_dia` (2), põe na régua o resumo do mês que
+//     fechou (resumo_mensal_enfileirar). Desde 06/12 (Vitor: "pode aplicar essa regra") a
+//     regra da aprovação automática decide na entrada: de 70% a 130% do esperado e até 15
+//     dias sem dado já entra aprovado; o resto espera a equipe, com o motivo; 30 dias ou
+//     mais sem dado não vai (resumo_mensal_regra, resumo_auto_ativo). O aviso vai ao grupo
+//     do pós-venda com menção (avisos_destino, tipo `resumo`): quantos saíram pela regra, o
+//     que é para decidir e por quê, o que vale olhar e a visita sugerida;
+//  2. envia no grupo do cliente o que está APROVADO e programado para hoje ou antes (dia 5,
+//     ou o próximo dia útil). O que a regra aprovou é refeito e reavaliado antes de sair
+//     (resumo_mensal_conferir_envio): se mudou de lado, volta para a equipe e não sai. O que
+//     uma pessoa aprovou sai como ela aprovou. Em levas de até `resumo_mensal_por_rodada`
+//     (15) por rodada, 1,5 s entre uma e outra: o cron espera 60 s. O que não coube sai na
+//     rodada seguinte, ainda nas 9h.
 //
 // Os avisos à pós-venda não se repetem a cada rodada: o "falta aprovar" e o "falta o
 // número da usina" do cliente modelo saem só na rodada das 9h00; a falta do número dos
@@ -56,13 +62,17 @@ Deno.serve(async (req) => {
     const zH = { 'Content-Type': 'application/json', 'Client-Token': ZC };
     const { data: resp } = await admin.from('equipe').select('telefone')
       .eq('resp_posvenda', true).eq('ativo', true).maybeSingle();
+    // 06/12: o aviso do resumo vai ao grupo do pós-venda com menção (avisos_destino `resumo`);
+    // sem o grupo, ou se ele falhar, vai no privado, como antes
+    const canais: unknown[] = [];
     const avisaEquipe = async (msg: string) => {
-      if (simular || !ZI || !ZT || !ZC || !resp?.telefone) return;
-      await fetch(`${base}/send-text`, { method: 'POST', headers: zH,
-        body: JSON.stringify({ phone: resp.telefone, message: msg }) });
+      if (simular) return;
+      const r = await avisarEquipe({ C, tipo: 'resumo', texto: msg, privado: resp?.telefone });
+      canais.push(r.canais);
     };
     const nome2 = (s: string) => String(s || '').split(' ').slice(0, 2).join(' ');
     const ddmm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+    const motivos = (i: any) => ((i.motivos || []) as string[]).join('; ');
     // a rodada das 9h00; as de 9h10 a 9h50 só enfileiram o que faltava e mandam o resto
     const primeiraRodada = agora.getUTCMinutes() < 10 || body.forcar_hora === true;
     const modelo = new Set((C.resumo_mensal_obras || '').split(',').map((x) => x.trim()).filter(Boolean));
@@ -70,28 +80,54 @@ Deno.serve(async (req) => {
 
     // ---------- 1. enfileirar o mês que fechou ----------
     let enfileirados: any[] = [];
-    const preparo = parseInt(C.resumo_mensal_preparo_dia || '3', 10);
+    let naoVai: any[] = [];
+    const preparo = parseInt(C.resumo_mensal_preparo_dia || '2', 10);
     if (diaMes >= preparo) {
       const { data: r, error } = await admin.rpc('resumo_mensal_enfileirar', { p_simular: simular });
       if (error) return json({ erro: 'enfileirar: ' + error.message }, 500);
-      enfileirados = ((r?.itens || []) as any[]).filter((i) => !i.pulado);
+      const itens = (r?.itens || []) as any[];
+      enfileirados = itens.filter((i) => !i.pulado);
+      naoVai = itens.filter((i) => i.decisao === 'nao_envia');
       const mes = r?.mes ? NOMES[parseInt(String(r.mes).slice(5, 7), 10) - 1] : '';
-      if (enfileirados.length) {
-        // com todos os clientes a lista passa de 50 nomes: aí vai a conta, e o nome só de
-        // quem teve dia sem internet (o texto já explica ao cliente; vale olhar antes)
-        const semNet = enfileirados.filter((i) => i.sem_comunicacao === true).map((i) => nome2(i.cliente));
-        const corpo = enfileirados.length <= 10
-          ? enfileirados.map((i) => `• ${nome2(i.cliente)} — sai às 9h de ${ddmm(String(i.envio))} se aprovado`).join('\n')
-          : `${enfileirados.length} clientes, para sair às 9h de ${ddmm(String(enfileirados[0].envio))} se aprovados.`
-            + (semNet.length ? `\n\n📶 Com dias sem internet no mês: ${semNet.join(', ')}.` : '');
-        await avisaEquipe(`☀️ *Resumo de ${mes} esperando revisão*\n\n${corpo}`
-          + `\n\n_Abra o Pós-venda → Hoje para ler e aprovar. Nada sai sem sua confirmação._`);
+      if (enfileirados.length || naoVai.length) {
+        const auto = enfileirados.filter((i) => i.aprovado === true);
+        const decidir = enfileirados.filter((i) => i.aprovado !== true);
+        const atencao = auto.filter((i) => i.atencao === true);
+        const visita = enfileirados.filter((i) => Array.isArray(i.visita) && i.visita.length);
+        const envio = String((enfileirados[0] || naoVai[0]).envio || '');
+        const partes: string[] = [`☀️ *Resumo de ${mes} na régua*`];
+        if (auto.length) {
+          partes.push(`✅ *${auto.length} aprovado${auto.length > 1 ? 's' : ''} pela regra* (de ${C.resumo_auto_min_pct || '70'}% a `
+            + `${C.resumo_auto_max_pct || '130'}% do esperado): ${auto.length > 1 ? 'saem' : 'sai'} às 9h de ${ddmm(envio)}.`);
+        }
+        if (decidir.length) {
+          partes.push(`👀 *Para vocês decidirem (${decidir.length}):*\n`
+            + decidir.map((i) => `• ${nome2(i.cliente)} — ${motivos(i) || 'confira'}`).join('\n')
+            + `\n_Aprovando até as 9h de ${ddmm(envio)}, ${decidir.length > 1 ? 'saem' : 'sai'} junto. Pós-venda → Hoje._`);
+        }
+        if (atencao.length) {
+          partes.push(`⚠️ *Saíram pela regra, mas vale olhar (abaixo de ${C.resumo_auto_atencao_pct || '85'}%):*\n`
+            + atencao.map((i) => `• ${nome2(i.cliente)} — ${i.desempenho}% do esperado`).join('\n'));
+        }
+        if (visita.length) {
+          partes.push(`🔧 *Sugestão de visita* (dois meses abaixo de ${C.resumo_auto_atencao_pct || '85'}%, sem causa anotada):\n`
+            + visita.map((i) => `• ${nome2(i.cliente)} — `
+              + (i.visita as any[]).map((v) => `${v.apelido} ${v.desempenho_ant}% e ${v.desempenho}%`).join('; ')).join('\n'));
+        }
+        if (naoVai.length) {
+          partes.push(`📞 *Não vai, ligar para o cliente:*\n`
+            + naoVai.map((i) => `• ${nome2(i.cliente)} — ${motivos(i)}`).join('\n'));
+        }
+        if (!auto.length && decidir.length && C.resumo_auto_ativo !== '1') {
+          partes.push('_A aprovação automática está desligada (resumo_auto_ativo): todos esperam vocês._');
+        }
+        await avisaEquipe(partes.join('\n\n'));
       }
       // 02/12: usina sem o número do mês não entra como "0 kWh" (resumo_mensal_obra
       // devolve falta_geracao). Sem este aviso o cliente ficava sem resumo e ninguém
       // sabia por quê. Cliente modelo: todo dia até o dia 10, na rodada das 9h00. Os
       // outros: uma vez, quando os resumos do mês entram na régua.
-      const faltam = ((r?.itens || []) as any[]).filter((i) => i.pulado && Array.isArray(i.falta_geracao));
+      const faltam = itens.filter((i) => i.pulado && Array.isArray(i.falta_geracao));
       const avisar = faltam.filter((i) => modelo.has(String(i.obra_id))
         ? (primeiraRodada && diaMes <= 10) : enfileirados.length > 0);
       if (avisar.length) {
@@ -109,7 +145,7 @@ Deno.serve(async (req) => {
     }
 
     const { data: fila, error: ef } = await admin.from('regua_contatos')
-      .select('id, obra_id, texto_custom, status_aprovacao, data_programada, adiado_para, data_limite, obras(cliente, whatsapp_grupo_id, optout_em)')
+      .select('id, obra_id, texto_custom, status_aprovacao, aprovada_por, data_programada, adiado_para, data_limite, obras(cliente, whatsapp_grupo_id, optout_em)')
       .eq('modelo', 'resumo_mensal').eq('status', 'pendente')
       .lte('data_programada', hoje).gte('data_limite', hoje).order('id');
     if (ef) return json({ erro: 'fila: ' + ef.message }, 500);
@@ -117,7 +153,8 @@ Deno.serve(async (req) => {
     const enviados: string[] = [];
     const esperando: string[] = [];
     const bloqueados: string[] = [];
-    let restantes = 0;
+    const voltaram: string[] = [];
+    const prontos: any[] = [];
     for (const c of (fila || []) as any[]) {
       const o = c.obras || {};
       if ((c.adiado_para || c.data_programada) > hoje) continue;
@@ -125,34 +162,61 @@ Deno.serve(async (req) => {
       if (!o.whatsapp_grupo_id || String(o.whatsapp_grupo_id).startsWith('http') || o.optout_em || !c.texto_custom) {
         bloqueados.push(nome2(o.cliente)); continue;
       }
-      // a leva desta rodada já foi: o resto sai na próxima (de 10 em 10 minutos, até 9h50)
-      if (enviados.length >= porRodada) { restantes++; continue; }
+      prontos.push(c);
+    }
+    // a leva desta rodada; o resto sai na próxima (de 10 em 10 minutos, até 9h50)
+    const leva = prontos.slice(0, porRodada);
+    const restantes = prontos.length - leva.length;
+
+    // o que a regra aprovou é refeito e reavaliado agora, antes de sair
+    const conferidos = new Map<number, any>();
+    const autoIds = leva.filter((c) => c.aprovada_por === 'regra automática').map((c) => c.id);
+    let erroConferir: string | null = null;
+    if (autoIds.length) {
+      const { data: cf, error: ecf } = await admin.rpc('resumo_mensal_conferir_envio', { p_ids: autoIds, p_simular: simular });
+      if (ecf || !cf?.ok) erroConferir = ecf?.message || cf?.erro || 'sem resposta';
+      for (const it of ((cf?.itens || []) as any[])) conferidos.set(Number(it.id), it);
+    }
+
+    for (const c of leva) {
+      const o = c.obras || {};
+      let texto: string = c.texto_custom;
+      if (c.aprovada_por === 'regra automática') {
+        const it = conferidos.get(Number(c.id));
+        // sem conseguir conferir, não manda: fica para a próxima rodada
+        if (!it) { bloqueados.push(`${nome2(o.cliente)} (não consegui conferir a regra${erroConferir ? ': ' + erroConferir : ''})`); continue; }
+        if (!it.enviar) { voltaram.push(`${nome2(o.cliente)} — ${motivos(it) || 'mudou de lado'}`); continue; }
+        texto = it.texto || texto;
+      }
       if (simular) { enviados.push(nome2(o.cliente)); continue; }
       if (!ZI || !ZT || !ZC) return json({ erro: 'Z-API não configurada.' }, 500);
       if (enviados.length) await new Promise((res) => setTimeout(res, 1500));
       const r = await fetch(`${base}/send-text`, { method: 'POST', headers: zH,
-        body: JSON.stringify({ phone: o.whatsapp_grupo_id, message: c.texto_custom }) });
+        body: JSON.stringify({ phone: o.whatsapp_grupo_id, message: texto }) });
       if (!r.ok) { bloqueados.push(`${nome2(o.cliente)} (Z-API ${r.status})`); continue; }
-      await admin.rpc('regua_marcar_enviado', { p_id: c.id, p_texto: c.texto_custom });
+      await admin.rpc('regua_marcar_enviado', { p_id: c.id, p_texto: texto });
       enviados.push(nome2(o.cliente));
     }
 
     // "falta aprovar" e "sem grupo" só na rodada das 9h00: nas outras seria o mesmo aviso
-    // de novo. Recusa da Z-API é desta rodada e vai sempre.
+    // de novo. Recusa da Z-API, falha na conferência e o que voltou da regra são desta
+    // rodada e vão sempre.
     const avisarEsperando = primeiraRodada ? esperando : [];
-    const avisarBloq = primeiraRodada ? bloqueados : bloqueados.filter((b) => b.includes('Z-API'));
+    const avisarBloq = primeiraRodada ? bloqueados : bloqueados.filter((b) => b.includes('Z-API') || b.includes('conferir'));
     const ultimaRodada = agora.getUTCMinutes() >= 50;
-    if (enviados.length || avisarEsperando.length || avisarBloq.length) {
+    if (enviados.length || avisarEsperando.length || avisarBloq.length || voltaram.length) {
       const lista = (ns: string[]) => ns.length <= 15 ? ns.map((n) => `• ${n}`).join('\n') : `${ns.length} clientes`;
       await avisaEquipe(
         (enviados.length ? `📬 *Resumo do mês enviado*\n${lista(enviados)}\n`
            + (restantes ? `_Mais ${restantes} ${ultimaRodada ? 'às 9h do próximo dia útil' : 'na próxima leva, em 10 minutos'}._\n` : '') : '')
+        + (voltaram.length ? `\n🔁 *Voltaram para vocês na hora do envio* (a regra refez o resumo e ele mudou de lado):\n`
+           + voltaram.map((n) => `• ${n}`).join('\n') + `\n_Aprovando, sai às 9h do próximo dia útil._\n` : '')
         + (avisarEsperando.length ? `\n⏳ *Não saiu — falta aprovar:*\n${lista(avisarEsperando)}\n`
            + `_Aprovando, sai às 9h do próximo dia útil._\n` : '')
         + (avisarBloq.length ? `\n⚠️ *Não saiu:*\n${avisarBloq.map((n) => `• ${n}`).join('\n')}\n` : ''));
     }
 
-    return json({ ok: true, simular, enfileirados: enfileirados.length, enviados, restantes, esperando, bloqueados });
+    return json({ ok: true, simular, enfileirados: enfileirados.length, enviados, restantes, esperando, bloqueados, voltaram, canais });
   } catch (e) {
     return json({ erro: String((e as Error)?.message || e) }, 500);
   }
