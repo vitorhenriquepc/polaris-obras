@@ -1268,8 +1268,12 @@ correções, está em https://claude.ai/artifact/14aH4BeZm52NSuRxk62zf8 (§10).
 
 **O grupo do pós-venda** ("Polaris - Pós venda", criado pelo Vitor em 02/12) está em
 `config.posvenda_grupo_id`. Quem está no grupo se confere sem gravar nada, pelo
-`resolver-grupos-lote` (v10) com `{convite, membros: true}`. Ele procura a Isabela pelo
-telefone **e pelo LID** (armadilha 54).
+`resolver-grupos-lote` (v12) com `{convite, membros: true}`. Ele procura a Isabela pelo
+telefone **e pelo LID** (armadilha 54). Desde 06/12 ele tem também `{membros_lote: [grupos]}`,
+só leitura e até 40 grupos por chamada: devolve o núcleo do telefone de quem está em cada grupo,
+sem a equipe e sem a Isabela. Ele usa a consulta leve da Z-API (`light-group-metadata`), porque a
+completa (`group-metadata`) respondeu *"The smartphone is not responding"* em cada grupo do lote.
+Nos 114 grupos de cliente, a Isabela veio pelo LID em todos, e os clientes, pelo telefone.
 
 **Desde 03/12 os quatro avisos fixos do dia vão ao grupo, com menção à Lívia** (Vitor: *"liga
 tudo"*; no ar às 10h52). São a conferência das 7h30 (`conferencia-diaria`), as pendências
@@ -3960,6 +3964,23 @@ Conferido no banco em **22/09/2026**.
       ser marcada na entrada do lead, porque com comissão menor o vendedor ganha mais marcando
       outra origem. O modelo sugerido é 3% mais 2% de bônus por conversão, e o vínculo dos
       vendedores (CLT ou PJ) tem de passar pelo contador.
+
+      **Cruzamento com a planilha dos leads da IA (06/12).** A planilha é a "BASE ATENDIMENTOS
+      IA", no Drive do Vitor, e não entra no repositório. Só valeu contato anterior ao fechamento,
+      procurado por três números: o telefone do card, o de quem escreveu no grupo da obra e o de
+      quem está no grupo sem nunca ter escrito (`membros_lote`, acima). **39 das 114 vendas** desde
+      17/03 passaram pela planilha: LEAD 24, Google 12 e disparo para lista 3. "LEAD" parece ser o
+      Meta, mas o Vitor ainda não confirmou. O Meta traz cerca de 6 vezes mais gente, e o Google
+      converte cerca de 3 vezes mais: de quem chegou de março a outubro, sai 1 venda a cada 26
+      pessoas no Google e a cada 74 no LEAD. Das 32 vendas marcadas como tráfego, 25 foram achadas
+      (16 LEAD e 9 Google) e 7 não estão na planilha. Outras 11 chegaram pelo anúncio e estão no
+      card como indicação, network, retomada ou prospecção ativa. Ficaram fora da conta os números
+      da equipe e o final 0335, que aparecem na planilha como teste.
+
+- [ ] **JULIANO BARAVIERA (4924): o valor no card é R$ 21,90**, e a receita de outubro no DRE
+      também (achado em 06/12, no cruzamento acima). Confirmar o valor do contrato e corrigir no
+      card: o `trg_sincroniza_valor` leva o valor para a ficha, e a ficha o leva para o DRE
+      (`trg_dre_from_fin`).
 
 - [x] **Aprovação automática do resumo do mês** (pedido do Vitor, 06/12). **Aplicada em 06/12**
       (Vitor: *"vamos seguir sua recomendação... pode aplicar essa regra"*; §4, "A aprovação
