@@ -3875,6 +3875,28 @@ Conferido no banco em **22/09/2026**.
       monitoramento); chave para desligar; e, antes de ligar, o valor do kWh calibrado com o
       Fio B. A aprovação de hoje não segura nada: os 64 foram aprovados em 2 minutos, e o
       texto não diz se a geração está boa, então quem aprova não tem como julgar.
+      **Pesquisa de 06/12 (o Vitor pediu sugestão, não resposta fechada).** Mercado: no Brasil,
+      integradoras alertam com a geração mais de 10% abaixo do esperado sem explicação do
+      clima e pedem visita acima de 15% ou com o desvio por dois meses; PR abaixo de 75% de
+      forma consistente pede investigação. A Enphase deixa o limite com o instalador e manda
+      baixá-lo se o clima dispara alarme à toa; garantias residenciais nos EUA usam 90% do
+      estimado, em períodos longos. Para dias sem dado não há número padrão: a prática é
+      achar a falha, estimar ou excluir, e dizer no relatório (o resumo já faz). Esses 10–15%
+      são contra um modelo (kWp × sol × PR), que erra com o tempo; o nosso % compara com as
+      vizinhas nos mesmos dias de sol, então o tempo já sai da conta. Nossos dados de setembro
+      a novembro (70 clientes por mês): abaixo de 70%, só a Igreja (0% em outubro, quando
+      ainda não gerava, e 41% em novembro); acima de 130%, ninguém; de 115 a 130%, a
+      Fundadores do posto (122–125% todo mês) e a Igreja de Penápolis (122%, Penápolis sem
+      coordenada); de 70 a 84%, o Gilberto (80% todo mês, duas usinas a 70–73%), a academia
+      (78 e 82%, o sistema antigo com sombra do prédio) e o Murilo (80% em outubro). Dias sem
+      dado em novembro: 56 com nenhum, 10 com até 7, 1 com 8 a 15, 1 com 16 a 29 (JACIR, 18) e
+      2 o mês inteiro (LUCINEI e SOLANGE, que já ficam de fora por falta do número).
+      **Sugestão:** sai sozinho de 70% a 130%; fora disso, grupo. De 70 a 85%, sai, mas entra
+      na lista da pós-venda, e dois meses seguidos abaixo de 85% sem causa anotada viram
+      visita. Até 15 dias sem dado, sai (a seção "Dias sem internet" explica e lembra o
+      cliente do Wi-Fi); de 16 a 29, grupo; o mês inteiro, não sai e vira tarefa de ligar.
+      Primeiro resumo e número de app com gente. Uns 3 a 5 por mês iriam ao grupo. Os limites
+      viram parâmetros na `config`, para ajustar depois de 2 ou 3 meses.
 - [ ] **Repensar a mensagem de indicação de R$ 300** (Vitor, 06/12: *"não está sendo muito
       válido, a gente precisava reformular... para um outro cenário"*; pensar juntos depois).
       É o `d45_indica1` (*"Indique e Ganhe Polaris: R$ 300 por indicação que fecha, até 1,5%
