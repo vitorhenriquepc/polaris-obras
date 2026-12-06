@@ -40,6 +40,9 @@ Deno.serve(async (req: Request) => {
     // da IA: quem chamou pelo anúncio às vezes é o cônjuge, que está no grupo e nunca escreveu
     // (a mensagens_recebidas só vê quem escreveu). Membro que vem pelo LID (armadilha 54) não
     // tem telefone: só é contado. No máximo 40 grupos por chamada (o pedido tem 150 s).
+    // Usa a consulta leve da Z-API (sem o link de convite): a completa devolveu "The
+    // smartphone is not responding" depois de ~15 s em cada grupo, em 06/12. Cada grupo
+    // espera no máximo 12 s.
     if (Array.isArray(body.membros_lote)) {
       const nucleo = (t: unknown) => {
         let d = String(t || '').replace(/\D/g, '');
@@ -61,7 +64,14 @@ Deno.serve(async (req: Request) => {
       const grupos: string[] = body.membros_lote.slice(0, 40).map((g: unknown) => String(g));
       const saida: unknown[] = [];
       for (const g of grupos) {
-        const gm = await fetch(`${base}/group-metadata/${encodeURIComponent(g)}`, { headers: zH });
+        let gm: Response;
+        try {
+          gm = await fetch(`${base}/light-group-metadata/${encodeURIComponent(g)}`,
+                           { headers: zH, signal: AbortSignal.timeout(12000) });
+        } catch (e) {
+          saida.push({ grupo: g, ok: false, membros: 0, equipe: 0, lid: 0, numeros: [], resposta: 'sem resposta em 12 s: ' + String(e).slice(0, 60) });
+          continue;
+        }
         const meta = await gm.json().catch(() => ({}));
         const parts: any[] = Array.isArray(meta?.participants) ? meta.participants : [];
         const numeros: string[] = [];
