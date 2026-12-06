@@ -1316,7 +1316,9 @@ cobrança das fotos (`obras_cobranca_fotos`) e o "Checklist concluído" com as 4
 (`obra_para_instalador_grupo`). O texto é o mesmo nos dois canais. A reserva contra repetição
 (armadilha 46) vale também no privado, e a conferência de entrega (armadilha 47) não olha o
 privado (só grupo de cliente). O banco e o `notificar-grupo` foram ao ar em 06/12 à tarde; o
-painel, depois das 18h.
+painel, às 18h08 (#94). O site serviu o painel novo às 18h08, igual à `main` byte a byte, com a
+sintaxe validada no arquivo publicado. Os testes do Chromium, repetidos contra ele, passaram:
+equipe sem grupo 22 de 22, e item 7, card e Fast Track sem falha.
 
 **Uma pessoa, mais de um número** (14/10). `equipe.telefones_extra` guarda os
 outros números de quem escreve nos grupos — hoje o Jefferson (…1313 no
