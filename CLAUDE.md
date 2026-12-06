@@ -800,10 +800,12 @@ pós-venda com usina** (Vitor: *"pode estender para os outros clientes"*;
 quem é cliente é a `obra_no_posvenda`, e os clientes modelo continuam na frente. O caminho:
 
 1. **dia 2 em diante, 9h** (depois do fechamento do SolarView, 8h30 do dia 2) — a edge function `resumo-mensal` chama
-   `resumo_mensal_enfileirar()`, que põe o resumo na régua como `aguardando`
-   (modelo `resumo_mensal`) e avisa a Lívia. Com mais de 10, o aviso dá a conta e o
-   nome só de quem teve dia sem internet;
-2. a Lívia aprova, **um a um**, na aba Hoje do Pós-venda (a mesma lista da régua);
+   `resumo_mensal_enfileirar()`, que põe o resumo na régua (modelo `resumo_mensal`). **Desde
+   06/12 a regra da aprovação automática decide na entrada** (abaixo): o que passa já entra
+   aprovado; o resto entra `aguardando`, com o motivo. O aviso vai ao grupo do pós-venda
+   (a partir da v4, 07/12);
+2. a equipe aprova, **um a um**, na aba Hoje do Pós-venda (a mesma lista da régua), só o que a
+   regra mandou para ela;
 3. **dia 5 às 9h** — ou o **próximo dia útil** (`proximo_dia_util`: pula
    sábado, domingo e feriado cadastrado) — sai no grupo. **Nunca em fim de
    semana, nunca fora das 9h.** Não aprovado a tempo, a Lívia é avisada e sai
@@ -811,6 +813,53 @@ quem é cliente é a `obra_no_posvenda`, e os clientes modelo continuam na frent
    minutos, das 9h00 às 9h50, e cada rodada manda até `resumo_mensal_por_rodada` (15),
    com 1,5 s entre um e outro: o cron espera 60 s pela resposta, e são ~60 resumos. O
    "falta aprovar" e o "falta o número" do cliente modelo vão só na rodada das 9h00.
+
+### A aprovação automática do resumo do mês
+Decisão do Vitor em 06/12 (*"vamos seguir sua recomendação referente aos relatórios. Pode
+aplicar essa regra"*; `migrations/2026-12-06_resumo_aprovacao_automatica.sql`). Os 64 de
+novembro foram aprovados em 2 minutos sem a tela dizer se a geração estava boa: a aprovação
+não segurava nada. A pesquisa e os números que sustentam os limites estão em §10, "Aprovação
+automática do resumo do mês". A regra mora em **`resumo_mensal_regra(obra, mes, resumo)`**,
+que só avalia:
+
+| decisão | quando |
+|---|---|
+| **sai sozinho** | de 70% a 130% do esperado (a usina contra as vizinhas nos mesmos dias de sol, `usinas_saude_calc` do fim do mês, ponderado pelo kWp) e até 15 dias sem dado |
+| **para a equipe decidir** | abaixo de 70% ou acima de 130% (no total ou numa usina), sem como comparar, 16 a 29 dias sem dado, **primeiro resumo do cliente**, número do app do fabricante (usina sem API) |
+| **não vai** | 30 dias ou mais sem dado em todas as usinas (o mês inteiro, em fevereiro): vira tarefa de ligar |
+
+De 70% a 85% sai, mas o aviso lista (*"vale olhar"*); dois meses seguidos abaixo de 85% numa
+usina sem causa anotada (`nota_geracao` ou causa vigente) vira **sugestão de visita**. Os
+dias sem dado são os das interrupções que o próprio resumo mostra ao cliente; os dias em que
+o cliente desliga não contam. Os limites são `config.resumo_auto_*`, e
+`resumo_auto_ativo = 0` desliga (tudo volta a esperar a equipe; a avaliação continua).
+
+- **Na entrada** (`resumo_mensal_enfileirar`): o automático entra `aprovada`, com
+  `aprovada_por = 'regra automática'`; o motivo de quem fica para a equipe vai no
+  `bloqueio_motivo`, que é a frase que a aba Hoje mostra junto do texto
+  (`resumo_mensal_motivo`). Cada avaliação fica em **`resumo_avaliacao`** (regra 3.6).
+- **Na hora do envio** (`resumo_mensal_conferir_envio`, chamada pela v4): o que **a regra**
+  aprovou é refeito e reavaliado. Continua automático: sai com o texto refeito. Mudou de
+  lado (a usina caiu, o dado chegou diferente): volta para `aguardando`, não sai, e o aviso
+  diz *"voltaram para vocês"*. Sem conseguir conferir, não manda. **O que uma pessoa aprovou
+  sai como ela aprovou.**
+- **O aviso** (v4): no grupo do pós-venda com menção (`avisos_destino`, tipo `resumo`):
+  quantos saíram pela regra, o que é para decidir e por quê, o que vale olhar, a visita
+  sugerida e o que não vai.
+
+**Simulado em novembro (06/12):** dos 66, 3 sairiam sozinhos (os únicos que já tinham
+recebido resumo: Gilberto 80%, ATA 85% e MARASCA 89%); dos outros 63, 59 só por ser o
+primeiro. Fora isso: IGREJA (41%), JACIR (18 dias sem dado), Tays (o açougue com 137%, ver
+§10) e Júnior (número do app). Visita sugerida: Gilberto (Avenida Brasília 72% e 72%, Rua Luiz
+P. Barreto 72% e 70%) e a casa do Renato (83% e 81%). A partir de dezembro, o primeiro resumo
+já foi, e o esperado é que 3 a 5 por mês vão para a equipe.
+
+⚠️ **O lote de 07/12 passou pela regra** (`migrations/2026-12-06_resumo_lote_0712_pela_regra.sql`):
+Igreja, JACIR e Tays voltaram de "aprovado pelo Vitor" para `aguardando`, com o motivo e quem
+tinha aprovado guardados. O "primeiro resumo" não contou: a aprovação dele já foi de gente.
+
+⚠️ **08/12 é feriado em Araçatuba (Padroeira, em `feriados`)**: o que não sair em 07/12 sai às
+9h de 09/12.
 
 **Medido em 02/12, novembro:** dos 69 clientes do pós-venda com usina, 60 entram na
 régua. Ficam de fora 7 sem o número do mês de uma usina (a pós-venda é avisada uma vez) e
@@ -1219,8 +1268,12 @@ correções, está em https://claude.ai/artifact/14aH4BeZm52NSuRxk62zf8 (§10).
 
 **O grupo do pós-venda** ("Polaris - Pós venda", criado pelo Vitor em 02/12) está em
 `config.posvenda_grupo_id`. Quem está no grupo se confere sem gravar nada, pelo
-`resolver-grupos-lote` (v10) com `{convite, membros: true}`. Ele procura a Isabela pelo
-telefone **e pelo LID** (armadilha 54).
+`resolver-grupos-lote` (v12) com `{convite, membros: true}`. Ele procura a Isabela pelo
+telefone **e pelo LID** (armadilha 54). Desde 06/12 ele tem também `{membros_lote: [grupos]}`,
+só leitura e até 40 grupos por chamada: devolve o núcleo do telefone de quem está em cada grupo,
+sem a equipe e sem a Isabela. Ele usa a consulta leve da Z-API (`light-group-metadata`), porque a
+completa (`group-metadata`) respondeu *"The smartphone is not responding"* em cada grupo do lote.
+Nos 114 grupos de cliente, a Isabela veio pelo LID em todos, e os clientes, pelo telefone.
 
 **Desde 03/12 os quatro avisos fixos do dia vão ao grupo, com menção à Lívia** (Vitor: *"liga
 tudo"*; no ar às 10h52). São a conferência das 7h30 (`conferencia-diaria`), as pendências
@@ -1249,6 +1302,21 @@ indicação). Às 7h24 o Lourival, do telefone da obra, respondeu em áudio perg
 revisões "que estão na garantia", e a conversa seguiu no grupo. Achar a origem (as automações
 do SolarView, e se o número da Isabela ainda está conectado ao SolarZ) e decidir se continua é
 do Vitor (§10).
+
+**A equipe de campo recebe no grupo dela; sem grupo, no WhatsApp do telefone** (Vitor, 06/12:
+*"quando não tem grupo... dispara a mensagem direto no pessoal do instalador; quando tiver o
+grupo, aí prioriza a mensagem no grupo"*; `migrations/2026-12-06_equipe_sem_grupo_no_privado.sql`).
+Bruno GGX (São Carlos) e Guilherme Carvalho (Bauru) não têm grupo, e até então o aviso de
+agendamento do painel dizia "cadastre o grupo" e os crons pulavam calados. A regra é uma só,
+**`equipe_destino(equipe)`**: o grupo; sem grupo, o telefone com 55 (só equipe ativa); nenhum
+dos dois, ninguém. Ela vale para os quatro avisos da equipe: o agendamento, a remarcação e o
+link do checklist do painel (o `notificar-grupo` v19 aceita `{equipe_id}` e escolhe o destino
+no servidor; o número nunca vem da tela), a "Agenda de amanhã" (`obras_para_lembrete`), a
+cobrança das fotos (`obras_cobranca_fotos`) e o "Checklist concluído" com as 4 fotos
+(`obra_para_instalador_grupo`). O texto é o mesmo nos dois canais. A reserva contra repetição
+(armadilha 46) vale também no privado, e a conferência de entrega (armadilha 47) não olha o
+privado (só grupo de cliente). O banco e o `notificar-grupo` foram ao ar em 06/12 à tarde; o
+painel, depois das 18h.
 
 **Uma pessoa, mais de um número** (14/10). `equipe.telefones_extra` guarda os
 outros números de quem escreve nos grupos — hoje o Jefferson (…1313 no
@@ -1632,6 +1700,7 @@ Pedidos novos do mesmo dia (Vitor):
 | `regua_usina_resolvidos(simular)` | tira da régua o aviso de internet/parada que já não vale (usina voltou, obra não ligada, queda que já teve aviso) — `pulado` com o motivo. Cron `regua-usina-voltou` e `regua_expirar`. Só service_role |
 | `entrega_conferir(simular)` · `entrega_avisada(ids)` | **a mensagem chegou ao grupo?** Confere o que saiu nas últimas 24 h para grupo de cliente (painel, régua, relatório, pesquisa) contra a cópia que volta pelo webhook (`Sistema/Polaris`); o que não voltou em 10 min vira aviso à pós-venda, um por grupo a cada 6 h (`entrega_conferida`). Só service_role — armadilha 47 |
 | `definir_responsavel(equipe, funcao)` | troca a pessoa de um dos dois papéis; só admin |
+| `equipe_destino(equipe)` | para onde vai o aviso da equipe de campo: o grupo dela; sem grupo, o telefone com 55 (só equipe ativa); nulo se nenhum. Os três crons e o `notificar-grupo` (`{equipe_id}`) perguntam a ela. Só service_role (06/12) |
 | `get_kpis_financeiro(ini, fim)` | R$/Wp e execução × faturamento, **com a cobertura junto** — quantas obras sustentam cada número e o que falta para as outras |
 | `obra_custos_realizados(obra)` | o realizado da obra vindo do extrato, campo a campo; diz também se o extrato cobre o período da obra |
 | `dia_util_ate(data)` | o último dia útil em `data` ou antes — é o que antecipa o aviso de fim de semana para a sexta |
@@ -1645,7 +1714,9 @@ Pedidos novos do mesmo dia (Vitor):
 | `resumo_mensal_obra(obra, mes)` | **o resumo do mês de um cliente**, todas as usinas juntas, com o texto pronto para o grupo e os números em json — geração, economia, tempo, dias sem geração com o previsto, retorno do investimento, bandeira. Sem IA, não grava. Recusa mês aberto e mês da instalação. Desde 02/12, os dias sem comunicação saem em "📶 Dias sem internet" e devolvem `sem_comunicacao`; registro que começa depois da instalação devolve `registro_completo = false` |
 | `usina_geracao_manual(usina, mes, kwh, parcial_ate, nota, simular)` | lança o mês de uma usina **sem API**, lido no app do fabricante. Recusa sobrescrever mês da plataforma e "até o dia" fora do mês |
 | `usina_historico_definir(usina, kwh, ate, fonte, simular)` | grava o que a usina gerou **antes** do monitoramento daqui (o passado que a plataforma não devolve). Exige dizer a fonte |
-| `resumo_mensal_enfileirar(mes, envio, simular)` | põe na régua, como `aguardando`, o resumo das obras do cliente modelo e, com `resumo_mensal_todos = 1` (desde 02/12), de todo cliente do pós-venda com usina; envio no dia 5 ou no próximo dia útil, nunca hoje; um por obra por mês |
+| `resumo_mensal_enfileirar(mes, envio, simular)` | põe na régua o resumo das obras do cliente modelo e, com `resumo_mensal_todos = 1` (desde 02/12), de todo cliente do pós-venda com usina; envio no dia 5 ou no próximo dia útil, nunca hoje; um por obra por mês. Desde 06/12 passa cada um pela `resumo_mensal_regra`: o automático entra aprovado (`aprovada_por = 'regra automática'`), o resto `aguardando` com o motivo, e 30 dias sem dado entra `pulado` |
+| `resumo_mensal_regra(obra, mes, resumo, saude, saude_ant, contato)` | **a regra da aprovação automática do resumo** (06/12): devolve `decisao` (`automatico`, `equipe`, `nao_envia`), os `motivos`, o desempenho ponderado, os dias sem dado, se é o primeiro, se tem número do app, a `atencao` (70–85%) e a `visita` sugerida. Só avalia, não grava |
+| `resumo_mensal_conferir_envio(ids, simular)` | na hora do envio, refaz e reavalia o que **a regra** aprovou: segue automático, sai com o texto refeito; mudou de lado, volta para `aguardando`. Grava em `resumo_avaliacao`. Só service_role |
 | `proximo_dia_util(data)` | o primeiro dia útil em `data` ou depois — pula sábado, domingo e `feriados` (o `dia_util_ate` anda para trás e não olha feriado) |
 | `obras_cobranca_fotos()` | quem a `cobranca-fotos` (8h, seg–sáb) cobra no grupo da equipe: obra **com data de instalação** já passada, faltando foto obrigatória, no máximo 2 avisos. Vale na execução (6–7; 2–3 na manutenção) e, desde 16/10, por **30 dias depois da ativação** (`cobranca_fotos_dias_pos_ativacao`) — a TANAKA foi ativada com 0 de 11 fotos e a cobrança tinha parado |
 | `trava_datas_obra()` (gatilho `trg_datas_obra`) | recusa em `obras` data antes de 2020 ou a mais de 3 anos de hoje nos campos digitados (fechamento, instalação, término, conclusão, vistoria, trava). Só confere o campo que **mudou**. Mensagem: *"Data impossível em data de instalação: 01/01/0001. Confira o ano."* |
@@ -1743,6 +1814,8 @@ Prefira criar parâmetro a chumbar número no código.
 | `resumo_mensal_obras` | obras do Gilberto, do UNI AUTO POSTO (Júnior Bassetto) e da academia ATA (Renato, 4563, desde 04/11) | **quem é cliente modelo** — ids de obra separados por vírgula. Quem está aqui sai do resumo da IA |
 | `resumo_mensal_todos` | **1** (desde 02/12) | o resumo do mês vale para todo cliente do pós-venda com usina, além dos clientes modelo |
 | `resumo_mensal_por_rodada` | 15 | quantos resumos o `resumo-mensal` manda por rodada (o cron espera 60 s; roda de 10 em 10 minutos nas 9h) |
+| `resumo_auto_ativo` | **1** (desde 06/12) | a aprovação automática do resumo do mês (`resumo_mensal_regra`). Em 0, tudo volta a esperar a equipe, e a avaliação continua |
+| `resumo_auto_min_pct` · `resumo_auto_max_pct` · `resumo_auto_atencao_pct` · `resumo_auto_dias_sem_dado` | 70 · 130 · 85 · 15 | os limites da regra: sai sozinho de 70% a 130% do esperado e até 15 dias sem dado; abaixo de 85% vai na lista "vale olhar" e conta para a visita. Ajustar depois de 2 ou 3 meses |
 | `pilula_mensal_ativa` | **0** (desde 02/12) | o resumo do mês escrito pela IA (`mensagens-usina-auto`, dia 5). Desligado: o resumo para todos tomou o lugar |
 | `resumo_sem_acumulado_obras` | obra do UNI AUTO POSTO | obras cujo resumo **não** traz o "Desde a instalação" nem o retorno do investimento — o Júnior viu o acumulado só no primeiro (setembro) |
 | `resumo_mensal_dia` · `resumo_mensal_preparo_dia` | 5 · 2 | dia do envio (ou o próximo dia útil) · a partir de quando o resumo entra na régua para aprovar |
@@ -2863,6 +2936,14 @@ número. O `perf_ratio` já está calibrado (0,78); o `economia_por_kwh` não.
     chamada à parte. **Quando um aviso "não saiu", olhe o `net._http_response` antes do
     `cron.job_run_details`.**
 
+56. **Em jsonb, `lista || objeto || objeto` não junta os dois objetos: põe dois itens na
+    lista.** O `||` vai da esquerda para a direita, e lista com objeto acrescenta o objeto como
+    item. Em 06/12 a `resumo_mensal_enfileirar` fazia `itens := itens || jsonb_build_object(...)
+    || case ... else '{}'::jsonb end` e cada cliente entrava duas vezes, a segunda como `{}`
+    (na simulação de outubro: 53 itens vazios). Pego pela simulação, antes de qualquer
+    gravação. O certo é `itens || (objeto || objeto)`. **Simule e conte os itens que a função
+    devolve, não só a decisão de cada um.**
+
 ---
 
 ## 10. Estado e pendências
@@ -2953,6 +3034,32 @@ Conferido no banco em **22/09/2026**.
       dividido pelo total em kWh — e um `calibrar_tarifa()`. O
       `tarifa_status()` marca `provisorio: true` e conta 8 meses desde a
       última calibração real, então o lembrete continua cobrando.
+      **Em 06/12 o Vitor mandou uma conta de novembro** (CPFL Paulista, B1 residencial,
+      bandeira verde) e pediu para **considerar o Fio B**. A conta dá TE R$ 0,29020 e TUSD
+      R$ 0,44925 por kWh sem impostos, R$ 0,79140 com PIS (1,17%) e COFINS (5,41%): é a
+      tarifa cheia, e o 0,7968 de hoje é praticamente ela. O número não fecha com essa
+      conta: o cliente não puxou nada da rede no mês (0 kWh consumidos, 915 injetados,
+      5.137 kWh de saldo), então não houve compensação, nem linha de Fio B, nem ICMS (só os
+      50 kWh do custo de disponibilidade, isentos). Pela Lei 14.300, em 2026 a energia
+      compensada ainda paga 60% do Fio B (75% em 2027, 90% em 2028); a consumida na hora
+      economiza a tarifa cheia. Falta uma conta **com consumo e compensação no mesmo mês**
+      (traz a energia compensada, o Fio B cobrado e o ICMS) ou o Fio B da tabela da ANEEL
+      (os dados abertos não responderam em 06/12). Não calibrar antes dos resumos de 07/12
+      saírem: os textos foram feitos com 0,7968. A conta não entra no repositório (é de
+      cliente).
+      **A segunda conta veio em 06/12, com consumo e compensação no mesmo mês** (B1 residencial,
+      CPFL Paulista, novembro, ICMS 18%; de quem não é cliente nosso, então não dá para medir a
+      geração dela). Ela fecha a conta com o Fio B, e o modelo reproduz os centavos da conta:
+      cada kWh consumido custa **R$ 0,9653** com tributos (TUSD 0,44925 + TE 0,29020); cada kWh
+      **compensado** devolve **R$ 0,7309** (a TUSD compensada é 0,32894, e a diferença, R$ 0,12031,
+      é 60% do Fio B: o Fio B dela é ~R$ 0,2005 sem tributos; o ICMS da TUSD continua cobrado
+      sobre a energia compensada). O consumido na hora economiza a tarifa cheia. O 0,7968 de
+      hoje equivale a **28% de consumo na hora**; a faixa citada para casa é de 30% a 40%
+      (comércio ~70%). **Recomendação: R$ 0,80 (30%)**, calibrado em 07/12 depois dos envios,
+      se o Vitor não preferir outro número (o conservador, como se nada fosse consumido na
+      hora, é R$ 0,73). Com o Fio B subindo: 2027 (75%) compensado 0,699 e 30% = 0,779; 2028
+      (90%) 0,667 e 0,756, com a tarifa de hoje. O lembrete de fevereiro (`tarifa-lembrete`,
+      degrau do Fio B) cobra a troca. A conta não entra no repositório.
 - [ ] Completar distância em km e valor. De **71 obras**: **58 sem km**,
       **23 sem valor**, 22 sem os dois — **59 com pelo menos um furo**.
       Toda obra tem ficha financeira criada; o que falta é preencher.
@@ -3183,6 +3290,28 @@ Conferido no banco em **22/09/2026**.
       byte a byte com o `resumo_mensal_obra`. Uma conferência está marcada para 07/12 às 8h30:
       se uma usina voltou e devolveu os dias, o texto dela muda, e ele volta para aprovação.
       Em 07/12, conferir as levas (9h00 a 9h50) e a cópia de cada um voltando do grupo.
+      **06/12:** a IGREJA BATISTA VIDEIRA (4810) gerou **41% do esperado** em novembro e o
+      resumo dela está entre os aprovados (664 kWh, *"1,8% do investimento de R$ 30.000"*).
+      Ela só gera desde 12/11 (instalada em 19/10) e, desde então, todo dia faz 44 a 46% do
+      que as vizinhas fazem por kWp, com sol ou nublado: parece que só parte do sistema
+      (18,6 kWp, 30 módulos) está no monitoramento, ou que parte não funciona. Recomendei
+      segurar; a decisão é do Vitor. Entraram mais dois como `aguardando` para 07/12: o
+      Júnior (1054) e o THALES (1055, o primeiro dele). O do THALES ia dizer *"desde a
+      instalação: 663 kWh"*: a usina foi ligada em 03/12, depois da leitura mensal do dia 2, e
+      `usina_geracao` não tinha outubro (190 kWh de 22 a 31/10, que estavam em `usina_dia`).
+      Buscado em 06/12 (`solarview-geracao` só dessa usina, `meses` 3); agora diz 853 kWh e
+      4,9% do investimento. Entre os 64, nenhum tinha essa falta. ⚠️ Usina ligada depois do
+      dia 2 só ganha os dois meses do `geracao-parcial`: melhoria pendente, o vinculador
+      buscar o histórico mensal na hora de ligar.
+      **06/12, a regra aplicada ao lote** (Vitor: *"pode aplicar essa regra"*): Igreja (41%),
+      JACIR (18 dias sem dado) e Tays (o açougue com 137% do esperado) voltaram para
+      `aguardando`; ficam 61 aprovados e 5 esperando (esses três, o Júnior e o THALES). A minha
+      leitura: segurar a Igreja até conferir o sistema; os outros quatro podem ser aprovados.
+      Sem aprovação, saem às 9h de 09/12 (08/12 é feriado).
+      ⚠️ **Tays, açougue a 137%:** a potência cadastrada é a do SolarView (20 kWp, decisão do
+      Vitor em 28/09), e a contagem de módulos dá 29,25 kWp. Os números do texto (kWh e R$)
+      estão certos; o que sai do lugar é o "esperado". Enquanto a potência não for corrigida,
+      a regra manda o resumo dela para a equipe todo mês (acima de 130%).
 - [x] **Saúde da usina: no ar desde 28/09** (PR #39). Arquivo publicado baixado,
       idêntico ao repositório, sintaxe validada e o teste do Chromium repetido
       contra ele: 9 de 9. O Vitor aprovou em
@@ -3504,7 +3633,7 @@ Conferido no banco em **22/09/2026**.
       `ok = true`, a cópia de volta do grupo 6 s depois, e nenhum 503 ou 500 no
       `notificar-grupo` desde a v17. Repetido em 24 h, só os dois casos conhecidos
       (TANAKA e JULIANO). O cliente já recebeu as duas; não há o que desfazer.
-- [ ] **Resumo de outubro do JÚNIOR (contato 777) diz 0 kWh nas duas usinas da
+- [x] **Resumo de outubro do JÚNIOR (contato 777) diz 0 kWh nas duas usinas da
       fazenda.** São as SolarEdge sem API: outubro do app não foi lançado
       (`usina_geracao_manual`), e a função escreve **0 kWh · R$ 0** para usina sem o
       mês — o total de 4.410 kWh é só a Fundadores. **Não aprovar como está.** Falta
@@ -3516,6 +3645,12 @@ Conferido no banco em **22/09/2026**.
       fazenda continuam sem outubro e sem novembro. O resumo de novembro **não** entra
       enquanto faltar o número das duas (item 2: a função para e a pós-venda é avisada
       às 9h, até o dia 10). O Vitor ficou de mandar os números do app.
+      **Em 06/12 o Vitor mandou o novembro do app**: Usina 1 — fazenda 11,9 MWh e Usina 2 —
+      fazenda 12,9 MWh, mês inteiro (`migrations/2026-12-06_junior_novembro_app.sql`, lançado
+      pelo Claude a pedido dele). O resumo de novembro entrou na régua como `aguardando`
+      (contato 1054, envio 07/12): ≈ 29.600 kWh, ≈ R$ 23.600. Outubro não veio; sem ele só a
+      comparação com o mês anterior não sai. O 777 (outubro) fica como pulado: o Vitor
+      disse em 06/12 para desconsiderar outubro do Júnior.
 - [x] ~~**Usina que cai e volta: aviso de internet só depois de 48 h**~~ **No ar em
       05/11** (Vitor: "pode fazer a regra das 48h"; §4, "Usina sem internet"). No
       teste com os dados do dia, a rodada de problemas escreveria **0** avisos (a
@@ -3664,7 +3799,7 @@ Conferido no banco em **22/09/2026**.
       "💬 N para tratar" e o "marcar tratada" da ficha. Trocar isso pelo "esperando
       resposta" da Isabela é decisão do Vitor.
 
-- [ ] **DOLORES (4914): nota 8 em 24/11, e ninguém soube** (§4, "NPS"). Pelo formulário:
+- [x] **DOLORES (4914): nota 8 em 24/11, e ninguém soube** (§4, "NPS"). Pelo formulário:
       *"...contava com uma experiência de 3 meses antes do primeiro pagamento, o que não
       houve... acreditava que ao ter um apagão, teria energia em casa... ele não deixou
       claro sobre a necessidade de uma bateria com o triplo do preço"*. A reclamação é
@@ -3672,6 +3807,10 @@ Conferido no banco em **22/09/2026**.
       está ciente (03/12).** ⚠️ A régua dela segue: o pedido de indicação
       (`d45_indica1`) está marcado para 07/01. Falta decidir se quem deu nota abaixo de 9
       recebe pedido de indicação (8 é neutro no NPS; detrator é de 0 a 6).
+      **Decidido (Vitor, 06/12): nota abaixo de 9 só não recebe o convite do Google; o pedido
+      de indicação no grupo continua.** Já era assim: o `nps-resposta` e a
+      `nps_cobranca_google` só convidam com nota 9 ou 10, e a `regua_bloqueio` não olha a
+      nota. A DOLORES recebe o `d45_indica1` em 07/01.
 - [x] ~~**39 obras sem `cliente_id`**~~ **Feito em 02/12** (Vitor: *"pode criar
       automático"*; §4, "Obras"): 38 cadastros novos, 1 junção (a manutenção da Luciana
       Babetto), e o gatilho dá o cliente a toda obra nova. O "EDILSON CAVASANA" da
@@ -3736,13 +3875,19 @@ Conferido no banco em **22/09/2026**.
          em 06/10, com movimentos até 06/10: o resumo sairia vazio todo dia, e 3 das 4
          parcelas vencidas sem baixa venceram depois do fim do extrato (podem estar pagas).
          Fica para quando o OFX for importado toda semana. Engenharia, depois;
-      6. grupo para as equipes Bruno GGX e Guilherme Carvalho, ou marcar como inativas:
-         **falta o Vitor dizer** se elas ainda trabalham com a Polaris e mandar o grupo;
+      6. ~~Bruno GGX e Guilherme Carvalho~~: são instaladores e ficam ativos (Vitor, 06/12).
+         Os dois têm telefone e nenhum grupo; o Guilherme também não tem link de agenda.
+         **Feito em 06/12** (Vitor: *"dispara a mensagem direto no pessoal do instalador;
+         quando tiver o grupo, prioriza o grupo"*): sem grupo, os quatro avisos da equipe vão
+         para o WhatsApp do telefone, enviados pelo sistema (§4, "Quem recebe o quê");
       7. ~~WhatsApp das páginas~~: feito em 05/12, segue o papel.
 
       As 5 correções, com o ok do Vitor em 05/12: o banco e as funções no mesmo dia (o
       `notificar-grupo` v18 e o `nps-resposta` v6), e as telas (painel, `cliente.html` e
-      `nps.html`) depois das 18h:
+      `nps.html`) às 18h06 (#93). O site serviu as três às 18h07; a sintaxe foi validada no
+      arquivo publicado e os testes do Chromium, repetidos contra ele, passaram (painel 16,
+      páginas 8, card 22, Fast Track 34). A página do cliente, aberta sem login contra o banco
+      de verdade, leva ao número da pós-venda:
       - ~~a nota que a IA lê com confiança abaixo de 7 se perde~~: avisa a pós-venda (§4, "NPS");
       - ~~o texto do "Criar grupo"~~: diz os nomes de quem entra;
       - ~~a tela Responsáveis lista 7 dos 17 avisos~~: lista os 18 e os 3;
@@ -3777,6 +3922,10 @@ Conferido no banco em **22/09/2026**.
       **A manutenção é cobrada: R$ 30 por placa** (Vitor, 04/12). Não existem as duas
       manutenções sem custo que o Lourival ouviu; os R$ 360 que a Lívia passou são as 12
       placas da Rosilei.
+      **Vitor (06/12): o número da Isabela está ligado só ao SolarView, e ele corrigiu lá.**
+      Mas às 7h00 e 7h01 de 06/12, um domingo, saíram mais duas iguais, no privado do Thalles
+      Vinicius (4308): a correção pode ter sido depois disso. A conferência de 07/12 às 8h30
+      procura outra; se não aparecer nenhuma até o próximo aniversário de 6 meses, fechar.
 - [ ] **O vigia dos crons: conferir a primeira semana** (03/12, armadilha 55).
       `select job, resultado, count(*) from cron_chamada group by 1, 2` não pode ter
       `desistiu` nem `sem_registro` sem explicação. Até 10h55 de 03/12 eram 8 chamadas
@@ -3815,6 +3964,75 @@ Conferido no banco em **22/09/2026**.
       ser marcada na entrada do lead, porque com comissão menor o vendedor ganha mais marcando
       outra origem. O modelo sugerido é 3% mais 2% de bônus por conversão, e o vínculo dos
       vendedores (CLT ou PJ) tem de passar pelo contador.
+
+      **Cruzamento com a planilha dos leads da IA (06/12).** A planilha é a "BASE ATENDIMENTOS
+      IA", no Drive do Vitor, e não entra no repositório. Só valeu contato anterior ao fechamento,
+      procurado por três números: o telefone do card, o de quem escreveu no grupo da obra e o de
+      quem está no grupo sem nunca ter escrito (`membros_lote`, acima). **39 das 114 vendas** desde
+      17/03 passaram pela planilha: Meta 24, Google 12 e disparo para lista 3 (na planilha, o
+      Meta se chama "LEAD"; Vitor, 06/12). Em valor de projeto, o Meta soma R$ 334.980 e o Google
+      R$ 199.132. As 7 vendas de tráfego sem rastro na planilha somam R$ 196.640. Juntas são 43
+      vendas e R$ 730.752, 35% dos R$ 2,06 milhões das 114 (20 vendas estão sem valor no card). O
+      Meta traz cerca de 6 vezes mais gente, e o Google converte cerca de 3 vezes mais: de quem
+      chegou de março a outubro, sai 1 venda a cada 26 pessoas no Google e a cada 74 no Meta. Das
+      32 vendas marcadas como tráfego, 25 foram achadas (16 Meta e 9 Google) e 7 não estão na
+      planilha. Outras 11 chegaram pelo anúncio e estão no card como indicação, network, retomada
+      ou prospecção ativa. Ficaram fora da conta os números da equipe e o final 0335, que aparecem
+      na planilha como teste.
+
+- [ ] **JULIANO BARAVIERA (4924): o valor no card é R$ 21,90**, e a receita de outubro no DRE
+      também (achado em 06/12, no cruzamento acima). Confirmar o valor do contrato e corrigir no
+      card: o `trg_sincroniza_valor` leva o valor para a ficha, e a ficha o leva para o DRE
+      (`trg_dre_from_fin`).
+
+- [x] **Aprovação automática do resumo do mês** (pedido do Vitor, 06/12). **Aplicada em 06/12**
+      (Vitor: *"vamos seguir sua recomendação... pode aplicar essa regra"*; §4, "A aprovação
+      automática do resumo do mês"): o banco desde a tarde de 06/12; a `resumo-mensal` v4, que
+      avisa no grupo e confere na hora do envio, sobe em 07/12 depois dos envios de novembro.
+      A primeira rodada de verdade é a de dezembro (entra em 04/01, sai em 05/01). O que
+      estava escrito antes: A regra dele:
+      geração abaixo de 70% do esperado vai para a pós-venda no grupo; de 70% para cima sai
+      sozinho; mais de 30 dias sem internet não manda. Simulado nos 64 de novembro, com a
+      saúde da usina (`usinas_saude_calc('2026-11-30')`, a mesma comparação com as vizinhas
+      da aba Usinas, ponderada pelo kWp de cada usina do cliente): **63 sairiam sozinhos e 1
+      iria para a equipe**, a IGREJA (41%). Entre 70 e 84% só o GILBERTO (80%: Luiz P.
+      Barreto 70% e Av. Brasília 72%). Ninguém passou de 30 dias sem internet; o maior foi o
+      JACIR, 18 dias (13 a 30/11). O que eu propus junto, esperando o ok: teto de ~130% (dado
+      errado: usina errada ligada, como o Alessandro até 02/12, ou potência errada); número
+      do app e primeiro resumo do cliente sempre com gente; refazer o texto e as regras na
+      hora de mandar; o de 30 dias sem internet vira tarefa da pós-venda (o cliente está sem
+      monitoramento); chave para desligar; e, antes de ligar, o valor do kWh calibrado com o
+      Fio B. A aprovação de hoje não segura nada: os 64 foram aprovados em 2 minutos, e o
+      texto não diz se a geração está boa, então quem aprova não tem como julgar.
+      **Pesquisa de 06/12 (o Vitor pediu sugestão, não resposta fechada).** Mercado: no Brasil,
+      integradoras alertam com a geração mais de 10% abaixo do esperado sem explicação do
+      clima e pedem visita acima de 15% ou com o desvio por dois meses; PR abaixo de 75% de
+      forma consistente pede investigação. A Enphase deixa o limite com o instalador e manda
+      baixá-lo se o clima dispara alarme à toa; garantias residenciais nos EUA usam 90% do
+      estimado, em períodos longos. Para dias sem dado não há número padrão: a prática é
+      achar a falha, estimar ou excluir, e dizer no relatório (o resumo já faz). Esses 10–15%
+      são contra um modelo (kWp × sol × PR), que erra com o tempo; o nosso % compara com as
+      vizinhas nos mesmos dias de sol, então o tempo já sai da conta. Nossos dados de setembro
+      a novembro (70 clientes por mês): abaixo de 70%, só a Igreja (0% em outubro, quando
+      ainda não gerava, e 41% em novembro); acima de 130%, ninguém; de 115 a 130%, a
+      Fundadores do posto (122–125% todo mês) e a Igreja de Penápolis (122%, Penápolis sem
+      coordenada); de 70 a 84%, o Gilberto (80% todo mês, duas usinas a 70–73%), a academia
+      (78 e 82%, o sistema antigo com sombra do prédio) e o Murilo (80% em outubro). Dias sem
+      dado em novembro: 56 com nenhum, 10 com até 7, 1 com 8 a 15, 1 com 16 a 29 (JACIR, 18) e
+      2 o mês inteiro (LUCINEI e SOLANGE, que já ficam de fora por falta do número).
+      **Sugestão:** sai sozinho de 70% a 130%; fora disso, grupo. De 70 a 85%, sai, mas entra
+      na lista da pós-venda, e dois meses seguidos abaixo de 85% sem causa anotada viram
+      visita. Até 15 dias sem dado, sai (a seção "Dias sem internet" explica e lembra o
+      cliente do Wi-Fi); de 16 a 29, grupo; o mês inteiro, não sai e vira tarefa de ligar.
+      Primeiro resumo e número de app com gente. Uns 3 a 5 por mês iriam ao grupo. Os limites
+      viram parâmetros na `config`, para ajustar depois de 2 ou 3 meses.
+- [ ] **Repensar a mensagem de indicação de R$ 300** (Vitor, 06/12: *"não está sendo muito
+      válido, a gente precisava reformular... para um outro cenário"*; pensar juntos depois).
+      É o `d45_indica1` (*"Indique e Ganhe Polaris: R$ 300 por indicação que fecha, até 1,5%
+      do contrato"*) e o `d90_indica2`. Até 15/10, das 20 indicações, nenhuma fechou, e quase
+      todas eram falso alarme da IA (§4, "Indicações"). Ideia do Claude para a conversa: pedir
+      a indicação no resumo do mês, quando o cliente vê quanto economizou, em vez de um dia
+      fixo.
 
 Próximos módulos: garantia e nota fiscal · tela de indicação com o funil novo ·
 comercial (o mapa do Ploomes está a caminho; ver acima).
