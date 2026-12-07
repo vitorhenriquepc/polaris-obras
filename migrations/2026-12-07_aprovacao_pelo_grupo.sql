@@ -425,8 +425,14 @@ begin
   end if;
 
   if v_alvo.id is null then
-    -- respondeu a outra mensagem do grupo (o aviso das 8h, por exemplo): não é com a Isabela
-    if v_ref is not null then return json_build_object('acao', 'conversa'); end if;
+    -- respondeu a outra mensagem do grupo (o aviso das 8h, por exemplo): não é com a Isabela.
+    -- O comando fica registrado (só ele, não a conversa), para conferir o que a Z-API manda.
+    if v_ref is not null then
+      insert into public.aprovacao_grupo_resposta (zapi_message_id, referencia, fone, texto, acao, payload)
+      values (v_msg, v_ref, v_fone, left(v_raw, 2000), 'outra_mensagem', p)
+      on conflict (zapi_message_id) do nothing;
+      return json_build_object('acao', 'conversa');
+    end if;
     if v_todos or coalesce(array_length(v_nums, 1), 0) > 0 then
       select * into v_alvo from public.aprovacao_grupo
        where tipo = 'lista' and postado_em > now() - interval '3 days' order by id desc limit 1;
@@ -445,6 +451,9 @@ begin
           'Não vi em qual mensagem você respondeu. Responda em cima da mensagem do cliente (arraste para o lado) '
           || 'ou escreva o número da lista: *ok 3*, *não 3*, *ok todos*.');
       end if;
+      insert into public.aprovacao_grupo_resposta (zapi_message_id, referencia, fone, texto, acao, payload)
+      values (v_msg, v_ref, v_fone, left(v_raw, 2000), 'sem_referencia', p)
+      on conflict (zapi_message_id) do nothing;
       return json_build_object('acao', 'conversa');
     end if;
   end if;

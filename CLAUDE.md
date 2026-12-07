@@ -1514,6 +1514,48 @@ cliente esperando resposta é a escada da Isabela. Desde 02/12 (item 15) a lista
 clientes, o selo e a ficha também contam as esperas abertas da escada ("⏳ esperando
 resposta"), e não mais a marcação `lida_em`.
 
+### Aprovar pelo grupo do pós-venda
+Pedido do Vitor em 07/12 (*"A gente conseguiria aprovar tudo dentro do grupo do pós-venda?"*; no
+teste, *"somente eu e o pós-venda aprova"*); `migrations/2026-12-07_aprovacao_pelo_grupo.sql`, edge
+function `aprovacao-grupo` (v1) e `webhook-whatsapp-v2` v8. Nos 90 dias até 07/12, 213 mensagens
+pediram aprovação. Das 159 decisões, 148 foram do Vitor e 10 da Lívia: a aprovação morava na aba
+Hoje, que ela quase não abre. 28 venceram sem ninguém decidir.
+
+- **Postar:** a `aprovacao-grupo` posta no grupo do pós-venda (`config.posvenda_grupo_id`) uma
+  lista numerada, com menção a quem está no pós-venda, e depois uma mensagem por item. Cada uma
+  traz o texto exato que o cliente vai ler, até quando vale e o que ajuda a decidir: o motivo do
+  resumo, e, no aviso de usina, o SolarView de agora e a causa anotada pela equipe. A pausa entre
+  uma mensagem e outra é `aprovacao_grupo_pausa_seg` (6 s), e a chamada não passa de 110 s. Quem
+  monta os textos é o banco (`aprovacao_grupo_preparar`). Cada mensagem postada fica em
+  **`aprovacao_grupo`**, com o id que a Z-API devolveu. **Por enquanto ela é chamada à mão**: não
+  há cron (§10).
+- **Decidir:** responder em cima da mensagem do cliente com *ok* (aprova), *não* (e o motivo, se
+  quiser), *texto:* e o texto novo (a versão nova vai ao grupo e pede outro ok) ou *desfaz*. Na lista:
+  *ok todos*, *ok 1 3 5*, *ok 1 a 10*, *não 2*. Sem responder em cima de nada, o número vale para a
+  última lista (até 3 dias). Quem decide é o banco (**`aprovacao_grupo_responder`**), pela mesma regra
+  do `regua_decidir`, e a Isabela confirma no grupo respondendo à pessoa. Aprovar grava o texto
+  mostrado (`texto_custom`); se o texto mudou depois de postado, a versão nova vai ao grupo e nada é
+  aprovado. `aprovada_por` fica "Nome (grupo do pós-venda)".
+- **Quem aprova:** `config.aprovacao_grupo_pode`, pelo papel (`resp_posvenda`, `resp_alertas`) ou
+  pelo id da pessoa na equipe. Em 07/12: o Vitor e quem está no pós-venda. Os outros leem "Quem aprova
+  por aqui: Livia e Vitor. Nada foi mudado."
+- **A reação não aprova:** a equipe reage com 👍 para dizer "vi" (49 vezes em 60 dias nos grupos de
+  clientes). A reação a uma mensagem nossa só fica registrada.
+- Todo comando fica em **`aprovacao_grupo_resposta`**, com o corpo que a Z-API mandou (regra 3.6). A
+  conversa normal do grupo não é gravada.
+- Desliga com `config.aprovacao_grupo_ativa = 0`: o webhook volta a tratar o grupo como "grupo
+  interno". A aba Hoje continua aprovando como antes.
+
+**Primeiro uso, 07/12:** as 15 abertas (10 marcos de retorno e 5 avisos de Wi-Fi) foram postadas das
+16h57 às 16h59. Às 17h00 o Vitor escreveu *"Ok todos"*: as 15 foram aprovadas e a confirmação foi ao
+grupo. Elas não entraram na régua das 17h, que já tinha montado a fila, e a régua manda 6 por dia.
+⚠️ A mensagem dele chegou **sem `referenceMessageId`**: ou ele escreveu direto no grupo, ou a Z-API não
+diz em qual mensagem se respondeu. O número da lista resolveu; falta confirmar com uma resposta em
+cima de uma mensagem (§10). Os marcos foram escritos em 06/12, com o kWh a 0,7968: o R$ deles ficou
+uns 0,4% abaixo do cálculo de hoje (0,80). Testado antes de ligar: 53 casos no Postgres local e 30 no
+Node. No ar, as duas funções devolvem 403 com token errado, e as cópias da régua das 17h e as
+mensagens de clientes continuaram sendo gravadas pelo webhook v8.
+
 ### Indicações
 `indicacoes` — nova → contatada → visita → fechada/perdida, e **descartada**
 ("não era indicação", desde 15/10).
@@ -1747,6 +1789,8 @@ Pedidos novos do mesmo dia (Vitor):
 | `mascarar_credenciais(texto)` | esconde só o valor da senha (e o login da mesma mensagem), sem apagar a conversa; o gatilho `mascara_credencial` usa no insert e no update (02/12) |
 | `obra_no_posvenda(obra)` | quem é cliente do pós-venda: chegou na última etapa da trilha, não foi cancelada, não é a obra da visita do plano, e a manutenção só conta se o cliente não tiver outra obra ativa (02/12) |
 | `cliente_da_obra_achar(nome, telefone)` · `obra_cliente_auto()` (gatilho `trg_obra_cliente_auto`) · `clientes_criar_das_obras(simular)` | **toda obra ganha cliente** (02/12): junta a um cadastro que já existe só com o mesmo telefone (`fone_nucleo`) **e** uma palavra do nome em comum (`nomes_tem_palavra_comum`); senão cria com os dados da obra. O gatilho age na obra sem `cliente_id` ao inserir ou salvar e nunca derruba a gravação; a rotina faz as que já existem, uma a uma, e simula por padrão. Só service_role |
+| `aprovacao_grupo_preparar(itens)` · `aprovacao_grupo_registrar(tipo, msg, ids, lote, ordem, texto)` | o que postar no grupo do pós-venda para aprovação: a lista numerada e uma mensagem por item; com itens, a versão nova de um texto ajustado · guarda o id da Z-API de cada mensagem postada. Só service_role (07/12) |
+| `aprovacao_grupo_responder(corpo)` | lê a resposta no grupo do pós-venda (ok, não, texto:, desfaz, ok todos, ok 1 a 10), confere quem respondeu (`aprovacao_grupo_pode`) e decide pela regra do `regua_decidir`; devolve a confirmação para a Isabela. Só service_role (07/12) |
 | `nps_avisa_nota_baixa()` (gatilho `trg_nps_nota_baixa`) | nota abaixo de 9 pelo formulário avisa a pós-venda no privado, pelo `nps-resposta` (`{avisar_nps}`); de novo só se a nota ou o comentário mudarem. Uma falha do aviso nunca derruba a resposta do cliente (02/12) |
 
 ---
@@ -1862,6 +1906,7 @@ Prefira criar parâmetro a chumbar número no código.
 | `atendimento_sugestao_ativa` · `atendimento_sugestao_modelo` | 1 · o maior modelo | a sugestão de resposta junto do aviso da escada; o modelo é separado do `ia_modelo` da triagem (02/12) |
 | `posvenda_grupo_id` | o grupo "Polaris - Pós venda" | o grupo interno da pós-venda (02/12). A Isabela está nele. É para onde vão os avisos que `avisos_destino` manda ao grupo |
 | `avisos_destino` | `conferencia:grupo,pendencias:grupo,vinculo:grupo,regua_resumo:grupo,resumo:grupo` (desde 03/12; o `resumo`, do resumo do mês, desde 07/12) | para onde vai cada aviso fixo da equipe: `grupo` (com menção), `privado` ou `ambos`. Tipo fora da lista vai no privado; grupo que falha cai no privado (`avisar_equipe.ts`) |
+| `aprovacao_grupo_ativa` · `aprovacao_grupo_pode` · `aprovacao_grupo_pausa_seg` | **1** (desde 07/12) · `resp_posvenda` e o id do Vitor · 6 | a aprovação pelo grupo do pós-venda: liga/desliga (em 0, o grupo volta a ser "grupo interno" no webhook) · quem aprova, pelo papel ou pelo id na equipe · a pausa entre as mensagens postadas (§4) |
 | `cron_vigia_ativo` · `cron_vigia_tentativas` · `cron_vigia_janela_min` | 1 · 3 · 45 | o vigia dos crons (armadilha 55): liga/desliga, tentativas no total, e até quantos minutos depois da primeira ele ainda refaz. Desligar o vigia não desliga os crons |
 
 ⚠️ A `config` tem RLS: a tela só enxerga `agenda_token`, `grupo_fixos`,
@@ -3819,7 +3864,10 @@ Conferido no banco em **22/09/2026**.
       com o JOAO JOSE em 24/09) e o texto do resumo muda: é o que a conferência das 8h30
       pega (item "Resumo do mês para todos", acima).
 - [ ] **Régua espaçada:** `regua_por_dia` está em 6 desde 02/12 (eram 19 mensagens
-      represadas). A volta para 15 está agendada para 09/12.
+      represadas). A volta para 15 está agendada para 09/12. Em 07/12 entraram na fila as 15
+      aprovadas pelo grupo (de 06 e 07/12). Às 17h de 07/12 eram 25 na fila. Com 6 por dia, a
+      última sairia em 14/12, o último dia em que os avisos de Wi-Fi valem. Com 15 por dia a partir
+      de 09/12, todas saem até 10/12.
 - [x] ~~**Avisos da equipe de 02/12 cedo**~~ (conferência, pendências, prazos e cobrança
       de fotos da CJP), que não saíram por causa do bloqueio. Não há o que mandar: são
       retratos do dia, e os de 03/12 saem no horário com tudo o que está aberto.
@@ -4091,6 +4139,17 @@ Conferido no banco em **22/09/2026**.
       todas eram falso alarme da IA (§4, "Indicações"). Ideia do Claude para a conversa: pedir
       a indicação no resumo do mês, quando o cliente vê quanto economizou, em vez de um dia
       fixo.
+- [ ] **Aprovação pelo grupo do pós-venda: terminar o teste** (07/12, §4).
+      1. Confirmar se responder em cima de uma mensagem traz o `referenceMessageId` (o "Ok todos"
+         de 07/12 veio sem). Um "ok" em cima de qualquer uma das 15 já aprovadas não muda nada: a
+         Isabela responde "já estava aprovada". Sem a referência, fica valendo o número da lista.
+         Desde 07/12 o comando que não acha a mensagem também é gravado (`sem_referencia`,
+         `outra_mensagem`), para conferir.
+      2. Pôr a postagem em horário, depois que a IA escreve (10h20) e o resumo entra (9h), e trocar o
+         fim do aviso das 11h ("abra o Pós-venda → Régua") por "responda no grupo".
+      3. Ver a Lívia aprovar pelo grupo pela primeira vez.
+      4. A régua não olha feriado: mandou em 12/10, 02/11 e 20/11 e vai rodar em 08/12 e 25/12.
+         Segurar ou não é decisão do Vitor.
 
 Próximos módulos: garantia e nota fiscal · tela de indicação com o funil novo ·
 comercial (o mapa do Ploomes está a caminho; ver acima).
