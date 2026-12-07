@@ -46,6 +46,8 @@ const mascara = (t: string) => String(t || '')
 // para a obra (grupo_id = o telefone) e segue o caminho de sempre, e a escada passa a
 // vê-la; telefone da equipe é ignorado; número desconhecido fica em contato_privado e
 // avisa a pós-venda. ?simular=1 devolve a rota sem gravar nem mandar nada.
+// v8 (07/12): no grupo do pós-venda, a resposta "ok", "não", "texto:" ou "desfaz" a uma
+// mensagem de aprovação decide a mensagem da régua (aprovacao_grupo_responder).
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   // solta a trava de mensagem repetida se a gravação falhar, para a Z-API poder
@@ -75,6 +77,57 @@ Deno.serve(async (req: Request) => {
     };
     const fromMe = body.fromMe === true;
     const CAMPOS_OBRA = 'id, cliente, contrato, vendedor_id, iptu_avisado_em, iptu_respondido_em, optin_pedido_em, optin_em, optout_em, aceite_em, aceite_pedido_em, nps_enviado_em';
+
+    // ===== Grupo do pós-venda: aprovar as mensagens da régua pelo grupo (v8, 07/12) =====
+    // O grupo não é de obra: sem isto, a obra_do_grupo o dá como "grupo interno". Quem decide
+    // é o banco (aprovacao_grupo_responder): quem respondeu, a que mensagem e a mesma regra do
+    // regua_decidir; só aprova quem está em config.aprovacao_grupo_pode. Aqui só volta ao grupo
+    // a confirmação, respondendo à pessoa. O que nós mesmos mandamos (fromMe) e o grupo com
+    // aprovacao_grupo_ativa = 0 seguem o caminho de antes ("grupo interno").
+    if (ehGrupo && !fromMe) {
+      const pvGrupo = String(await cfg('posvenda_grupo_id', '')).trim();
+      if (pvGrupo && grupo === pvGrupo && (await cfg('aprovacao_grupo_ativa', '0')) === '1') {
+        if (simular) return json({ ok: true, simular: true, rota: 'aprovacao_grupo' });
+        const { data: ap, error: eAp } = await admin.rpc('aprovacao_grupo_responder', { p: body });
+        if (eAp) return json({ ok: false, erro: 'aprovacao_grupo: ' + eAp.message });
+        let confirmou = false;
+        if (ap?.responder) {
+          const ZI = (Deno.env.get('ZAPI_INSTANCE_ID') || '').trim();
+          const ZT = (Deno.env.get('ZAPI_TOKEN') || Deno.env.get('ZAPI_INSTANCE_TOKEN') || '').trim();
+          const ZC = (Deno.env.get('ZAPI_CLIENT_TOKEN') || '').trim();
+          if (ZI && ZT && ZC) {
+            try {
+              const corpo: Record<string, unknown> = { phone: grupo, message: ap.responder };
+              if (ap.citar) corpo.messageId = ap.citar;
+              const r = await fetch(`https://api.z-api.io/instances/${ZI}/token/${ZT}/send-text`, {
+                method: 'POST', headers: { 'Content-Type': 'application/json', 'Client-Token': ZC },
+                body: JSON.stringify(corpo),
+              });
+              const j = await r.json().catch(() => ({}));
+              const mid = r.ok ? (j?.messageId || j?.id || null) : null;
+              confirmou = !!mid;
+              if (mid && Array.isArray(ap.confirmar_ids) && ap.confirmar_ids.length) {
+                await admin.rpc('aprovacao_grupo_registrar', {
+                  p_tipo: 'confirmacao', p_message_id: mid, p_regua_ids: ap.confirmar_ids,
+                  p_lote: null, p_ordem: null, p_texto: null,
+                });
+              }
+            } catch (_) { /* a decisão já está gravada; a aba Hoje mostra */ }
+          }
+        }
+        if (Array.isArray(ap?.repostar) && ap.repostar.length) {
+          // texto ajustado: a versão nova vai ao grupo para o ok (aprovacao-grupo)
+          try {
+            const ct = await cfg('cron_token', '');
+            await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/aprovacao-grupo`, {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ token: ct, itens: ap.repostar }),
+            });
+          } catch (_) { /* fica para a próxima postagem */ }
+        }
+        return json({ ok: true, aprovacao: ap?.acao ?? null, confirmou });
+      }
+    }
 
     // ===== De quem é a conversa =====
     // Grupo: um grupo pode estar em mais de uma obra (a da visita do plano herda o
