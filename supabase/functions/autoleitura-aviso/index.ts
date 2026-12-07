@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { avisarEquipe } from './avisar_equipe.ts';
 
 // Lembrete de autoleitura.
 //
@@ -124,7 +125,10 @@ Deno.serve(async (req: Request) => {
       await new Promise((res) => setTimeout(res, 3000));
     }
 
-    // avisa a responsavel pelo pos-venda, igual a regua faz
+    // avisa a responsavel pelo pos-venda, igual a regua faz.
+    // 07/12: o aviso pode ir para o grupo do pós-venda, com menção (avisar_equipe.ts,
+    // avisos_destino `autoleitura`). Fora da lista, vai no privado, como sempre foi.
+    let envio = null;
     if (enviados || falhas.length) {
       const { data: resp } = await admin.from('equipe')
         .select('telefone').eq('resp_posvenda', true).eq('ativo', true).maybeSingle();
@@ -134,11 +138,15 @@ Deno.serve(async (req: Request) => {
           + (detalhes.length ? detalhes.map((d) => `• ${d}`).join('\n') : '_nenhum enviado_')
           + (falhas.length ? `\n\n⚠️ ${falhas.length} com problema:\n` + falhas.map((d) => `• ${d}`).join('\n') : '')
           + `\n\n*Polaris — Pos-venda* ☀️`;
-        await fetch(`${base}/send-text`, { method: 'POST', headers: zH, body: JSON.stringify({ phone: resp.telefone, message: msg }) });
+        const { data: cfgDest } = await admin.from('config').select('chave, valor')
+          .in('chave', ['avisos_destino', 'posvenda_grupo_id']);
+        const C: Record<string, string> = {};
+        (cfgDest || []).forEach((c: any) => { C[c.chave] = c.valor; });
+        envio = await avisarEquipe({ C, tipo: 'autoleitura', texto: msg, privado: resp.telefone });
       }
     }
 
-    return json({ ok: true, tipo, enviados, falhas });
+    return json({ ok: true, tipo, enviados, falhas, envio });
   } catch (err) {
     return json({ error: 'Erro interno: ' + (err as Error).message }, 500);
   }
