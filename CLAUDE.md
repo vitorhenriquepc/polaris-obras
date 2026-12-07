@@ -875,8 +875,12 @@ já foi, e o esperado é que 3 a 5 por mês vão para a equipe.
 Igreja, JACIR e Tays voltaram de "aprovado pelo Vitor" para `aguardando`, com o motivo e quem
 tinha aprovado guardados. O "primeiro resumo" não contou: a aprovação dele já foi de gente.
 
-⚠️ **08/12 é feriado em Araçatuba (Padroeira, em `feriados`)**: o que não sair em 07/12 sai às
-9h de 09/12.
+⚠️ **08/12 não é feriado em Araçatuba** (Vitor, 07/12). A tabela `feriados` tinha *"Padroeira de
+Araçatuba"* em 08/12 de 2026 e de 2027, e os dois foram desativados em 07/12
+(`migrations/2026-12-07_0812_nao_e_feriado.sql`). Com o dia contado como feriado, a escada da Isabela
+pararia em 08/12, e o cliente que escrevesse no grupo leria o aviso de feriado. Nenhum prazo de
+vistoria nem mensagem da régua dependia dele. O feriado municipal de Araçatuba é o aniversário da
+cidade, 02/12, que não está na tabela (§10).
 
 **Medido em 02/12, novembro:** dos 69 clientes do pós-venda com usina, 60 entram na
 régua. Ficam de fora 7 sem o número do mês de uma usina (a pós-venda é avisada uma vez) e
@@ -3379,7 +3383,7 @@ Conferido no banco em **22/09/2026**.
       JACIR (18 dias sem dado) e Tays (o açougue com 137% do esperado) voltaram para
       `aguardando`; ficam 61 aprovados e 5 esperando (esses três, o Júnior e o THALES). A minha
       leitura: segurar a Igreja até conferir o sistema; os outros quatro podem ser aprovados.
-      Sem aprovação, saem às 9h de 09/12 (08/12 é feriado).
+      Sem aprovação, sairiam às 9h do dia útil seguinte.
       **07/12:** às 8h30 os 61 aprovados batiam byte a byte com o `resumo_mensal_obra`. O Vitor
       aprovou pelo chat JACIR, Tays, Júnior e THALES (8h37). A Igreja também, com um aviso
       (*"não pegou o ciclo completo de geração, por isso foi baixa"*): entrou logo abaixo da
@@ -4148,8 +4152,13 @@ Conferido no banco em **22/09/2026**.
       2. Pôr a postagem em horário, depois que a IA escreve (10h20) e o resumo entra (9h), e trocar o
          fim do aviso das 11h ("abra o Pós-venda → Régua") por "responda no grupo".
       3. Ver a Lívia aprovar pelo grupo pela primeira vez.
-      4. A régua não olha feriado: mandou em 12/10, 02/11 e 20/11 e vai rodar em 08/12 e 25/12.
-         Segurar ou não é decisão do Vitor.
+      4. A régua não olha feriado: mandou em 12/10, 02/11 e 20/11 e vai rodar em 25/12 e 01/01.
+         Segurar ou não é decisão do Vitor. (08/12 não é feriado em Araçatuba: Vitor, 07/12.)
+- [ ] **Feriados de Araçatuba na tabela** (07/12). O 08/12 estava como feriado por engano e foi
+      desativado (§4). Falta decidir o aniversário da cidade, **02/12**, que é o feriado municipal
+      nas listas do TJSP e da CETESB e não está na tabela: em 02/12/2026 a equipe trabalhou. Se for
+      folga, entra 02/12/2027. A tabela também trata Carnaval e Quarta-feira de Cinzas como
+      feriado inteiro (são ponto facultativo): a escada da Isabela não conta esses dias.
 
 Próximos módulos: garantia e nota fiscal · tela de indicação com o funil novo ·
 comercial (o mapa do Ploomes está a caminho; ver acima).
