@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { avisarEquipe } from './avisar_equipe.ts';
 
 const SISTEMA = `Você lê mensagens que clientes de uma empresa de energia solar (Polaris, interior de São Paulo) mandam no grupo de WhatsApp da obra, LOGO DEPOIS de a empresa pedir uma nota de 0 a 10 sobre o serviço.
 
@@ -29,18 +30,18 @@ function json(b: unknown, s = 200) {
 // aviso nenhum: a DOLORES (4914) deu 8 em 24/11, com uma reclamação de venda, e a
 // equipe não soube. O formulário chega aqui pelo gatilho trg_nps_nota_baixa
 // ({avisar_nps: obra}).
-async function avisarPosvenda(admin: any, msg: string): Promise<boolean> {
+// 07/12: o aviso (nota baixa, ressalva e resposta para conferir) pode ir para o grupo do
+// pós-venda, com menção (avisar_equipe.ts, avisos_destino `nps`). Fora da lista, vai no
+// privado, como sempre foi; se o grupo falha, também.
+async function avisarPosvenda(admin: any, C: Record<string, string>, msg: string): Promise<boolean> {
   const ZI = (Deno.env.get('ZAPI_INSTANCE_ID') || '').trim();
   const ZT = (Deno.env.get('ZAPI_TOKEN') || Deno.env.get('ZAPI_INSTANCE_TOKEN') || '').trim();
   const ZC = (Deno.env.get('ZAPI_CLIENT_TOKEN') || '').trim();
   const { data: resp } = await admin.from('equipe').select('telefone')
     .eq('resp_posvenda', true).eq('ativo', true).maybeSingle();
   if (!ZI || !ZT || !ZC || !resp?.telefone) return false;
-  const r = await fetch(`https://api.z-api.io/instances/${ZI}/token/${ZT}/send-text`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json', 'Client-Token': ZC },
-    body: JSON.stringify({ phone: resp.telefone, message: msg }),
-  }).catch(() => null);
-  return !!(r && r.ok);
+  const r = await avisarEquipe({ C, tipo: 'nps', texto: msg, privado: resp.telefone });
+  return r.ok;
 }
 
 Deno.serve(async (req) => {
@@ -64,7 +65,7 @@ Deno.serve(async (req) => {
         + (com ? `Pelo formulário: "${com.length > 400 ? com.slice(0, 400) + '…' : com}"\n\n` : 'Pelo formulário, sem comentário.\n\n')
         + `_O formulário não responde nada ao cliente: alguém da equipe precisa entrar em contato._`;
       if (body.simular === true) return json({ acao: 'avisar_equipe', simular: true, mensagem: msg });
-      return json({ acao: 'avisar_equipe', avisou: await avisarPosvenda(admin, msg) });
+      return json({ acao: 'avisar_equipe', avisou: await avisarPosvenda(admin, C, msg) });
     }
 
     const obraId: string = body.obra_id;
@@ -107,7 +108,7 @@ Deno.serve(async (req) => {
         + `_Se for a nota, registre na ficha do cliente, no Pós-venda: "➕ Registrar resposta que veio por fora"._`;
       if (simular) return json({ acao: 'avisar_equipe', motivo: 'confianca baixa', simular: true, mensagem: msg, leitura: p });
       let avisou = false;
-      try { avisou = await avisarPosvenda(admin, msg); } catch (_) { /* nao bloqueia */ }
+      try { avisou = await avisarPosvenda(admin, C, msg); } catch (_) { /* nao bloqueia */ }
       return json({ acao: 'avisar_equipe', motivo: 'confianca baixa', avisou, leitura: p });
     }
 
@@ -176,7 +177,7 @@ Deno.serve(async (req) => {
     let avisou = false;
     if (avisaEquipe) {
       try {
-        avisou = await avisarPosvenda(admin,
+        avisou = await avisarPosvenda(admin, C,
           `😕 *Pesquisa com ${p.nota < 9 ? 'nota ' + p.nota : 'ressalva'} — ${obra.cliente}*${obra.contrato ? ' #' + obra.contrato : ''}\n\n`
           + `Nota ${p.nota}${p.reclamacao ? ': ' + p.reclamacao : (p.resumo ? ' (' + p.resumo + ')' : '')}\n`
           + `O que escreveu: "${texto.length > 300 ? texto.slice(0, 300) + '…' : texto}"\n\n`

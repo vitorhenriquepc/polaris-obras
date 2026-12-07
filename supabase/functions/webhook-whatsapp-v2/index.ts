@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { avisarEquipe } from './avisar_equipe.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -48,6 +49,9 @@ const mascara = (t: string) => String(t || '')
 // avisa a pós-venda. ?simular=1 devolve a rota sem gravar nem mandar nada.
 // v8 (07/12): no grupo do pós-venda, a resposta "ok", "não", "texto:" ou "desfaz" a uma
 // mensagem de aprovação decide a mensagem da régua (aprovacao_grupo_responder).
+// v9 (07/12): o aviso de número desconhecido no privado e o "pediu para sair?" saem pelo
+// avisar_equipe.ts (tipos privado_desconhecido e optout). config.avisos_destino pode
+// mandá-los ao grupo do pós-venda, com menção; tipo fora da lista continua no privado.
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   // solta a trava de mensagem repetida se a gravação falhar, para a Z-API poder
@@ -261,11 +265,10 @@ Deno.serve(async (req: Request) => {
               + `Esse número não é de nenhuma obra nem da equipe. Pode ser cliente com outro número, alguém da família ou alguém interessado.`
               + (digitos ? `\n\nPara responder pelo seu WhatsApp: wa.me/${digitos}` : '')
               + `\n\n— Isabela ☀️`;
-            const r = await fetch(`https://api.z-api.io/instances/${ZI}/token/${ZT}/send-text`, {
-              method: 'POST', headers: { 'Content-Type': 'application/json', 'Client-Token': ZC },
-              body: JSON.stringify({ phone: fone, message: aviso }),
-            });
-            avisou = r.ok;
+            // privado ou grupo do pós-venda: quem decide é config.avisos_destino (07/12)
+            const C = { avisos_destino: await cfg('avisos_destino', ''), posvenda_grupo_id: await cfg('posvenda_grupo_id', '') };
+            const envio = await avisarEquipe({ C, tipo: 'privado_desconhecido', texto: aviso, privado: fone });
+            avisou = envio.ok;
           }
         } catch (_) { /* o contato já está guardado */ }
       }
@@ -477,11 +480,10 @@ Responda APENAS com JSON:
             `a régua dele espera ${dias} dias.\n\n` +
             `• Se for isso: Pós-venda › ficha do cliente › *registrar saída*.\n` +
             `• Se não for: não precisa fazer nada.`;
-          const r = await fetch(`https://api.z-api.io/instances/${ZI}/token/${ZT}/send-text`, {
-            method: 'POST', headers: { 'Content-Type': 'application/json', 'Client-Token': ZC },
-            body: JSON.stringify({ phone: fone, message: aviso }),
-          });
-          if (r.ok) await admin.from('mensagens_recebidas').update({ alerta_enviado_em: new Date().toISOString() }).eq('id', msg.id);
+          // privado ou grupo do pós-venda: quem decide é config.avisos_destino (07/12)
+          const C = { avisos_destino: await cfg('avisos_destino', ''), posvenda_grupo_id: await cfg('posvenda_grupo_id', '') };
+          const envio = await avisarEquipe({ C, tipo: 'optout', texto: aviso, privado: fone });
+          if (envio.ok) await admin.from('mensagens_recebidas').update({ alerta_enviado_em: new Date().toISOString() }).eq('id', msg.id);
         }
       } catch (_) { /* o recado já está gravado, e o aviso das 8h também mostra */ }
     }
