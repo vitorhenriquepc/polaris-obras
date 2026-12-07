@@ -826,6 +826,10 @@ por manhã; eram ~66 resumos em novembro). A leva das 9h10 de 07/12 levou 4 s de
 do primeiro envio, e a das 9h00, ~60 s. O cron espera 60 s pela resposta, mas a função segue
 depois disso: a régua das 17h já rodou 70 s assim (12 mensagens em 26/10). A régua usa 6 s
 entre um envio e outro; as outras automações mandam poucas mensagens por vez.
+**A v4 está no ar desde 10h07 de 07/12**, com o cron de 5 em 5 minutos e o aviso no grupo
+(`resumo:grupo` no `avisos_destino`). Os 66 de novembro saíram ainda pela v3, em 6 levas de 10
+em 10 minutos (15 às 9h01, quatro de 11 e 7 às 9h50); as 66 cópias voltaram dos grupos e o
+número da Isabela seguiu conectado. A primeira manhã da v4 é a de 05/01 (dezembro).
 
 ### A aprovação automática do resumo do mês
 Decisão do Vitor em 06/12 (*"vamos seguir sua recomendação referente aos relatórios. Pode
@@ -1800,7 +1804,7 @@ Prefira criar parâmetro a chumbar número no código.
 
 | Chave | Valor | O que faz |
 |---|---|---|
-| `economia_por_kwh` | **0,7968** | única fonte de economia. ⚠️ **PROVISÓRIO** — derivado de 0,73 × 1,0915 (reajuste CPFL de 22/04/2026), não de conta de luz. `tarifa_status()` devolve `provisorio: true`. Trocar assim que houver uma conta pós-abril: `select calibrar_tarifa(<valor>, '<de quem>')` |
+| `economia_por_kwh` | **0,80** (desde 07/12) | única fonte de economia. Calibrado com conta real **considerando o Fio B**: o kWh consumido na hora economiza R$ 0,9653 e o compensado R$ 0,7309 (em 2026 a compensação paga 60% do Fio B, Lei 14.300), com 30% de consumo na hora (§10). `tarifa_status()` devolve `provisorio: false`. O Fio B sobe: com a tarifa de hoje, ~0,779 em 2027 e ~0,756 em 2028, e o `tarifa-lembrete` cobra em fevereiro. Recalibrar: `select calibrar_tarifa(<valor>, '<de onde>')`. Era 0,7968, provisório (0,73 × 1,0915), de 12/09 a 07/12 |
 | `conciliacao_automatica` | 1 | liga o casamento extrato ↔ parcela |
 | `conciliacao_tolerancia` | 1,00 | diferença aceita em reais |
 | `conciliacao_dias_max` | **30** | distância entre vencimento e data do banco. Era 90 até 16/09 — e os 18 casamentos feitos nunca usaram um dia sequer de folga, então 90 só permitia um pagamento de setembro alcançar a parcela de dezembro |
@@ -1857,7 +1861,7 @@ Prefira criar parâmetro a chumbar número no código.
 | `privado_ativo` · `privado_desconhecido_aviso` · `privado_aviso_max_dia` | 1 · 1 · 10 | o webhook lê o privado da Isabela · avisa a pós-venda de número desconhecido · no máximo esse tanto de avisos por dia (02/12) |
 | `atendimento_sugestao_ativa` · `atendimento_sugestao_modelo` | 1 · o maior modelo | a sugestão de resposta junto do aviso da escada; o modelo é separado do `ia_modelo` da triagem (02/12) |
 | `posvenda_grupo_id` | o grupo "Polaris - Pós venda" | o grupo interno da pós-venda (02/12). A Isabela está nele. É para onde vão os avisos que `avisos_destino` manda ao grupo |
-| `avisos_destino` | `conferencia:grupo,pendencias:grupo,vinculo:grupo,regua_resumo:grupo` (desde 03/12) | para onde vai cada aviso fixo da equipe: `grupo` (com menção), `privado` ou `ambos`. Tipo fora da lista vai no privado; grupo que falha cai no privado (`avisar_equipe.ts`) |
+| `avisos_destino` | `conferencia:grupo,pendencias:grupo,vinculo:grupo,regua_resumo:grupo,resumo:grupo` (desde 03/12; o `resumo`, do resumo do mês, desde 07/12) | para onde vai cada aviso fixo da equipe: `grupo` (com menção), `privado` ou `ambos`. Tipo fora da lista vai no privado; grupo que falha cai no privado (`avisar_equipe.ts`) |
 | `cron_vigia_ativo` · `cron_vigia_tentativas` · `cron_vigia_janela_min` | 1 · 3 · 45 | o vigia dos crons (armadilha 55): liga/desliga, tentativas no total, e até quantos minutos depois da primeira ele ainda refaz. Desligar o vigia não desliga os crons |
 
 ⚠️ A `config` tem RLS: a tela só enxerga `agenda_token`, `grupo_fixos`,
@@ -1892,7 +1896,7 @@ function.
 
 ⚠️ `hsp` e `perf_ratio` entram no **mesmo cálculo de economia que o cliente
 lê**, junto com `economia_por_kwh`. Calibrar uma sem as outras desloca o
-número. O `perf_ratio` já está calibrado (0,78); o `economia_por_kwh` não.
+número. Os dois estão calibrados: o `perf_ratio` (0,78) e o `economia_por_kwh` (0,80, desde 07/12).
 
 `campos_obrigatorios` define o que trava o salvamento — é `update`, não código.
 
@@ -3044,7 +3048,14 @@ Conferido no banco em **22/09/2026**.
       é parcial e a digitação manual ainda precisa existir.
       **E é o que trava os indicadores:** 34 das 52 obras fecharam antes de
       03/08, e por isso a execução × faturamento só vale para 3 delas.
-- [ ] **Calibrar `economia_por_kwh` com uma conta de luz de verdade.** Está em
+- [x] **Calibrar `economia_por_kwh` com uma conta de luz de verdade.** **Calibrado em 0,80 em
+      07/12**, depois que os 66 resumos de novembro saíram, sem objeção do Vitor à recomendação
+      abaixo (`migrations/2026-12-07_tarifa_calibrada_fio_b.sql`, o mesmo que o
+      `calibrar_tarifa()`, que pede administrador). `tarifa_status()` diz `provisorio: false`.
+      ⚠️ Toda economia é kWh × o valor de hoje, inclusive a dos meses passados: o acumulado e o
+      retorno do investimento (na ficha, no resumo e no `usina_retorno`) subiram 0,4% de uma
+      vez, e a comparação com o mês anterior não muda (os dois meses com o mesmo valor).
+      O que estava escrito: Está em
       0,7968 desde 12/09, mas é **provisório**: saiu de 0,73 × 1,0915, e não de
       uma conta. Basta uma conta pós-abril de qualquer cliente — total em R$
       dividido pelo total em kWh — e um `calibrar_tarifa()`. O
@@ -3295,7 +3306,7 @@ Conferido no banco em **22/09/2026**.
       `valor_projeto` do Gilberto gravado em 29/09 (R$ 103.000 — virou
       receita de maio no DRE pelo `trg_dre_from_obra`). A economia usa a
       tarifa **provisória** (0,7968).
-- [ ] **Resumo do mês para todos: ver a primeira leva** (no ar em 02/12, §4). **Entraram
+- [x] **Resumo do mês para todos: ver a primeira leva** (no ar em 02/12, §4). **Entraram
       64** resumos de novembro às 9h de 03/12, como na simulação (eram 60 até as quatro
       usinas da armadilha 53 voltarem a ser lidas), 11 com dias sem internet, para sair às
       9h de 07/12. Ficam fora o UNI AUTO POSTO (número da fazenda), LUCINEI e SOLANGE
@@ -3331,11 +3342,17 @@ Conferido no banco em **22/09/2026**.
       (19 dias)..."* (8h38). ⚠️ O mês incompleto explica o total, não o dia: de 12/11 a 30/11 ela
       fez de 41% a 49% do que as vizinhas de Araçatuba fazem por kWp, **todo dia**. Se nada
       mudar, dezembro sai na mesma faixa e a regra a segura de novo. Falta conferir se a quadra
-      e o espaço Comunhão estão os dois no monitoramento. A primeira leva saiu às 9h01.
+      e o espaço Comunhão estão os dois no monitoramento (item próprio, abaixo). Os 66 saíram
+      de 9h01 a 9h50, e as 66 cópias voltaram dos grupos.
       ⚠️ **Tays, açougue a 137%:** a potência cadastrada é a do SolarView (20 kWp, decisão do
       Vitor em 28/09), e a contagem de módulos dá 29,25 kWp. Os números do texto (kWh e R$)
       estão certos; o que sai do lugar é o "esperado". Enquanto a potência não for corrigida,
       a regra manda o resumo dela para a equipe todo mês (acima de 130%).
+- [ ] **IGREJA BATISTA VIDEIRA (4810): conferir o monitoramento** (07/12). De 12/11 a 30/11 ela
+      fez de 41% a 49% do que as vizinhas de Araçatuba fazem por kWp, todo dia, com sol ou
+      nublado (18,6 kWp, 30 módulos). Conferir se a quadra e o espaço Comunhão estão os dois no
+      SolarView, ou se parte do sistema não funciona. Sem mudança, o resumo de dezembro dela vai
+      para a equipe (abaixo de 70%).
 - [x] **Saúde da usina: no ar desde 28/09** (PR #39). Arquivo publicado baixado,
       idêntico ao repositório, sintaxe validada e o teste do Chromium repetido
       contra ele: 9 de 9. O Vitor aprovou em
@@ -4028,7 +4045,8 @@ Conferido no banco em **22/09/2026**.
 - [x] **Aprovação automática do resumo do mês** (pedido do Vitor, 06/12). **Aplicada em 06/12**
       (Vitor: *"vamos seguir sua recomendação... pode aplicar essa regra"*; §4, "A aprovação
       automática do resumo do mês"): o banco desde a tarde de 06/12; a `resumo-mensal` v4, que
-      avisa no grupo e confere na hora do envio, sobe em 07/12 depois dos envios de novembro.
+      avisa no grupo e confere na hora do envio, está no ar desde 10h07 de 07/12, depois dos envios
+      de novembro.
       A primeira rodada de verdade é a de dezembro (entra em 04/01, sai em 05/01). O que
       estava escrito antes: A regra dele:
       geração abaixo de 70% do esperado vai para a pós-venda no grupo; de 70% para cima sai
