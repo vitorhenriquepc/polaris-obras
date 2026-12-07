@@ -3,8 +3,8 @@ import { avisarEquipe } from './avisar_equipe.ts';
 
 // Resumo do mês do cliente modelo (config.resumo_mensal_obras) e, desde 02/12, de todo
 // cliente do pós-venda com usina (config.resumo_mensal_todos = 1; Vitor: "pode estender
-// para os outros clientes"). Roda das 9h00 às 9h50, de 10 em 10 minutos, segunda a
-// sexta, pelo cron `resumo-mensal`:
+// para os outros clientes"). Roda das 9h00 às 9h55, de 5 em 5 minutos (de 10 em 10 até
+// 07/12), segunda a sexta, pelo cron `resumo-mensal`:
 //
 //  1. a partir do dia `resumo_mensal_preparo_dia` (2), põe na régua o resumo do mês que
 //     fechou (resumo_mensal_enfileirar). Desde 06/12 (Vitor: "pode aplicar essa regra") a
@@ -17,8 +17,12 @@ import { avisarEquipe } from './avisar_equipe.ts';
 //     ou o próximo dia útil). O que a regra aprovou é refeito e reavaliado antes de sair
 //     (resumo_mensal_conferir_envio): se mudou de lado, volta para a equipe e não sai. O que
 //     uma pessoa aprovou sai como ela aprovou. Em levas de até `resumo_mensal_por_rodada`
-//     (15) por rodada, 1,5 s entre uma e outra: o cron espera 60 s. O que não coube sai na
-//     rodada seguinte, ainda nas 9h.
+//     (11) por rodada, com `resumo_envio_pausa_seg` (10 s, variando 20% para mais ou para
+//     menos) entre um e outro, e a rodada não passa de `resumo_rodada_max_seg` (110 s). O que
+//     não coube sai na rodada seguinte, ainda nas 9h (12 rodadas: até ~120 por dia). Era 1,5 s:
+//     em 07/12 às 9h01 saíram 15 resumos em 26 s, e o Vitor pediu cuidado para o número da
+//     Isabela não cair por disparar muita mensagem ao mesmo tempo. O cron espera 60 s, mas a
+//     função segue depois disso (a régua das 17h já roda 70 s assim).
 //
 // Os avisos à pós-venda não se repetem a cada rodada: o "falta aprovar" e o "falta o
 // número da usina" do cliente modelo saem só na rodada das 9h00; a falta do número dos
@@ -73,10 +77,14 @@ Deno.serve(async (req) => {
     const nome2 = (s: string) => String(s || '').split(' ').slice(0, 2).join(' ');
     const ddmm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
     const motivos = (i: any) => ((i.motivos || []) as string[]).join('; ');
-    // a rodada das 9h00; as de 9h10 a 9h50 só enfileiram o que faltava e mandam o resto
-    const primeiraRodada = agora.getUTCMinutes() < 10 || body.forcar_hora === true;
+    // a rodada das 9h00; as de 9h05 a 9h55 só enfileiram o que faltava e mandam o resto
+    const primeiraRodada = agora.getUTCMinutes() < 5 || body.forcar_hora === true;
     const modelo = new Set((C.resumo_mensal_obras || '').split(',').map((x) => x.trim()).filter(Boolean));
-    const porRodada = Math.max(1, parseInt(C.resumo_mensal_por_rodada || '15', 10) || 15);
+    const porRodada = Math.max(1, parseInt(C.resumo_mensal_por_rodada || '11', 10) || 11);
+    // pausa entre um envio e outro, e o tempo máximo da rodada (ver o cabeçalho)
+    const pausaMs = Math.max(3, parseFloat(C.resumo_envio_pausa_seg || '10') || 10) * 1000;
+    const rodadaMaxMs = Math.max(30, parseInt(C.resumo_rodada_max_seg || '110', 10) || 110) * 1000;
+    const inicioRodada = Date.now();
 
     // ---------- 1. enfileirar o mês que fechou ----------
     let enfileirados: any[] = [];
@@ -164,7 +172,7 @@ Deno.serve(async (req) => {
       }
       prontos.push(c);
     }
-    // a leva desta rodada; o resto sai na próxima (de 10 em 10 minutos, até 9h50)
+    // a leva desta rodada; o resto sai na próxima (de 5 em 5 minutos, até 9h55)
     const leva = prontos.slice(0, porRodada);
     const restantes = prontos.length - leva.length;
 
@@ -178,6 +186,7 @@ Deno.serve(async (req) => {
       for (const it of ((cf?.itens || []) as any[])) conferidos.set(Number(it.id), it);
     }
 
+    let adiados = 0;   // não couberam no tempo da rodada: saem na próxima
     for (const c of leva) {
       const o = c.obras || {};
       let texto: string = c.texto_custom;
@@ -190,7 +199,11 @@ Deno.serve(async (req) => {
       }
       if (simular) { enviados.push(nome2(o.cliente)); continue; }
       if (!ZI || !ZT || !ZC) return json({ erro: 'Z-API não configurada.' }, 500);
-      if (enviados.length) await new Promise((res) => setTimeout(res, 1500));
+      if (enviados.length) {
+        const espera = pausaMs * (0.8 + Math.random() * 0.4);
+        if (Date.now() - inicioRodada + espera > rodadaMaxMs) { adiados++; continue; }
+        await new Promise((res) => setTimeout(res, espera));
+      }
       const r = await fetch(`${base}/send-text`, { method: 'POST', headers: zH,
         body: JSON.stringify({ phone: o.whatsapp_grupo_id, message: texto }) });
       if (!r.ok) { bloqueados.push(`${nome2(o.cliente)} (Z-API ${r.status})`); continue; }
@@ -203,12 +216,13 @@ Deno.serve(async (req) => {
     // rodada e vão sempre.
     const avisarEsperando = primeiraRodada ? esperando : [];
     const avisarBloq = primeiraRodada ? bloqueados : bloqueados.filter((b) => b.includes('Z-API') || b.includes('conferir'));
-    const ultimaRodada = agora.getUTCMinutes() >= 50;
+    const ultimaRodada = agora.getUTCMinutes() >= 55;
+    const faltamSair = restantes + adiados;
     if (enviados.length || avisarEsperando.length || avisarBloq.length || voltaram.length) {
       const lista = (ns: string[]) => ns.length <= 15 ? ns.map((n) => `• ${n}`).join('\n') : `${ns.length} clientes`;
       await avisaEquipe(
         (enviados.length ? `📬 *Resumo do mês enviado*\n${lista(enviados)}\n`
-           + (restantes ? `_Mais ${restantes} ${ultimaRodada ? 'às 9h do próximo dia útil' : 'na próxima leva, em 10 minutos'}._\n` : '') : '')
+           + (faltamSair ? `_Mais ${faltamSair} ${ultimaRodada ? 'às 9h do próximo dia útil' : 'na próxima leva, em 5 minutos'}._\n` : '') : '')
         + (voltaram.length ? `\n🔁 *Voltaram para vocês na hora do envio* (a regra refez o resumo e ele mudou de lado):\n`
            + voltaram.map((n) => `• ${n}`).join('\n') + `\n_Aprovando, sai às 9h do próximo dia útil._\n` : '')
         + (avisarEsperando.length ? `\n⏳ *Não saiu — falta aprovar:*\n${lista(avisarEsperando)}\n`
@@ -216,7 +230,7 @@ Deno.serve(async (req) => {
         + (avisarBloq.length ? `\n⚠️ *Não saiu:*\n${avisarBloq.map((n) => `• ${n}`).join('\n')}\n` : ''));
     }
 
-    return json({ ok: true, simular, enfileirados: enfileirados.length, enviados, restantes, esperando, bloqueados, voltaram, canais });
+    return json({ ok: true, simular, enfileirados: enfileirados.length, enviados, restantes: faltamSair, esperando, bloqueados, voltaram, canais });
   } catch (e) {
     return json({ erro: String((e as Error)?.message || e) }, 500);
   }

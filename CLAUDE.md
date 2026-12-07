@@ -809,10 +809,23 @@ quem é cliente é a `obra_no_posvenda`, e os clientes modelo continuam na frent
 3. **dia 5 às 9h** — ou o **próximo dia útil** (`proximo_dia_util`: pula
    sábado, domingo e feriado cadastrado) — sai no grupo. **Nunca em fim de
    semana, nunca fora das 9h.** Não aprovado a tempo, a Lívia é avisada e sai
-   às 9h do próximo dia útil depois da aprovação. Desde 02/12 o cron roda de 10 em 10
-   minutos, das 9h00 às 9h50, e cada rodada manda até `resumo_mensal_por_rodada` (15),
-   com 1,5 s entre um e outro: o cron espera 60 s pela resposta, e são ~60 resumos. O
-   "falta aprovar" e o "falta o número" do cliente modelo vão só na rodada das 9h00.
+   às 9h do próximo dia útil depois da aprovação. O cron roda de 5 em 5 minutos, das 9h00
+   às 9h55 (de 10 em 10 até 9h50 de 02/12 a 07/12), e cada rodada manda até
+   `resumo_mensal_por_rodada` (11 desde 07/12; eram 15). O "falta aprovar" e o "falta o
+   número" do cliente modelo vão só na rodada das 9h00.
+
+⚠️ **O resumo sai devagar, para não derrubar o número da Isabela** (Vitor, 07/12: *"toma
+cuidado para o número da Isabela não cair disparando muita mensagem ao mesmo tempo"*;
+`migrations/2026-12-07_resumo_pausa_entre_envios.sql`). Na primeira leva de verdade, às 9h01
+de 07/12, a v3 mandou 15 resumos em 26 s, 1,5 s entre um e outro. O número seguiu conectado
+e os 15 voltaram dos grupos. Desde a v4, a pausa entre um envio e outro é
+`resumo_envio_pausa_seg` (10 s, variando 20% para mais ou para menos), e a rodada não passa
+de `resumo_rodada_max_seg` (110 s); o que não coube sai na rodada seguinte. Com isso uma rodada
+manda ~10, e por isso o cron passou de 10 em 10 para 5 em 5 minutos (12 rodadas nas 9h, ~120
+por manhã; eram ~66 resumos em novembro). A leva das 9h10 de 07/12 levou 4 s de preparo antes
+do primeiro envio, e a das 9h00, ~60 s. O cron espera 60 s pela resposta, mas a função segue
+depois disso: a régua das 17h já rodou 70 s assim (12 mensagens em 26/10). A régua usa 6 s
+entre um envio e outro; as outras automações mandam poucas mensagens por vez.
 
 ### A aprovação automática do resumo do mês
 Decisão do Vitor em 06/12 (*"vamos seguir sua recomendação referente aos relatórios. Pode
@@ -1742,7 +1755,7 @@ Pedidos novos do mesmo dia (Vitor):
 10h40 vincula usina nova · 11h resumo da régua (seg–sex) ·
 14h30 geração parcial (seg/qua/sex) · 17h dispara a régua (seg–sex) ·
 **07h10 sol e chuva de cada usina + bandeira da ANEEL** (`radiacao-diaria`, todo dia) ·
-**09h resumo do mês, de todos os clientes desde 02/12** (`resumo-mensal`, seg–sex, de 10 em 10 minutos até 9h50: enfileira a partir do dia 2, envia o aprovado no dia 5 ou no próximo dia útil, em levas de 15) ·
+**09h resumo do mês, de todos os clientes desde 02/12** (`resumo-mensal`, seg–sex, de 5 em 5 minutos até 9h55 desde 07/12: enfileira a partir do dia 2, envia o aprovado no dia 5 ou no próximo dia útil, em levas de até 11, 10 s entre um e outro) ·
 **9h aviso de autoleitura no dia · 18h aviso da véspera** (seg–sex) ·
 9h aviso de vencimento de plano, D-30 e D-7, **na régua para aprovar** (seg–sex; desde 02/12 sai às 17h, depois de aprovado) ·
 **10h pesquisa de satisfação (NPS), seg–sex** (`nps-envio-v2-diario`; era todo dia até 02/12) ·
@@ -1815,7 +1828,8 @@ Prefira criar parâmetro a chumbar número no código.
 | `resumo_mensal_ativo` | 1 | liga o `resumo-mensal` (9h) |
 | `resumo_mensal_obras` | obras do Gilberto, do UNI AUTO POSTO (Júnior Bassetto) e da academia ATA (Renato, 4563, desde 04/11) | **quem é cliente modelo** — ids de obra separados por vírgula. Quem está aqui sai do resumo da IA |
 | `resumo_mensal_todos` | **1** (desde 02/12) | o resumo do mês vale para todo cliente do pós-venda com usina, além dos clientes modelo |
-| `resumo_mensal_por_rodada` | 15 | quantos resumos o `resumo-mensal` manda por rodada (o cron espera 60 s; roda de 10 em 10 minutos nas 9h) |
+| `resumo_mensal_por_rodada` | **11** (desde 07/12; era 15) | quantos resumos o `resumo-mensal` manda por rodada (roda de 5 em 5 minutos nas 9h) |
+| `resumo_envio_pausa_seg` · `resumo_rodada_max_seg` | 10 · 110 | a pausa entre um resumo e outro (varia 20% para mais ou para menos) e o tempo máximo de uma rodada; o que não cabe sai na seguinte. Era 1,5 s fixo até 07/12 (§4, "O resumo sai devagar") |
 | `resumo_auto_ativo` | **1** (desde 06/12) | a aprovação automática do resumo do mês (`resumo_mensal_regra`). Em 0, tudo volta a esperar a equipe, e a avaliação continua |
 | `resumo_auto_min_pct` · `resumo_auto_max_pct` · `resumo_auto_atencao_pct` · `resumo_auto_dias_sem_dado` | 70 · 130 · 85 · 15 | os limites da regra: sai sozinho de 70% a 130% do esperado e até 15 dias sem dado; abaixo de 85% vai na lista "vale olhar" e conta para a visita. Ajustar depois de 2 ou 3 meses |
 | `pilula_mensal_ativa` | **0** (desde 02/12) | o resumo do mês escrito pela IA (`mensagens-usina-auto`, dia 5). Desligado: o resumo para todos tomou o lugar |
@@ -3310,6 +3324,14 @@ Conferido no banco em **22/09/2026**.
       `aguardando`; ficam 61 aprovados e 5 esperando (esses três, o Júnior e o THALES). A minha
       leitura: segurar a Igreja até conferir o sistema; os outros quatro podem ser aprovados.
       Sem aprovação, saem às 9h de 09/12 (08/12 é feriado).
+      **07/12:** às 8h30 os 61 aprovados batiam byte a byte com o `resumo_mensal_obra`. O Vitor
+      aprovou pelo chat JACIR, Tays, Júnior e THALES (8h37). A Igreja também, com um aviso
+      (*"não pegou o ciclo completo de geração, por isso foi baixa"*): entrou logo abaixo da
+      geração *"📌 Novembro ainda não foi um mês completo: os números acima são de 12/11 a 30/11
+      (19 dias)..."* (8h38). ⚠️ O mês incompleto explica o total, não o dia: de 12/11 a 30/11 ela
+      fez de 41% a 49% do que as vizinhas de Araçatuba fazem por kWp, **todo dia**. Se nada
+      mudar, dezembro sai na mesma faixa e a regra a segura de novo. Falta conferir se a quadra
+      e o espaço Comunhão estão os dois no monitoramento. A primeira leva saiu às 9h01.
       ⚠️ **Tays, açougue a 137%:** a potência cadastrada é a do SolarView (20 kWp, decisão do
       Vitor em 28/09), e a contagem de módulos dá 29,25 kWp. Os números do texto (kWh e R$)
       estão certos; o que sai do lugar é o "esperado". Enquanto a potência não for corrigida,
@@ -3982,10 +4004,26 @@ Conferido no banco em **22/09/2026**.
       ou prospecção ativa. Ficaram fora da conta os números da equipe e o final 0335, que aparecem
       na planilha como teste.
 
-- [ ] **JULIANO BARAVIERA (4924): o valor no card é R$ 21,90**, e a receita de outubro no DRE
-      também (achado em 06/12, no cruzamento acima). Confirmar o valor do contrato e corrigir no
-      card: o `trg_sincroniza_valor` leva o valor para a ficha, e a ficha o leva para o DRE
-      (`trg_dre_from_fin`).
+      **Com os valores corrigidos em 07/12** (item abaixo): Meta 24 vendas e R$ 380.780, Google 12
+      e R$ 227.132, tráfego sem rastro 7 e R$ 117.240 (eram R$ 196.640 com os R$ 126.000 do 4985).
+      Juntas, 43 vendas e R$ 725.152, 38% das 114 vendas e 35% dos R$ 2.088.456 vendidos de 17/03 a
+      30/11. Dezembro não tinha venda lançada. O Vitor mandou ao gestor de tráfego uma planilha
+      com mês, canal e valor de cada venda, sem telefone, sem sobrenome e sem o total da empresa
+      (fica fora do repositório).
+
+- [x] **Valores e datas dos cards corrigidos em 07/12** (Vitor, no chat;
+      `migrations/2026-12-07_valores_e_datas_dos_cards.sql`). O JULIANO (4924) tinha R$ 21,90 e
+      passou a R$ 21.900. O 4985 tinha R$ 126.000 para 5 kWp, um zero a mais, e passou a R$ 12.600:
+      com ele, outubro passava de R$ 357 mil, e o certo é R$ 252.773. O CLEBER (card sem número de
+      contrato) tinha R$ 500 e passou a R$ 8.900. Sete vendas sem valor ganharam o valor (4205,
+      4253, 4237, 4321, 4201, 3610) e duas, a data de fechamento: 5171 em 30/11 e 4402 em 20/09.
+      A ficha e o DRE acompanharam pelos gatilhos. ⚠️ As fichas de 4205, 4253, 4237, 4321, 4201 e
+      3610 estão dispensadas e com os custos zerados: abril ganhou R$ 13.000 e maio R$ 97.500 de
+      receita sem custo, até alguém lançar. Ainda sem valor: 12 vendas de março. Ficou para
+      conferir o 3344 (R$ 4.800 para 3,72 kWp) e o 4975 (1,10 kWp para R$ 24.000, parece erro na
+      potência). Vendas por mês de 2026, pelo fechamento: março R$ 73.000 (12 de 16 sem valor),
+      abril R$ 267.000, maio R$ 167.200, junho R$ 90.600, julho R$ 195.002, agosto R$ 96.100,
+      setembro R$ 574.530, outubro R$ 252.773, novembro R$ 372.250.
 
 - [x] **Aprovação automática do resumo do mês** (pedido do Vitor, 06/12). **Aplicada em 06/12**
       (Vitor: *"vamos seguir sua recomendação... pode aplicar essa regra"*; §4, "A aprovação
