@@ -523,7 +523,47 @@ inversor guardou a geração e mandou depois. Hoje:
 queda: o JOAO JOSE (4321, desde 20/10) e o Vitor Gianelli (4077, desde 27/10)
 tiveram o aviso recusado em 23/10 e 28/10, e a regra não escreve outro enquanto a
 queda durar. Eles seguem no aviso das 8h, em *"usinas sem gerar"*; avisar o
-cliente agora é à mão, no grupo.
+cliente agora é à mão, no grupo. **Desde 07/12 isso vale só para a usina parada:**
+o aviso de internet é automático e conta só o que foi enviado (abaixo).
+
+### Usina sem internet: três avisos automáticos, um por semana
+Decisão do Vitor em 07/12 (*"vamos criar uma regra de 3 avisos uma por semana bem amigável
+para o cliente colocar no wifi ou solicitar ajuda para nós; na 3ª avisamos caso o sistema
+dele acontecer algum alerta ou erro não vamos saber... de forma automatizada sem precisar
+ficar aprovando toda hora"*; `migrations/2026-12-07_usina_reconexao_3_avisos.sql`). É
+**exceção à regra 3.5**, como o aviso de fim de semana da Isabela: texto fixo e chave própria
+(`usina_reconexao_ativa`). Até então a IA escrevia um aviso de internet por queda, e ele
+esperava aprovação: das 49 escritas até 04/11, 29 foram recusadas à mão.
+
+- **`usina_reconexao_fila(simular)`** roda nos dias úteis às 10h25 (cron `usina-reconexao`,
+  com a trava de feriado). Pega a usina que o SolarView diz `datalogger offline` há 48 h ou
+  mais (`usina_aviso_horas_sem_comunicar`), em obra ligada e não cancelada, e põe na régua o
+  próximo aviso **desta queda**: o 1º com 48 h, o 2º e o 3º
+  `usina_reconexao_intervalo_dias` (7) depois do anterior enviado. Depois do 3º
+  (`usina_reconexao_max`) para: quem liga é a equipe. O `usina_wifi` da IA já enviado nesta
+  queda conta como o 1º. Aviso desta queda ainda na fila (inclusive o da IA já aprovado) faz
+  esperar. Uma mensagem por obra por dia, e o bloqueio da régua vale (sem grupo, opt-out,
+  "pediu para sair?").
+- Os textos são fixos (`regua_modelos` `usina_wifi_1`, `_2` e `_3`), sem número além da data.
+  O 1º e o 2º pedem para conferir o roteador ou responder pedindo ajuda. O 3º diz que, sem a
+  conexão, um alerta ou erro do sistema não chega até nós, e a usina pode ficar parada sem
+  ninguém saber. Saem às 17h com o resto da régua, com a assinatura.
+- *"desde"* é o começo da queda. Se a primeira leitura sem comunicar veio depois de mais de
+  24 h sem leitura nenhuma (o bloqueio de 24/11 a 02/12, armadilha 50), vale o dia seguinte
+  ao último dia com geração: sem isso, as usinas de 25/11 leriam *"desde 02/12"*.
+- Com a chave ligada, a IA **não escreve mais aviso de internet** (`usina_aviso_cliente`
+  devolve `pula`). O aviso de usina **parada** (SolarView "operando" e sem gerar) continua com
+  a IA e com aprovação.
+- O `regua_usina_resolvidos` tira da fila o aviso automático quando a usina volta a comunicar
+  ou a obra deixa de estar ligada (09h20, 13h20, 16h20 e antes do disparo das 17h).
+- ⚠️ **Aviso recusado não segura o automático**: conta só o que foi enviado. O JACIR (4143),
+  que teve o aviso da IA recusado, recebe o 1º.
+
+**Simulado em 07/12 às 18h56** (a primeira rodada de verdade é a de 08/12, 10h25): quatro
+avisos. JACIR (1º, desde 12/11), SOLANGE (2º, desde 02/10; o 1º foi o da IA), JOSE OLIONI e
+SANDRA (1º, desde 25/11). A LUCINEI já recebeu três nesta queda: é ligar para ela. Cinco
+esperam o aviso da IA que já está na fila, aprovado pelo grupo em 07/12 (PONCIANO, Ismael,
+LUZIA, EDVALDO e ENI). Zuleica e Patrick estavam com menos de 48 h.
 
 ### A causa é da queda, e a volta aparece em até uma hora
 Pedido do Vitor em 14/11 (*"ainda mostra que está offline depois de estar online"*);
@@ -1761,8 +1801,9 @@ Pedidos novos do mesmo dia (Vitor):
 | `quadro_tempos()` | **o quadro na ordem da data**: desde quando cada obra está na etapa de agora (a última entrada no `etapas_historico`) e, por trilha e etapa, o tempo em que 85% das obras saíram da coluna nos últimos 180 dias — é o limite do cartão parado (vermelho). Sem as entradas cadastradas depois (meia-noite UTC) e sem passagem de menos de 1 hora; coluna com menos de 8 medidas não tem limite. Só leitura, `is_autorizado()` |
 | `get_agenda(token)` | a agenda das equipes (`instalador.html?agenda=…`, **sem login** — o anon tem de alcançar, armadilha 26): obras da equipe, ou de todas no link geral. **Só o link geral** devolve também `vistorias` — as abertas da trilha padrão, para aparecerem no dia do prazo (29/10) |
 | `usina_causa_vigente(usina)` | **a causa anotada à mão vale só para a queda em que foi feita** (14/11): deixa de valer quando a usina volta a gerar depois da anotação ou, no Wi-Fi, quando o SolarView volta a dizer "operando" (se não dizia na anotação). Devolve `vigente`, `resolvida_em`, `resolvida_como` e se o "cliente avisado" é desta queda. Quem mostra causa ou "avisado" passa por ela; o `salvar_causa` guarda a anterior em `usina_causa_hist` |
-| `usina_aviso_cliente(usina, obra)` · `usina_queda_atual(usina)` | **o aviso de usina para o cliente** (05/11): obra não ligada não recebe; internet só com 48 h seguidas sem o SolarView falar com o inversor; um por queda/parada. Devolve `tipo` (wifi/parada) ou `pula` com o motivo · a queda em curso (desde, horas) e as quedas em 14 dias. Só leitura |
+| `usina_aviso_cliente(usina, obra)` · `usina_queda_atual(usina)` | **o aviso de usina para o cliente** (05/11): obra não ligada não recebe; internet só com 48 h seguidas sem o SolarView falar com o inversor; um por queda/parada. Devolve `tipo` (wifi/parada) ou `pula` com o motivo · a queda em curso (desde, horas) e as quedas em 14 dias. Só leitura. Desde 07/12, com `usina_reconexao_ativa = 1`, a internet devolve `pula`: quem avisa é a `usina_reconexao_fila` |
 | `regua_usina_resolvidos(simular)` | tira da régua o aviso de internet/parada que já não vale (usina voltou, obra não ligada, queda que já teve aviso) — `pulado` com o motivo. Cron `regua-usina-voltou` e `regua_expirar`. Só service_role |
+| `usina_reconexao_fila(simular)` | **os três avisos automáticos de usina sem internet** (07/12): o 1º com 48 h sem comunicar, o 2º e o 3º com 7 dias entre um e outro, sem aprovação; depois do 3º, a equipe liga. Simula por padrão e devolve `itens` (com o texto) e `pulados` (com o motivo). Cron `usina-reconexao`, 10h25 em dia útil. Só service_role |
 | `entrega_conferir(simular)` · `entrega_avisada(ids)` | **a mensagem chegou ao grupo?** Confere o que saiu nas últimas 24 h para grupo de cliente (painel, régua, relatório, pesquisa) contra a cópia que volta pelo webhook (`Sistema/Polaris`); o que não voltou em 10 min vira aviso à pós-venda, um por grupo a cada 6 h (`entrega_conferida`). Só service_role — armadilha 47 |
 | `definir_responsavel(equipe, funcao)` | troca a pessoa de um dos dois papéis; só admin |
 | `equipe_destino(equipe)` | para onde vai o aviso da equipe de campo: o grupo dela; sem grupo, o telefone com 55 (só equipe ativa); nulo se nenhum. Os três crons e o `notificar-grupo` (`{equipe_id}`) perguntam a ela. Só service_role (06/12) |
@@ -1783,6 +1824,7 @@ Pedidos novos do mesmo dia (Vitor):
 | `resumo_mensal_regra(obra, mes, resumo, saude, saude_ant, contato)` | **a regra da aprovação automática do resumo** (06/12): devolve `decisao` (`automatico`, `equipe`, `nao_envia`), os `motivos`, o desempenho ponderado, os dias sem dado, se é o primeiro, se tem número do app, a `atencao` (70–85%) e a `visita` sugerida. Só avalia, não grava |
 | `resumo_mensal_conferir_envio(ids, simular)` | na hora do envio, refaz e reavalia o que **a regra** aprovou: segue automático, sai com o texto refeito; mudou de lado, volta para `aguardando`. Grava em `resumo_avaliacao`. Só service_role |
 | `proximo_dia_util(data)` | o primeiro dia útil em `data` ou depois — pula sábado, domingo e `feriados` (o `dia_util_ate` anda para trás e não olha feriado) |
+| `hoje_e_dia_util()` | hoje (Brasília) é de segunda a sexta e não é feriado ativo em `feriados`. Os 10 agendamentos de dia útil terminam em `where public.hoje_e_dia_util()`: no feriado o comando nem chama a função (07/12) |
 | `obras_cobranca_fotos()` | quem a `cobranca-fotos` (8h, seg–sáb) cobra no grupo da equipe: obra **com data de instalação** já passada, faltando foto obrigatória, no máximo 2 avisos. Vale na execução (6–7; 2–3 na manutenção) e, desde 16/10, por **30 dias depois da ativação** (`cobranca_fotos_dias_pos_ativacao`) — a TANAKA foi ativada com 0 de 11 fotos e a cobrança tinha parado |
 | `trava_datas_obra()` (gatilho `trg_datas_obra`) | recusa em `obras` data antes de 2020 ou a mais de 3 anos de hoje nos campos digitados (fechamento, instalação, término, conclusão, vistoria, trava). Só confere o campo que **mudou**. Mensagem: *"Data impossível em data de instalação: 01/01/0001. Confira o ano."* |
 | `usinas_saude()` · `usina_saude(usina)` | **a saúde da usina** (só equipe). Por dia: descarta dia nublado **no lugar da usina** (`radiacao_dia`, Open-Meteo), compara com a **mediana das outras usinas naquele dia** e devolve `nivel` + `estado` + `projeto` + uma `frase` pronta. Sem comunicação é eixo próprio (`sem_sinal`), nunca "atenção"; <70% é "geração muito abaixo do esperado"; "crítico" só comunicando e sem gerar em dia de sol. **Não usa `fator_local`** de propósito. Lê `plano_visita.corrige_geracao` e `usinas.patamar_desde` para o antes × depois da correção |
@@ -1815,6 +1857,7 @@ Pedidos novos do mesmo dia (Vitor):
 **09h20/13h20/16h20 tira da régua o aviso de usina que voltou** (`regua-usina-voltou`, todo dia; §4, "Usina sem internet") ·
 **de hora em hora, das 8h45 às 18h45: o "voltou?" do SolarView** (`usina-status-volta`, todo dia; só registra a volta, sem alerta; §4, "A causa é da queda") ·
 **a cada 5 min: o vigia dos crons** (`cron-vigia`, SQL puro; refaz a chamada que nem saiu do banco, armadilha 55) ·
+**10h25 avisos automáticos de usina sem internet** (`usina-reconexao`, dia útil; sai às 17h com a régua; §4, "Usina sem internet: três avisos") ·
 dia 2 fechamento · dia 5 resumo mensal da IA (desligado desde 02/12) · dia 6 marcos · dia 10 lembrete de
 tarifa · domingo 11h30 limpa órfãos
 
@@ -1824,6 +1867,21 @@ quê"). Os 27 crons de horário fixo chamam pelo `cron_registrar` (armadilha 55)
 o tempo limite padrão de 5 s passaram a 30 s.
 
 **Fim de semana: vigilância roda, mensagem para cliente não.** Decisão do Vitor.
+
+**Feriado vale como fim de semana** (Vitor, 07/12: *"segure o feriado como final de semana,
+confira as datas para não acontecer esse erro novamente"*;
+`migrations/2026-12-07_feriado_como_fim_de_semana.sql`). Os 10 agendamentos de dia útil
+terminam em `where public.hoje_e_dia_util()`: as pendências das 8h, a régua das 11h e das 17h,
+a pesquisa de satisfação, o lembrete do brinde, a autoleitura do dia e da véspera, o
+vencimento de plano, as mensagens de usina da IA e os avisos automáticos de internet. No
+feriado o comando nem chama a função, e o vigia dos crons (armadilha 55) não vê chamada
+nenhuma, então não refaz nem acusa. O resumo do mês já pulava feriado (`proximo_dia_util`). A
+vigilância (geração, status, clima, escada da Isabela) e o que depende de um evento (o
+aniversário, o lembrete da véspera da instalação, o convite do Google logo depois da nota)
+seguem todo dia, como antes. Para uma data errada não passar calada (o 08/12 estava como
+feriado e não é), a conferência das 7h30 lista o feriado de dia útil dos próximos 3 dias, com
+quantos dias faltam. ⚠️ A trava só conhece a tabela `feriados`: o 02/12, aniversário de
+Araçatuba, não está lá (§10).
 
 ⚠️ **NPS e convite do Google só saem depois da ATIVAÇÃO**, nunca depois da
 vistoria. Na trilha padrão a etapa 7 é "Vistoria e Conexão" e a 8 é "Sistema
@@ -1901,7 +1959,8 @@ Prefira criar parâmetro a chumbar número no código.
 | `entrega_desde` | 2026-10-30T21:06:19Z, na migração | o que saiu antes disto não é conferido |
 | `quadro_parado_pct` · `quadro_parado_janela_dias` · `quadro_parado_min_obras` | 85 · 180 · 8 | o cartão parado do quadro: passou do tempo em que esse tanto das obras saiu da coluna, medido nesses dias, em coluna com pelo menos essas medidas (`quadro_tempos`) |
 | `quadro_execucao_folga_dias` | 1 | dias depois do fim da instalação até o cartão da Execução ficar vermelho (o dia seguinte é do relatório) |
-| `usina_aviso_horas_sem_comunicar` | 48 | horas seguidas sem o SolarView falar com o inversor até a IA escrever o aviso de internet ao cliente (`usina_aviso_cliente`, 05/11) |
+| `usina_aviso_horas_sem_comunicar` | 48 | horas seguidas sem o SolarView falar com o inversor até sair o 1º aviso de internet ao cliente (desde 07/12, o automático da `usina_reconexao_fila`; antes, o da IA pela `usina_aviso_cliente`, 05/11) |
+| `usina_reconexao_ativa` · `usina_reconexao_intervalo_dias` · `usina_reconexao_max` | **1** (desde 07/12) · 7 · 3 | os avisos automáticos de usina sem internet (§4): liga/desliga (em 0, o aviso de internet volta a ser da IA, com aprovação), os dias entre um aviso e o seguinte, e quantos avisos por queda antes de a equipe ligar |
 | `usina_instavel_quedas_14d` | 3 | quedas em 14 dias para a usina entrar em "📶 conexão instável" no aviso das 8h de segunda e na aba Hoje (a que começa num dia de `desliga_dias_semana` não conta) |
 | `usina_volta_hora_ini` · `usina_volta_hora_fim` | 8 · 19 | a janela do "voltou?" do `usina-status` (cron `usina-status-volta`, às :45). Fora dela ele não faz nada |
 | `usina_status_conferido_em` | carimbo | a última vez que o status do SolarView foi conferido (leitura completa ou "voltou?"); a aba Usinas mostra e fica laranja depois de 3 h no meio do dia |
@@ -3147,6 +3206,12 @@ Conferido no banco em **22/09/2026**.
       fosse campo vazio — **30 das 57 obras sem km são de Araçatuba**, e havia
       **zero** obras gravadas com km = 0. Corrigido em 22/09 nas três camadas.
       Agora dá para fechar essas 30 escrevendo `0`, o que é a resposta certa.
+      **Feito em 07/12** (Vitor: *"obras sem km pode considerar Araçatuba"*;
+      `migrations/2026-12-07_ajustes_tays_4975_km.sql`): as de Araçatuba e as sem cidade
+      ficaram com 0 km. De 128 obras não canceladas, 58 têm 0 km e **24 seguem sem km**:
+      21 de outras cidades (Sabino, Promissão, Birigui, Bilac, Guarulhos...), onde zero
+      seria errado, e 3 de Araçatuba (4420, 4483 e 4563) que não aceitam gravação sem o
+      vendedor (`trava_campos_obra`; são os cards incompletos do item abaixo).
 - [ ] 4 cards incompletos: 4420, 4483, 4563, 4808 (a 4349, do Fernando, foi
       fechada em 26/09: vendedor Vitor, network, 0 km)
 - [ ] Confirmar se as parcelas de ~30% são entrada de financiamento
@@ -3301,7 +3366,11 @@ Conferido no banco em **22/09/2026**.
       com 20 kWp, 91% com 29,25. Consequência conhecida: quando sair da
       observação, a saúde vai mostrar o açougue **acima de 100%**, e o "antes"
       aparece como 59% (seria ~40% com 29,25). A decisão é do Vitor; o número
-      alternativo está aqui caso um dia se confirme a contagem de módulos. **Academia sistema antigo** → mesma nota do
+      alternativo está aqui caso um dia se confirme a contagem de módulos.
+      **Mudou em 07/12** (Vitor: *"ela tem 2 usinas, está certo a contagem"*): vale a contagem
+      de módulos, **açougue 29,25 kWp e rancho 40,95 kWp**
+      (`migrations/2026-12-07_ajustes_tays_4975_km.sql`). A saúde do açougue foi para 94%
+      (*"Antes da correção: 40%"*) e a do rancho, 85%. **Academia sistema antigo** → mesma nota do
       novo ("prédio realizando sombreamento") e fator `ajustado à mão`.
       **Faltam: Luiz P. Barreto** (73%, único que a saúde marca "conferir
       cadastro") e **Gilberto Av. Brasília** (~70% nos 90 dias antes; hoje
@@ -3397,11 +3466,20 @@ Conferido no banco em **22/09/2026**.
       Vitor em 28/09), e a contagem de módulos dá 29,25 kWp. Os números do texto (kWh e R$)
       estão certos; o que sai do lugar é o "esperado". Enquanto a potência não for corrigida,
       a regra manda o resumo dela para a equipe todo mês (acima de 130%).
+      **Corrigida em 07/12** (29,25 e 40,95 kWp, item "Conferir cadastro das usinas baixas"): o
+      resumo de dezembro dela deve sair pela regra.
 - [ ] **IGREJA BATISTA VIDEIRA (4810): conferir o monitoramento** (07/12). De 12/11 a 30/11 ela
       fez de 41% a 49% do que as vizinhas de Araçatuba fazem por kWp, todo dia, com sol ou
       nublado (18,6 kWp, 30 módulos). Conferir se a quadra e o espaço Comunhão estão os dois no
       SolarView, ou se parte do sistema não funciona. Sem mudança, o resumo de dezembro dela vai
       para a equipe (abaixo de 70%).
+      **Achado em 07/12:** são duas unidades no SolarView, e só uma está ligada. A ligada é a
+      *"Igreja Batista Nacional - matriz 4810"* (986528, instalada 19/10), com os 18,6 kWp da
+      obra inteira. A outra, *"IGREJA BATISTA NACIONAL VIDEIRA 4810"* (1007026, instalada
+      03/11), não está em usina nenhuma aqui: o vinculador não procura de novo obra que já tem
+      usina (armadilha 53). Isso explica os ~45%. Falta o Vitor dizer como os 18,6 kWp (30
+      módulos) se dividem entre as duas; aí a obra ganha uma segunda usina, ligada à 1007026, e
+      a primeira fica com a parte dela.
 - [x] **Saúde da usina: no ar desde 28/09** (PR #39). Arquivo publicado baixado,
       idêntico ao repositório, sintaxe validada e o teste do Chromium repetido
       contra ele: 9 de 9. O Vitor aprovou em
@@ -3673,6 +3751,23 @@ Conferido no banco em **22/09/2026**.
       ela, é pôr "3344" no nome lá. **LUCIANA CORDEIRO (4750):** item próprio, abaixo.
       (Em 23/10 a lista era JORGE NAKAZA, Patrick e THALES; os dois primeiros estão
       ligados, e o Patrick só passou a ser lido em 02/12, armadilha 53.)
+      **Conferido em 07/12, depois que o Vitor subiu as usinas no SolarView** (simulação do
+      vinculador, sem gravar). **14 ligam sozinhas na rodada das 10h40 de 08/12**: 4338, 4519,
+      4889, 4903, 4905, 4914, 4916, 4924, 4934, 4966, 4967, 4969, 4973 e 5042 (onze pelo
+      contrato no nome; 4914, 4916 e 4973 pelo nome inteiro). Ficam 7:
+      - **4985 LUIZ CARLOS:** no SolarView está *"Luiz Carlos Vieira 4986"* (1007017): o número
+        do contrato está errado lá;
+      - **4663 Gustavo e 4750 LUCIANA CORDEIRO:** a usina está em Araçatuba no SolarView e a obra
+        em Lins, e a trava de cidade segura. Pôr o contrato no nome lá resolve; antes, conferir
+        qual das duas cidades está certa;
+      - **4956 ANTONIO CARLOS BREGALANTE:** *"ANTONIO BREGALANTE"* (1007028) bate com a
+        instalação (16/11) e o inversor de 6 kW, mas o nome tem poucas palavras em comum. Pôr
+        "4956" no nome lá;
+      - **3344 Edilson:** é uma expansão de 3,72 kWp (Vitor, 07/12) de um sistema que já
+        existia, e a 973083 parece ser o sistema inteiro. Para ligar como expansão
+        (`papel = 'expansao'`, medição compartilhada com `kwp_parte` 3,72) falta a potência
+        total;
+      - **4975 ALINE VASQUE e 4631 João Batista Ferraz:** não estão no SolarView.
 - [x] ~~**O termo de aceite pedido na ativação nunca é cobrado.**~~ **No ar desde
       02/12** (item 7): o `foto-obra` v18 pede o OK junto do relatório, e a janela só
       abre com relatório. O que estava escrito:
@@ -3867,6 +3962,10 @@ Conferido no banco em **22/09/2026**.
       voltarem antes das 9h de 07/12, o inversor pode devolver os dias guardados (foi assim
       com o JOAO JOSE em 24/09) e o texto do resumo muda: é o que a conferência das 8h30
       pega (item "Resumo do mês para todos", acima).
+      **Em 07/12** a IA escreveu o aviso de cinco (PONCIANO, Ismael, LUZIA, EDVALDO e ENI), e o
+      Vitor aprovou pelo grupo. Desde a noite de 07/12 o aviso de internet é automático, três por
+      queda, um por semana (§4): OLIONI e SANDRA recebem o 1º a partir de 08/12, e os outros
+      cinco, o 2º uma semana depois do da IA, se continuarem sem comunicar.
 - [ ] **Régua espaçada:** `regua_por_dia` está em 6 desde 02/12 (eram 19 mensagens
       represadas). A volta para 15 está agendada para 09/12. Em 07/12 entraram na fila as 15
       aprovadas pelo grupo (de 06 e 07/12). Às 17h de 07/12 eram 25 na fila. Com 6 por dia, a
@@ -3926,6 +4025,9 @@ Conferido no banco em **22/09/2026**.
       'herdada'`) ou a Polaris (o sistema não tem outra obra dele). Ligar depois do resumo de
       07/12, que foi aprovado sem ela: ligar antes muda o texto. E, no SolarView, a cidade da
       usina nova está "Taboão da Serra".
+      **Vitor, 07/12: "Alessandro é de Araçatuba".** Aqui a usina já está em Araçatuba; o
+      "Taboão da Serra" é só o cadastro do SolarView, e é lá que se corrige. O resumo de 07/12 já
+      saiu: falta só saber quem instalou a de 2024 para ligá-la.
 - [x] **Coordenada da cidade para o OLIONI (Sabino) e o RODRIGO (Bilac)** (02/12). Os dois
       estavam sem coordenada nenhuma e caíam no ponto de Araçatuba. Agora usam a média
       das vizinhas da mesma cidade
@@ -4090,7 +4192,9 @@ Conferido no banco em **22/09/2026**.
       3610 estão dispensadas e com os custos zerados: abril ganhou R$ 13.000 e maio R$ 97.500 de
       receita sem custo, até alguém lançar. Ainda sem valor: 12 vendas de março. Ficou para
       conferir o 3344 (R$ 4.800 para 3,72 kWp) e o 4975 (1,10 kWp para R$ 24.000, parece erro na
-      potência). Vendas por mês de 2026, pelo fechamento: março R$ 73.000 (12 de 16 sem valor),
+      potência). **Respondido em 07/12:** o 3344 está certo, é uma expansão de 3,72 kWp; o 4975
+      tem 11,99 kWp e foi corrigido (`migrations/2026-12-07_ajustes_tays_4975_km.sql`). No card
+      do 4975 continuam 2 módulos e o inversor "EXPANSÃO": falta confirmar. Vendas por mês de 2026, pelo fechamento: março R$ 73.000 (12 de 16 sem valor),
       abril R$ 267.000, maio R$ 167.200, junho R$ 90.600, julho R$ 195.002, agosto R$ 96.100,
       setembro R$ 574.530, outubro R$ 252.773, novembro R$ 372.250.
 
@@ -4152,13 +4256,19 @@ Conferido no banco em **22/09/2026**.
       2. Pôr a postagem em horário, depois que a IA escreve (10h20) e o resumo entra (9h), e trocar o
          fim do aviso das 11h ("abra o Pós-venda → Régua") por "responda no grupo".
       3. Ver a Lívia aprovar pelo grupo pela primeira vez.
-      4. A régua não olha feriado: mandou em 12/10, 02/11 e 20/11 e vai rodar em 25/12 e 01/01.
-         Segurar ou não é decisão do Vitor. (08/12 não é feriado em Araçatuba: Vitor, 07/12.)
+      4. ~~A régua não olha feriado: mandou em 12/10, 02/11 e 20/11 e vai rodar em 25/12 e 01/01.~~
+         **Decidido em 07/12: feriado vale como fim de semana** (§6). A régua e os outros avisos de
+         dia útil não saem em 25/12 nem em 01/01. (08/12 não é feriado em Araçatuba: Vitor, 07/12.)
 - [ ] **Feriados de Araçatuba na tabela** (07/12). O 08/12 estava como feriado por engano e foi
       desativado (§4). Falta decidir o aniversário da cidade, **02/12**, que é o feriado municipal
       nas listas do TJSP e da CETESB e não está na tabela: em 02/12/2026 a equipe trabalhou. Se for
       folga, entra 02/12/2027. A tabela também trata Carnaval e Quarta-feira de Cinzas como
       feriado inteiro (são ponto facultativo): a escada da Isabela não conta esses dias.
+      Desde 07/12 isso pesa mais, porque **feriado da tabela segura a régua e os avisos de dia
+      útil** (§6): em 2027, o Carnaval (08 e 09/02) e a Cinzas (10/02) ficariam sem régua. A
+      conferência das 7h30 avisa cada feriado de dia útil 3 dias antes. Conferido em 07/12: os
+      feriados ativos de dez/2026 a dez/2027 batem com o calendário nacional, o 09/07 de SP e a
+      Páscoa de 2027 (28/03).
 
 Próximos módulos: garantia e nota fiscal · tela de indicação com o funil novo ·
 comercial (o mapa do Ploomes está a caminho; ver acima).
