@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { avisarEquipe } from './avisar_equipe.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -91,7 +92,11 @@ Deno.serve(async (req: Request) => {
       await new Promise((res) => setTimeout(res, 6000));
     }
 
-    // Resumo para a equipe do pós-venda
+    // Resumo para a equipe do pós-venda.
+    // 07/12: o resumo pode ir para o grupo do pós-venda, com menção (avisar_equipe.ts,
+    // avisos_destino `regua_disparo`). Fora da lista, vai no privado, como sempre foi.
+    // Os envios aos clientes, acima, não mudaram.
+    let envio = null;
     if (enviados && !manual) {
       const { data: resp } = await admin.from('equipe')
         .select('nome, telefone').eq('resp_posvenda', true).eq('ativo', true).maybeSingle();
@@ -100,11 +105,15 @@ Deno.serve(async (req: Request) => {
           detalhes.map((d) => `• ${d}`).join('\n') +
           (bloqueados ? `\n\n⚠️ ${bloqueados} contato${bloqueados > 1 ? 's' : ''} bloqueado${bloqueados > 1 ? 's' : ''} — veja no painel.` : '') +
           `\n\n*Polaris — Pós-venda* ☀️`;
-        await fetch(`${base}/send-text`, { method: 'POST', headers: zH, body: JSON.stringify({ phone: resp.telefone, message: msg }) });
+        const C: Record<string, string> = {
+          avisos_destino: await cfg('avisos_destino', ''),
+          posvenda_grupo_id: await cfg('posvenda_grupo_id', ''),
+        };
+        envio = await avisarEquipe({ C, tipo: 'regua_disparo', texto: msg, privado: resp.telefone });
       }
     }
 
-    return json({ ok: true, enviados, bloqueados, detalhes });
+    return json({ ok: true, enviados, bloqueados, detalhes, envio });
   } catch (err) {
     return json({ error: 'Erro interno: ' + (err as Error).message }, 500);
   }

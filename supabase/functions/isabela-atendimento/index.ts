@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { avisarEquipe } from './avisar_equipe.ts';
 
 // Isabela — escada de atendimento nos grupos de cliente (Vitor, 14/10).
 //
@@ -386,16 +387,26 @@ Responda APENAS com JSON:
         if (ok && sug) await zapi(fone, sug);
         return ok;
       };
+      // 07/12: o aviso à pós-venda (o degrau das 2 h, e o de 1 h quando a obra não tem
+      // vendedor) pode ir para o grupo do pós-venda, com menção (avisar_equipe.ts,
+      // avisos_destino `escada`); a sugestão vai atrás pelo mesmo caminho, sem menção, para
+      // copiar sem levar o @. Fora da lista, vai no privado, como sempre foi. O aviso ao
+      // vendedor continua no privado dele.
+      const mandarPosvenda = async (fone: string, texto: string) => {
+        const r = await avisarEquipe({ C, tipo: 'escada', texto, privado: fone });
+        if (r.ok && sug) await avisarEquipe({ C, tipo: 'escada', texto: sug, privado: fone, mencionar: '' });
+        return r.ok;
+      };
       if (out.degrau1) {
         const semVend = !vendedorDe(c);
         const texto = textoEquipe(c, st, T, semVend ? 'sem_vendedor' : 'vendedor');
-        const ok = simular ? true : await mandar(com55(out.degrau1.telefone), texto);
+        const ok = simular ? true : await (semVend ? mandarPosvenda : mandar)(com55(out.degrau1.telefone), texto);
         feito.aviso1 = { para: out.degrau1.nome, texto, enviado: !simular && ok };
         if (ok) { st.vend_em = T.toISOString(); if (semVend) st.pos_em = st.vend_em; }
       }
       if (out.degrau2 && !st.pos_em) {
         const texto = textoEquipe(c, st, T, 'posvenda');
-        const ok = simular ? true : await mandar(com55(out.degrau2.telefone), texto);
+        const ok = simular ? true : await mandarPosvenda(com55(out.degrau2.telefone), texto);
         feito.aviso2 = { para: out.degrau2.nome, texto, enviado: !simular && ok };
         if (ok) st.pos_em = T.toISOString();
       }

@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { avisarEquipe } from './avisar_equipe.ts';
 
 // Mensagem que a Z-API aceitou e não chegou ao grupo do cliente (29/10).
 //
@@ -14,6 +15,10 @@ import { createClient } from '@supabase/supabase-js';
 // Cron `entrega-conferir`, a cada 10 min das 8h às 20h50. verify_jwt false +
 // cron_token no corpo (403 sem ele). {simular:true} confere sem gravar nem
 // mandar e devolve o texto. Desliga com config.entrega_conferir_ativo = '0'.
+//
+// 07/12: o aviso pode ir para o grupo do pós-venda, com menção (avisar_equipe.ts,
+// avisos_destino `entrega`). Fora da lista, vai no privado (r.destino), como sempre foi;
+// se o grupo falha, também.
 
 function json(b: unknown, s = 200) {
   return new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } });
@@ -24,7 +29,7 @@ Deno.serve(async (req: Request) => {
     const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
     const body = await req.json().catch(() => ({}));
     const { data: cfg } = await admin.from('config').select('chave, valor')
-      .in('chave', ['cron_token', 'entrega_conferir_ativo']);
+      .in('chave', ['cron_token', 'entrega_conferir_ativo', 'avisos_destino', 'posvenda_grupo_id']);
     const C: Record<string, string> = {};
     (cfg || []).forEach((c: { chave: string; valor: string }) => { C[c.chave] = c.valor; });
     if (!C.cron_token || (body.token || '') !== C.cron_token) return json({ erro: 'Não autorizado.' }, 403);
@@ -45,16 +50,13 @@ Deno.serve(async (req: Request) => {
     const ZT = (Deno.env.get('ZAPI_TOKEN') || Deno.env.get('ZAPI_INSTANCE_TOKEN') || '').trim();
     const ZC = (Deno.env.get('ZAPI_CLIENT_TOKEN') || '').trim();
     if (!ZI || !ZT || !ZC) return json({ erro: 'Z-API não configurada.' }, 500);
-    const z = await fetch(`https://api.z-api.io/instances/${ZI}/token/${ZT}/send-text`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json', 'Client-Token': ZC },
-      body: JSON.stringify({ phone: r.destino, message: r.texto }),
-    }).catch(() => null);
-    if (!z || !z.ok) return json({ ok: false, ...resumo, erro: 'Z-API recusou o aviso (' + (z ? z.status : 'sem resposta') + '); tenta de novo na próxima rodada.' }, 502);
+    const envio = await avisarEquipe({ C, tipo: 'entrega', texto: r.texto, privado: r.destino });
+    if (!envio.ok) return json({ ok: false, ...resumo, canais: envio.canais, erro: 'Z-API recusou o aviso; tenta de novo na próxima rodada.' }, 502);
 
     const ids = (r.ids || []) as number[];
     const { data: n, error: e2 } = await admin.rpc('entrega_avisada', { p_ids: ids });
     if (e2) return json({ ok: false, ...resumo, erro: 'aviso saiu, mas não consegui marcar: ' + e2.message }, 500);
-    return json({ ok: true, ...resumo, avisados: n });
+    return json({ ok: true, ...resumo, avisados: n, canais: envio.canais });
   } catch (e) {
     return json({ erro: String((e as Error)?.message || e) }, 500);
   }

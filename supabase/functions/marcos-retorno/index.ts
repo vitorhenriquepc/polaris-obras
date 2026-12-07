@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { avisarEquipe } from './avisar_equipe.ts';
 
 function json(b: unknown, s = 200) {
   return new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } });
@@ -88,6 +89,9 @@ Deno.serve(async (req) => {
                     pularia: pulados.length, detalhe: { feitos, pulados: pulados.slice(0, 10) } });
     }
 
+    // 07/12: o aviso pode ir para o grupo do pós-venda, com menção (avisar_equipe.ts,
+    // avisos_destino `marcos`). Fora da lista, vai no privado, como sempre foi.
+    let envio = null;
     if (feitos.length && (C.msg_ia_avisa || '1') === '1') {
       const ZI = (Deno.env.get('ZAPI_INSTANCE_ID') || '').trim();
       const ZT = (Deno.env.get('ZAPI_TOKEN') || Deno.env.get('ZAPI_INSTANCE_TOKEN') || '').trim();
@@ -98,16 +102,13 @@ Deno.serve(async (req) => {
         const msg = `\u{1F4B0} *${feitos.length} cliente${feitos.length > 1 ? 's' : ''} bateu marco de retorno*\n\n`
           + feitos.map((f: any) => `• ${String(f.cliente).split(' ').slice(0, 2).join(' ')} — ${f.marco}%`).join('\n')
           + `\n\n_Abra o Pós-venda → Régua para ler e aprovar._`;
-        await fetch(`https://api.z-api.io/instances/${ZI}/token/${ZT}/send-text`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json', 'Client-Token': ZC },
-          body: JSON.stringify({ phone: resp.telefone, message: msg }),
-        });
+        envio = await avisarEquipe({ C, tipo: 'marcos', texto: msg, privado: resp.telefone });
       }
     }
 
     return json({ ok: true, marcos_detectados: lista.length, mensagens: feitos.length,
                   pulados: pulados.length, detalhe: { feitos, pulados: pulados.slice(0, 6) },
-                  erros: erros.slice(0, 3) });
+                  erros: erros.slice(0, 3), envio });
   } catch (e) {
     return json({ erro: String(e) }, 500);
   }
