@@ -3106,6 +3106,23 @@ número. Os dois estão calibrados: o `perf_ratio` (0,78) e o `economia_por_kwh`
     gravação. O certo é `itens || (objeto || objeto)`. **Simule e conte os itens que a função
     devolve, não só a decisão de cada um.**
 
+57. **`.slice()` corta em UTF-16, e um emoji partido ao meio faz a IA recusar o pedido
+    inteiro.** No JavaScript um emoji ocupa duas posições. A `isabela-atendimento` manda à IA o
+    começo de cada mensagem da conversa (`.slice(0, 160)` no texto da régua, `.slice(0, 300)` nas
+    outras), e o resumo do mês de 07/12 no grupo do 4483 tinha um emoji bem na posição 160.
+    Sobrou meia letra, o `JSON.stringify` a escreveu sozinha (`\ud83c`), e a API respondeu
+    **400** em toda rodada: o grupo ficou sem leitura pelo menos das 8h às 11h15 de 08/12. Dos 66
+    resumos de novembro, 3 tinham um emoji na posição do corte. Nada avisou ninguém: o erro ia só
+    na resposta do cron (*"IA respondeu 400"*, em `avisos[].erro`), que ninguém lê (armadilha 18).
+    Desta vez não se perdeu nada: na primeira rodada depois da correção (11h30 de 08/12) a IA leu
+    a conversa e viu que era agradecimento. Corrigido em 08/12 com `corta()` (corta sem deixar
+    meia letra) e `inteiro()` (tira a meia letra que vier de outro lugar) nas duas funções que
+    cortam texto antes de mandar à IA: a `isabela-atendimento` (v9, 11h30) e o `mensagem-gerar`
+    (v7, 16h01). O webhook e o `nps-resposta` mandam a mensagem inteira; os outros cortes deles
+    vão para aviso à equipe ou para o banco, não para a IA. ⚠️ Pendente (§10): erro da IA numa
+    rodada da escada ainda não chega a ninguém. **Texto que vai para a IA se corta por letra, não
+    por posição. E erro que só aparece na resposta do cron não chega a ninguém.**
+
 ---
 
 ## 10. Estado e pendências
@@ -3793,8 +3810,10 @@ Conferido no banco em **22/09/2026**.
       seguida (61 dias). Nenhuma gera antes da instalação, e o melhor dia de cada uma fica entre
       5,3 e 6,2 kWh/kWp, o tamanho da obra (armadilhas 27 e 53). Duas para olhar: a **DOLORES
       (4914)** gerou de 19/11 a 25/11 e está em zero desde 26/11 (Bilac, o temporal de 25/11,
-      como ENI e SANDRA): o status das 13h15 diz se é internet, e aí ela entra nos avisos
-      automáticos; o **LEONARDO (4967)**, instalado em 23/11, gerou pela primeira vez em 07/12.
+      como ENI e SANDRA). Às 13h15 o SolarView disse `datalogger offline`: é internet. Como a
+      usina entrou aqui em 08/12, as 48 h contam dessa leitura, e o 1º aviso automático entra na
+      régua em 11/12 às 10h25 (simulado às 16h de 08/12). O **LEONARDO (4967)**, instalado em
+      23/11, gerou pela primeira vez em 07/12. As outras 13 estavam "operando" às 13h15.
       Ficam 7:
       - **4985 LUIZ CARLOS:** no SolarView está *"Luiz Carlos Vieira 4986"* (1007017): o número
         do contrato está errado lá;
@@ -4317,6 +4336,10 @@ Conferido no banco em **22/09/2026**.
       conferência das 7h30 avisa cada feriado de dia útil 3 dias antes. Conferido em 07/12: os
       feriados ativos de dez/2026 a dez/2027 batem com o calendário nacional, o 09/07 de SP e a
       Páscoa de 2027 (28/03).
+- [ ] **Erro da IA na escada não avisa ninguém** (armadilha 57). Quando a IA recusa a leitura de
+      um grupo, a `isabela-atendimento` põe o erro só na resposta do cron e tenta de novo a cada
+      15 minutos, calada. Proposta: avisar a pós-venda uma vez por grupo e por dia (*"não consegui
+      ler a conversa do 4483; confiram no grupo"*), pelo `avisar_equipe.ts`. Decisão do Vitor.
 
 Próximos módulos: garantia e nota fiscal · tela de indicação com o funil novo ·
 comercial (o mapa do Ploomes está a caminho; ver acima).
