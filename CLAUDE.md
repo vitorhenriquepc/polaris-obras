@@ -3263,6 +3263,14 @@ Conferido no banco em **22/09/2026**.
       21 de outras cidades (Sabino, Promissão, Birigui, Bilac, Guarulhos...), onde zero
       seria errado, e 3 de Araçatuba (4420, 4483 e 4563) que não aceitam gravação sem o
       vendedor (`trava_campos_obra`; são os cards incompletos do item abaixo).
+      ⚠️ **Errei ao contar obra sem cidade como de Araçatuba.** Quatro eram de outra cidade,
+      pela usina ou pelo endereço, e ficaram com 0 km. **Corrigido em 08/12** (Vitor: *"pode
+      considerar o km de araçatuba para essas cidades"*), com a cidade e a distância de Araçatuba
+      até ela: 4205 José Bonifácio 110 km (OSRM, por estrada, centro a centro; nenhuma obra de lá
+      tinha km), 4274 Coroados 27,3, 4659 ENI Bilac 26 (o da obra na mesma rua) e a manutenção do
+      Pastor Reginaldo, Birigui 20. O 4985, de Birigui, estava com 1 km e foi para 20. O 4631
+      ganhou a cidade (já tinha 20 km). Outras 9 sem cidade seguem com 0 km, e o endereço delas
+      não diz a cidade (8 manutenções e a Zuleica, 4618).
 - [ ] 4 cards incompletos: 4420, 4483, 4563, 4808 (a 4349, do Fernando, foi
       fechada em 26/09: vendedor Vitor, network, 0 km)
 - [ ] Confirmar se as parcelas de ~30% são entrada de financiamento
@@ -3747,11 +3755,10 @@ Conferido no banco em **22/09/2026**.
       *"Posto Araçatuba 4745 | 4829"* — o **4829 é o contrato das 10 placas a mais
       do mesmo posto**, sem obra no sistema — e a potência que vale é a da obra,
       **22,32 kWp** (Vitor), não os 25 kWp do SolarView.
-- [ ] **LUCIANA CORDEIRO (4750) está no SolarView e não liga sozinha.** A usina
-      *"Luciana Cordeiro de  Andrade"* (981891, instalada 09/10) está em
-      **Araçatuba** no SolarView, e a obra em **Lins**: a trava de cidade do
-      vinculador (armadilha 27) segura. Se for ela, é pôr "4750" no nome da usina
-      no SolarView que o vinculador liga na rodada das 10h40.
+- [x] ~~**LUCIANA CORDEIRO (4750) está no SolarView e não liga sozinha.**~~ **Ligada à mão em
+      08/12** (item das 22 obras sem usina, abaixo): a geração começa em 09/10, a conclusão da
+      obra. A usina *"Luciana Cordeiro de  Andrade"* (981891) está em Araçatuba no SolarView, e a
+      obra em Lins: a trava de cidade do vinculador (armadilha 27) segurava.
 - [x] **Decidido em 02/12 (Vitor): o RENATO (4582) e o JOAO RILLO (4220) ficam fora das
       mensagens** ("não estamos fazendo acompanhamento dele"). Ninguém clica em "desfazer
       saída". O que estava escrito: **RENATO WATANABE (4582) saiu das mensagens automáticas por engano —
@@ -3814,20 +3821,25 @@ Conferido no banco em **22/09/2026**.
       usina entrou aqui em 08/12, as 48 h contam dessa leitura, e o 1º aviso automático entra na
       régua em 11/12 às 10h25 (simulado às 16h de 08/12). O **LEONARDO (4967)**, instalado em
       23/11, gerou pela primeira vez em 07/12. As outras 13 estavam "operando" às 13h15.
-      Ficam 7:
-      - **4985 LUIZ CARLOS:** no SolarView está *"Luiz Carlos Vieira 4986"* (1007017): o número
-        do contrato está errado lá;
-      - **4663 Gustavo e 4750 LUCIANA CORDEIRO:** a usina está em Araçatuba no SolarView e a obra
-        em Lins, e a trava de cidade segura. Pôr o contrato no nome lá resolve; antes, conferir
-        qual das duas cidades está certa;
-      - **4956 ANTONIO CARLOS BREGALANTE:** *"ANTONIO BREGALANTE"* (1007028) bate com a
-        instalação (16/11) e o inversor de 6 kW, mas o nome tem poucas palavras em comum. Pôr
-        "4956" no nome lá;
-      - **3344 Edilson:** é uma expansão de 3,72 kWp (Vitor, 07/12) de um sistema que já
-        existia, e a 973083 parece ser o sistema inteiro. Para ligar como expansão
-        (`papel = 'expansao'`, medição compartilhada com `kwp_parte` 3,72) falta a potência
-        total;
-      - **4975 ALINE VASQUE e 4631 João Batista Ferraz:** não estão no SolarView.
+      Ficavam 7. **Cinco foram ligadas à mão às 16h20 de 08/12**, com o ok do Vitor
+      (`migrations/2026-12-08_cinco_usinas_localizacao_km.sql`). O Vitor tinha renomeado as
+      usinas no SolarView, mas às 16h14 a API ainda devolvia os nomes antigos: só o João Batista
+      entrou com o contrato (*"Joao Batista Ferraz 4631"*). Nas outras, o nome e a data de
+      instalação batem. Lidas em seguida (93 dias):
+      - **4663 Gustavo e 4750 LUCIANA CORDEIRO (Lins):** a geração começa em 30/10 e em 09/10 (a
+        conclusão da obra), nada antes, e o melhor dia fica em 5,6 e 6,3 kWh/kWp. Vínculo certo;
+      - **4956 ANTONIO CARLOS (Castilho):** começa em 16/11, o dia da instalação, mas gera 4 a 5
+        kWh por dia (1,3 kWh/kWp na mediana), um terço do esperado para 3,72 kWp. O inversor é o
+        GoodWe híbrido, com bateria: conferir no app se a geração está limitada (bateria cheia e
+        sem injetar) ou se o SolarView lê só uma parte;
+      - **4631 João Batista e 4985 LUIZ CARLOS (Birigui):** o SolarView não devolveu nenhum dia (o
+        do João Batista foi cadastrado lá em 08/12), então a curva ainda não foi conferida. O
+        status das 9h15 de 09/12 diz se o inversor comunica. Lá, o 4985 segue como
+        *"...Vieira 4986"* (não existe obra 4986);
+      - ficam **3344 Edilson** (expansão de 3,72 kWp: falta a potência total do sistema, que a
+        973083 parece medir inteiro, para ligar com `papel = 'expansao'`, medição compartilhada e
+        `kwp_parte` 3,72) e **4975 ALINE VASQUE** (não está no SolarView; a única Aline de Bilac
+        lá é *"Aline Borges"*, 10 kWp, de junho).
 - [x] ~~**O termo de aceite pedido na ativação nunca é cobrado.**~~ **No ar desde
       02/12** (item 7): o `foto-obra` v18 pede o OK junto do relatório, e a janela só
       abre com relatório. O que estava escrito:
@@ -4092,12 +4104,15 @@ Conferido no banco em **22/09/2026**.
       estavam sem coordenada nenhuma e caíam no ponto de Araçatuba. Agora usam a média
       das vizinhas da mesma cidade
       (`migrations/2026-12-02_coordenada_da_cidade_sabino_bilac.sql`).
-- [ ] **Coordenadas que faltam:** Penápolis (JOSE AILTON TOGNON e IGREJA AMOR E CUIDADO,
-      sem nenhuma; a do ARNALDO está com a de Araçatuba) e Clementina (as duas da fazenda
-      do UNI AUTO POSTO). Não há ponto de radiação nessas cidades: é pôr a coordenada e
-      carregar o histórico do ponto novo (`radiacao-diaria` com mais dias) antes do
-      próximo resumo. As outras 8 sem coordenada são de Araçatuba, onde o ponto padrão já
-      é o certo.
+- [x] ~~**Coordenadas que faltam.**~~ **Feito em 08/12**
+      (`migrations/2026-12-08_cinco_usinas_localizacao_km.sql`): toda usina ativa fora de
+      Araçatuba tem localização. As de cidade que já tinha usina com localização ficaram com a
+      média delas (Bilac, Birigui, Coroados, Guaiçara e Sabino; 9 usinas, todas ligadas em
+      08/12). As outras, com o centro da cidade pela Open-Meteo, a mesma fonte da radiação: Lins
+      (2), Castilho, São Carlos e Penápolis (3, inclusive a do 3610, que estava com o ponto de
+      Araçatuba). As duas da fazenda do UNI AUTO POSTO ficaram com o ponto do endereço da obra
+      de manutenção do Bassetto. A `radiacao-diaria` rodou com 92 dias às 16h20: 26 pontos, 2.392
+      linhas. As de Araçatuba sem localização (15) seguem no ponto padrão, que é o certo.
 - [ ] **Fast Track: ver a primeira obra passar** (no ar em 02/12, §4). Nenhuma obra
       estava antes da compra, então ainda não houve recusa de verdade nem envio anotado
       sozinho. Conferir na primeira obra nova que entrar em "Aprovação na
