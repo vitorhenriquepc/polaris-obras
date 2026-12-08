@@ -558,6 +558,14 @@ esperava aprovação: das 49 escritas até 04/11, 29 foram recusadas à mão.
   ou a obra deixa de estar ligada (09h20, 13h20, 16h20 e antes do disparo das 17h).
 - ⚠️ **Aviso recusado não segura o automático**: conta só o que foi enviado. O JACIR (4143),
   que teve o aviso da IA recusado, recebe o 1º.
+- **Quem segura o aviso de uma usina é a causa anotada na queda** (08/12, Edilson 3344: *"segura o
+  aviso automático do Edilson, a equipe vai ligar"*; `migrations/2026-12-08_reconexao_respeita_causa.sql`).
+  Com uma causa que vale nesta queda (`usina_causa_vigente`) e não é `wifi`, o aviso de internet
+  não sai: vai para os pulados, *"a equipe anotou outra causa nesta queda"*. Pela tela, é anotar a
+  causa na aba Usinas (outro, defeito no inversor, desligado pelo cliente...). A anotação caduca
+  quando a usina volta a gerar, e a regra volta ao normal. Anotar `wifi` não segura nada: em 08/12
+  as 10 usinas fora do ar com causa anotada eram todas `wifi`, e a fila saiu igual antes e depois
+  da mudança. ⚠️ Aviso que já está na fila não sai dela por isso: a anotação só segura o próximo.
 
 **Simulado em 07/12 às 18h56** (a primeira rodada de verdade é a de 08/12, 10h25): quatro
 avisos. JACIR (1º, desde 12/11), SOLANGE (2º, desde 02/10; o 1º foi o da IA), JOSE OLIONI e
@@ -1837,7 +1845,7 @@ Pedidos novos do mesmo dia (Vitor):
 | `usina_causa_vigente(usina)` | **a causa anotada à mão vale só para a queda em que foi feita** (14/11): deixa de valer quando a usina volta a gerar depois da anotação ou, no Wi-Fi, quando o SolarView volta a dizer "operando" (se não dizia na anotação). Devolve `vigente`, `resolvida_em`, `resolvida_como` e se o "cliente avisado" é desta queda. Quem mostra causa ou "avisado" passa por ela; o `salvar_causa` guarda a anterior em `usina_causa_hist` |
 | `usina_aviso_cliente(usina, obra)` · `usina_queda_atual(usina)` | **o aviso de usina para o cliente** (05/11): obra não ligada não recebe; internet só com 48 h seguidas sem o SolarView falar com o inversor; um por queda/parada. Devolve `tipo` (wifi/parada) ou `pula` com o motivo · a queda em curso (desde, horas) e as quedas em 14 dias. Só leitura. Desde 07/12, com `usina_reconexao_ativa = 1`, a internet devolve `pula`: quem avisa é a `usina_reconexao_fila` |
 | `regua_usina_resolvidos(simular)` | tira da régua o aviso de internet/parada que já não vale (usina voltou, obra não ligada, queda que já teve aviso) — `pulado` com o motivo. Cron `regua-usina-voltou` e `regua_expirar`. Só service_role |
-| `usina_reconexao_fila(simular)` | **os três avisos automáticos de usina sem internet** (07/12): o 1º com 48 h sem comunicar, o 2º e o 3º com 7 dias entre um e outro, sem aprovação; depois do 3º, a equipe liga. Simula por padrão e devolve `itens` (com o texto) e `pulados` (com o motivo). Cron `usina-reconexao`, 10h25 em dia útil. Só service_role |
+| `usina_reconexao_fila(simular)` | **os três avisos automáticos de usina sem internet** (07/12): o 1º com 48 h sem comunicar, o 2º e o 3º com 7 dias entre um e outro, sem aprovação; depois do 3º, a equipe liga. Pula a usina com causa anotada nesta queda que não seja Wi-Fi (08/12). Simula por padrão e devolve `itens` (com o texto) e `pulados` (com o motivo). Cron `usina-reconexao`, 10h25 em dia útil. Só service_role |
 | `entrega_conferir(simular)` · `entrega_avisada(ids)` | **a mensagem chegou ao grupo?** Confere o que saiu nas últimas 24 h para grupo de cliente (painel, régua, relatório, pesquisa) contra a cópia que volta pelo webhook (`Sistema/Polaris`); o que não voltou em 10 min vira aviso à pós-venda, um por grupo a cada 6 h (`entrega_conferida`). Só service_role — armadilha 47 |
 | `definir_responsavel(equipe, funcao)` | troca a pessoa de um dos dois papéis; só admin |
 | `equipe_destino(equipe)` | para onde vai o aviso da equipe de campo: o grupo dela; sem grupo, o telefone com 55 (só equipe ativa); nulo se nenhum. Os três crons e o `notificar-grupo` (`{equipe_id}`) perguntam a ela. Só service_role (06/12) |
@@ -3845,7 +3853,9 @@ Conferido no banco em **22/09/2026**.
         expansão como um de 6 a 7 kWp, e não como um de 3,72 (até 39,7 kWh num dia; 23 kWh por dia,
         em média, de agosto a novembro). E **parou de mandar dado em 12/11, o dia da expansão**:
         zero desde 13/11, com 0,8 kWh em 18/11. Falta o Vitor confirmar o tamanho de antes e
-        conferir o inversor depois da instalação;
+        conferir o inversor depois da instalação. **O aviso automático de internet está segurado**
+        (Vitor, 08/12: *"a equipe vai ligar"*): a usina tem a causa `outro` anotada, e a regra pula
+        quem tem causa que não é Wi-Fi (§4, "Usina sem internet: três avisos automáticos");
       - fica **4975 ALINE VASQUE** (não está no SolarView; a única Aline de Bilac lá é
         *"Aline Borges"*, 10 kWp, de junho).
 - [x] ~~**O termo de aceite pedido na ativação nunca é cobrado.**~~ **No ar desde
