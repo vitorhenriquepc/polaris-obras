@@ -3836,10 +3836,18 @@ Conferido no banco em **22/09/2026**.
         do João Batista foi cadastrado lá em 08/12), então a curva ainda não foi conferida. O
         status das 9h15 de 09/12 diz se o inversor comunica. Lá, o 4985 segue como
         *"...Vieira 4986"* (não existe obra 4986);
-      - ficam **3344 Edilson** (expansão de 3,72 kWp: falta a potência total do sistema, que a
-        973083 parece medir inteiro, para ligar com `papel = 'expansao'`, medição compartilhada e
-        `kwp_parte` 3,72) e **4975 ALINE VASQUE** (não está no SolarView; a única Aline de Bilac
-        lá é *"Aline Borges"*, 10 kWp, de junho).
+      - **3344 Edilson:** ligado à mão às 17h de 08/12 como expansão
+        (`migrations/2026-12-08_edilson_expansao.sql`). A usina inteira (973083) ficou com 7,44 kWp,
+        o total que o Vitor deu, e a obra com `papel = 'expansao'`, medição compartilhada,
+        `kwp_parte` 3,72 e `patamar_desde` 12/11. A obra entrou em `resumo_sem_acumulado_obras`:
+        o resumo do mês não sabe repartir usina compartilhada e somaria os 7,44 kWp contra os
+        R$ 4.800 da expansão. ⚠️ Lido desde 01/11/2025 (421 dias), o sistema gerava antes da
+        expansão como um de 6 a 7 kWp, e não como um de 3,72 (até 39,7 kWh num dia; 23 kWh por dia,
+        em média, de agosto a novembro). E **parou de mandar dado em 12/11, o dia da expansão**:
+        zero desde 13/11, com 0,8 kWh em 18/11. Falta o Vitor confirmar o tamanho de antes e
+        conferir o inversor depois da instalação;
+      - fica **4975 ALINE VASQUE** (não está no SolarView; a única Aline de Bilac lá é
+        *"Aline Borges"*, 10 kWp, de junho).
 - [x] ~~**O termo de aceite pedido na ativação nunca é cobrado.**~~ **No ar desde
       02/12** (item 7): o `foto-obra` v18 pede o OK junto do relatório, e a janela só
       abre com relatório. O que estava escrito:
