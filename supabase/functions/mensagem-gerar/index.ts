@@ -14,6 +14,11 @@ function chaveNumero(s: string) {
   return String(Math.round(n));
 }
 
+// 08/12: .slice() corta em UTF-16 e pode partir um emoji ao meio; a meia letra faz a API
+// da IA recusar o pedido com 400 (foi assim na escada da Isabela, com o resumo de 07/12).
+const inteiro = (s: string) => String(s ?? '')
+  .replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '');
+
 const MES = ['janeiro','fevereiro','março','abril','maio','junho',
              'julho','agosto','setembro','outubro','novembro','dezembro'];
 
@@ -28,7 +33,7 @@ async function chamarIA(C: Record<string, string>, prompt: string) {
     body: JSON.stringify({
       model: C.ia_modelo || 'claude-haiku-4-5-20251001',
       max_tokens: 400,
-      messages: [{ role: 'user', content: prompt }],
+      messages: [{ role: 'user', content: inteiro(prompt) }],
     }),
   });
   if (!r.ok) return { erro: 'ia recusou', corpo: (await r.text()).slice(0, 300) };
@@ -230,7 +235,7 @@ Responda APENAS com o texto da mensagem.`;
         .select('texto, transcricao').eq('obra_id', obra.id).eq('da_equipe', true)
         .order('recebida_em', { ascending: false }).limit(8);
       exemplos = (msgs || [])
-        .map((m: any) => (m.transcricao || m.texto || '').slice(0, 220))
+        .map((m: any) => inteiro((m.transcricao || m.texto || '').slice(0, 220)))
         .filter((t: string) => t.length > 25 && !t.startsWith('['))
         .slice(0, 4).join('\n---\n');
     }

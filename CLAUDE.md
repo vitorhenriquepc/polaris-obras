@@ -565,6 +565,12 @@ SANDRA (1º, desde 25/11). A LUCINEI já recebeu três nesta queda: é ligar par
 esperam o aviso da IA que já está na fila, aprovado pelo grupo em 07/12 (PONCIANO, Ismael,
 LUZIA, EDVALDO e ENI). Zuleica e Patrick estavam com menos de 48 h.
 
+**Primeira rodada de verdade, 08/12 às 10h25:** cinco avisos na régua, os quatro da simulação e
+a Zuleica (1º, desde 06/12), que passou das 48 h. ⚠️ A régua manda na ordem da fila, e o teto de
+`regua_por_dia` (6 até 09/12, armadilha 50) os deixou no fim: das 31 da fila de 08/12, os cinco
+avisos automáticos são os últimos, atrás dos cinco da IA. Devem sair em 10/12 (todos valem até
+14/12).
+
 ### A causa é da queda, e a volta aparece em até uma hora
 Pedido do Vitor em 14/11 (*"ainda mostra que está offline depois de estar online"*);
 `migrations/2026-11-14_usina_causa_por_queda.sql` e `..._usina_status_volta_cron.sql`,
@@ -1362,10 +1368,14 @@ funções:
 - `nps` (`nps-resposta` v7);
 - `optout` e `privado_desconhecido` (`webhook-whatsapp-v2` v9).
 
-Às 20h08 de 07/12, 12 tipos foram para o grupo em `config.avisos_destino`. Ficaram fora, no
-privado, o `optout` e o `privado_desconhecido`, até a v9 do webhook provar com mensagem de
-verdade. A v9 subiu às 20h03 sem mensagem nenhuma depois: à noite quase não há tráfego. No teste
-local contra a v8, 25 de 25 conferências passaram. ⚠️ Duas diferenças pequenas: o envio só conta
+Às 20h08 de 07/12, 12 tipos foram para o grupo em `config.avisos_destino`. O `optout` e o
+`privado_desconhecido` ficaram no privado até a v9 do webhook provar com mensagem de verdade. A
+v9 subiu às 20h03. No teste local contra a v8, 25 de 25 conferências passaram. **Provada em
+08/12:** das 20h14 de 07/12 às 11h00 de 08/12, 134 chamadas da Z-API, todas com a versão 9 e
+status 200, e 76 mensagens gravadas. Os dois avisos foram ao grupo em seguida
+(`migrations/2026-12-08_avisos_optout_privado_no_grupo.sql`): hoje são 19 tipos, e nenhum aviso
+fixo da pós-venda fica no privado. Nenhum dos dois aconteceu ainda, então o primeiro de cada um é
+a prova de que chega ao grupo. ⚠️ Duas diferenças pequenas: o envio só conta
 quando a Z-API devolve o id da mensagem (antes bastava o HTTP 2xx), e uma exceção no envio vira
 `ok: false`, não erro 500. ⚠️ Pendente: numa falha de rede, o erro guardado pelo helper
 (`String(e)`) pode trazer o começo da URL da Z-API, com o id da instância e parte do token, e ir
@@ -1992,7 +2002,7 @@ Prefira criar parâmetro a chumbar número no código.
 | `privado_ativo` · `privado_desconhecido_aviso` · `privado_aviso_max_dia` | 1 · 1 · 10 | o webhook lê o privado da Isabela · avisa a pós-venda de número desconhecido · no máximo esse tanto de avisos por dia (02/12) |
 | `atendimento_sugestao_ativa` · `atendimento_sugestao_modelo` | 1 · o maior modelo | a sugestão de resposta junto do aviso da escada; o modelo é separado do `ia_modelo` da triagem (02/12) |
 | `posvenda_grupo_id` | o grupo "Polaris - Pós venda" | o grupo interno da pós-venda (02/12). A Isabela está nele. É para onde vão os avisos que `avisos_destino` manda ao grupo |
-| `avisos_destino` | `conferencia`, `pendencias`, `vinculo` e `regua_resumo` desde 03/12; `resumo` (resumo do mês) desde a manhã de 07/12; `indicacao`, `aniversario`, `autoleitura`, `entrega`, `marcos`, `ia_aprovar`, `regua_disparo`, `tarifa`, `transcricao`, `usinas`, `escada` e `nps` desde a noite de 07/12 — todos `grupo`. `optout` e `privado_desconhecido` seguem no privado até o webhook v9 provar com mensagem real | para onde vai cada aviso fixo da equipe: `grupo` (com menção), `privado` ou `ambos`. Tipo fora da lista vai no privado; grupo que falha cai no privado (`avisar_equipe.ts`) |
+| `avisos_destino` | `conferencia`, `pendencias`, `vinculo` e `regua_resumo` desde 03/12; `resumo` (resumo do mês) desde a manhã de 07/12; `indicacao`, `aniversario`, `autoleitura`, `entrega`, `marcos`, `ia_aprovar`, `regua_disparo`, `tarifa`, `transcricao`, `usinas`, `escada` e `nps` desde a noite de 07/12; `optout` e `privado_desconhecido` desde 08/12 — todos `grupo` (19 tipos) | para onde vai cada aviso fixo da equipe: `grupo` (com menção), `privado` ou `ambos`. Tipo fora da lista vai no privado; grupo que falha cai no privado (`avisar_equipe.ts`) |
 | `aprovacao_grupo_ativa` · `aprovacao_grupo_pode` · `aprovacao_grupo_pausa_seg` | **1** (desde 07/12) · `resp_posvenda` e o id do Vitor · 6 | a aprovação pelo grupo do pós-venda: liga/desliga (em 0, o grupo volta a ser "grupo interno" no webhook) · quem aprova, pelo papel ou pelo id na equipe · a pausa entre as mensagens postadas (§4) |
 | `cron_vigia_ativo` · `cron_vigia_tentativas` · `cron_vigia_janela_min` | 1 · 3 · 45 | o vigia dos crons (armadilha 55): liga/desliga, tentativas no total, e até quantos minutos depois da primeira ele ainda refaz. Desligar o vigia não desliga os crons |
 
@@ -3778,7 +3788,14 @@ Conferido no banco em **22/09/2026**.
       **Conferido em 07/12, depois que o Vitor subiu as usinas no SolarView** (simulação do
       vinculador, sem gravar). **14 ligam sozinhas na rodada das 10h40 de 08/12**: 4338, 4519,
       4889, 4903, 4905, 4914, 4916, 4924, 4934, 4966, 4967, 4969, 4973 e 5042 (onze pelo
-      contrato no nome; 4914, 4916 e 4973 pelo nome inteiro). Ficam 7:
+      contrato no nome; 4914, 4916 e 4973 pelo nome inteiro). **Ligadas às 10h40 de 08/12**, as
+      14, cada uma com o seu id do SolarView (1007012 a 1007029, nenhum repetido), e lidas em
+      seguida (61 dias). Nenhuma gera antes da instalação, e o melhor dia de cada uma fica entre
+      5,3 e 6,2 kWh/kWp, o tamanho da obra (armadilhas 27 e 53). Duas para olhar: a **DOLORES
+      (4914)** gerou de 19/11 a 25/11 e está em zero desde 26/11 (Bilac, o temporal de 25/11,
+      como ENI e SANDRA): o status das 13h15 diz se é internet, e aí ela entra nos avisos
+      automáticos; o **LEONARDO (4967)**, instalado em 23/11, gerou pela primeira vez em 07/12.
+      Ficam 7:
       - **4985 LUIZ CARLOS:** no SolarView está *"Luiz Carlos Vieira 4986"* (1007017): o número
         do contrato está errado lá;
       - **4663 Gustavo e 4750 LUCIANA CORDEIRO:** a usina está em Araçatuba no SolarView e a obra
@@ -4073,10 +4090,12 @@ Conferido no banco em **22/09/2026**.
       menção aparece e se algum caiu no privado (o retorno de cada função diz o canal, em
       `net._http_response`). O final 0335, que segue no grupo, é da empresa (Vitor, 04/12).
       **A segunda fase está no ar desde as 20h08 de 07/12** (§4, "Quem recebe o quê"): mais 12
-      tipos vão ao grupo. **Falta:** em 08/12, conferir que o webhook v9 recebe mensagens de
-      verdade (versão 9 e status 200 no `function_edge_logs`; linhas novas em
-      `mensagens_recebidas`) e então pôr `optout` e `privado_desconhecido` no grupo também; e
-      tirar a URL da Z-API do erro do helper.
+      tipos vão ao grupo. Em 08/12 o webhook v9 foi provado com mensagens de verdade, e o
+      `optout` e o `privado_desconhecido` foram ao grupo também (19 tipos). Na manhã de 08/12, três
+      avisos foram ao grupo e nenhum caiu no privado: as pendências das 8h (58 itens), o vínculo das
+      10h40 e a régua das 11h. A conferência das 7h30 não tinha novidade e não mandou nada. Os da
+      noite não dá para conferir, porque o `net._http_response` guarda só 6 horas. **Falta:** tirar
+      a URL da Z-API do erro do helper.
       O grupo "Polaris - Pós venda" foi
       criado pelo Vitor e já está em `config.posvenda_grupo_id`. Às 23h27 de 02/12 tinha 5
       pessoas: Lívia, Vitor (administrador), Ana Claudia, a Isabela e um número fora do

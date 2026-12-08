@@ -81,6 +81,13 @@ const nomeCliente = (s: string) => String(s || '').trim().split(/\s+/).slice(0, 
 const mascara = (t: string) => String(t || '')
   .replace(/(senha\s*[:=]?\s*)\S+/gi, '$1***')
   .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[e-mail]');
+// 08/12: .slice() corta em UTF-16, e um emoji ocupa duas posições. Cortado no meio, sobra
+// meia letra, e a API da IA recusa o pedido inteiro com 400: o resumo do mês de 07/12
+// tinha um emoji na posição 160, e o grupo do 4483 ficou sem leitura das 8h em diante.
+// corta() não deixa meia letra; inteiro() tira a que vier de outro lugar.
+const inteiro = (t: string) => String(t ?? '')
+  .replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '');
+const corta = (t: string, n: number) => inteiro(String(t ?? '').slice(0, n));
 
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
@@ -144,7 +151,7 @@ Deno.serve(async (req: Request) => {
       .order('criado_em', { ascending: false }).limit(20);
     const exemplos = (ex || []).length
       ? '\n\nExemplos já corrigidos pela equipe (siga o mesmo critério):\n' + (ex || []).map((e: any) =>
-        `- "${mascara(String(e.trecho)).slice(0, 220)}" → ${e.precisa_resposta ? 'PRECISA de resposta' : 'NÃO precisa'}${e.observacao ? ' (' + e.observacao + ')' : ''}`).join('\n')
+        `- "${corta(mascara(String(e.trecho)), 220)}" → ${e.precisa_resposta ? 'PRECISA de resposta' : 'NÃO precisa'}${e.observacao ? ' (' + e.observacao + ')' : ''}`).join('\n')
       : '';
 
     const ZI = (Deno.env.get('ZAPI_INSTANCE_ID') || '').trim();
@@ -175,7 +182,7 @@ Deno.serve(async (req: Request) => {
       (ms || []).forEach((m: any) => {
         // "outro" é evento do WhatsApp que não é mensagem (troca de foto do grupo, etc.)
         if (m.tipo === 'outro') return;
-        const conteudo = mascara(String(m.transcricao || m.texto || '').replace(/\s+/g, ' ')).slice(0, 300);
+        const conteudo = corta(mascara(String(m.transcricao || m.texto || '').replace(/\s+/g, ' ')), 300);
         // "[imagem]" sem legenda já vem assim do webhook; o prefixo é só para legenda e transcrição
         const midia = m.tipo && m.tipo !== 'texto' && !conteudo.startsWith('[') ? `[${m.tipo}] ` : '';
         const auto = m.contexto === 'automatica' || /sistema/i.test(m.remetente_nome || '');
@@ -199,7 +206,7 @@ Deno.serve(async (req: Request) => {
         + (o?.cpfl_prazo_em ? `; inspeção e troca do medidor até ${dm(o.cpfl_prazo_em)}` : '') + ']');
       evento(o?.relatorio_enviado_em, '[relatório da instalação, com fotos]');
       (rg || []).forEach((r: any) => evento(r.enviado_em,
-        `[mensagem automática "${r.modelo}"${r.texto_custom ? ': ' + mascara(String(r.texto_custom).replace(/\s+/g, ' ')).slice(0, 160) : ''}]`));
+        `[mensagem automática "${r.modelo}"${r.texto_custom ? ': ' + corta(mascara(String(r.texto_custom).replace(/\s+/g, ' ')), 160) : ''}]`));
 
       itens.sort((a, b) => a.t.getTime() - b.t.getTime());
       const desde = new Date(c.desde);
@@ -223,7 +230,7 @@ Responda APENAS com JSON:
       const r = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-api-key': C.anthropic_key, 'anthropic-version': '2023-06-01' },
-        body: JSON.stringify({ model: P.modelo, max_tokens: 300, system: sistema, messages: [{ role: 'user', content: conversa }] }),
+        body: JSON.stringify({ model: P.modelo, max_tokens: 300, system: inteiro(sistema), messages: [{ role: 'user', content: inteiro(conversa) }] }),
       });
       if (!r.ok) throw new Error('IA respondeu ' + r.status);
       const d = await r.json();
@@ -257,7 +264,7 @@ Responda APENAS com JSON:
         const idx = Number(p.a_partir_de);
         const item = isFinite(idx) && idx >= 1 ? ctx.itens[idx - 1] : null;
         p.pendente_desde = item && item.cliente ? item.t.toISOString() : c.desde;
-        p.trecho = (item && item.cliente ? item.conteudo : mascara(String(c.trecho || ''))).slice(0, 200);
+        p.trecho = corta(item && item.cliente ? item.conteudo : mascara(String(c.trecho || '')), 200);
         st.parecer = p;
         st.avaliado_ate = c.ultima;
       }
@@ -313,8 +320,8 @@ Responda APENAS com JSON:
         // pensam conta no max_tokens: com 500, a resposta vinha cortada. Esforço baixo,
         // folga no limite e, se a IA recusar, o servidor tenta outro modelo (fallbacks).
         const geracao5 = /^claude-(opus|sonnet|fable|haiku)-5/.test(P.modeloSugestao);
-        const pedido: any = { model: P.modeloSugestao, max_tokens: geracao5 ? 16000 : 1000, system: sistema,
-          messages: [{ role: 'user', content: conteudo }] };
+        const pedido: any = { model: P.modeloSugestao, max_tokens: geracao5 ? 16000 : 1000, system: inteiro(sistema),
+          messages: [{ role: 'user', content: inteiro(conteudo) }] };
         const cab: Record<string, string> = { 'Content-Type': 'application/json', 'x-api-key': C.anthropic_key, 'anthropic-version': '2023-06-01' };
         if (geracao5) pedido.output_config = { effort: 'low' };
         if (/^claude-(opus|sonnet|fable)-5/.test(P.modeloSugestao)) {
@@ -339,11 +346,11 @@ Responda APENAS com JSON:
         const permitidos = new Set([...numeros(fatosTxt), ...numeros(conversa), String(brt(T).getUTCFullYear())]);
         const suspeitos = numeros(texto).filter((n) => n.length > 1 && !permitidos.has(n));
         if (suspeitos.length) {
-          p.sugestao_descartada = { motivo: 'número que não está nos dados', numeros: suspeitos, texto: texto.slice(0, 300) };
+          p.sugestao_descartada = { motivo: 'número que não está nos dados', numeros: suspeitos, texto: corta(texto, 300) };
           return;
         }
-        p.sugestao = texto.slice(0, 600);
-        if (j.precisa_verificar) p.sugestao_verificar = String(j.precisa_verificar).slice(0, 120);
+        p.sugestao = corta(texto, 600);
+        if (j.precisa_verificar) p.sugestao_verificar = corta(String(j.precisa_verificar), 120);
       } catch (err) {
         p.sugestao_descartada = { motivo: 'erro: ' + String(err).slice(0, 120) };
       }
