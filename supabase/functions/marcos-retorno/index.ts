@@ -101,7 +101,10 @@ Deno.serve(async (req) => {
       if (ZI && ZT && ZC && resp?.telefone) {
         const msg = `\u{1F4B0} *${feitos.length} cliente${feitos.length > 1 ? 's' : ''} bateu marco de retorno*\n\n`
           + feitos.map((f: any) => `• ${String(f.cliente).split(' ').slice(0, 2).join(' ')} — ${f.marco}%`).join('\n')
-          + `\n\n_Abra o Pós-venda → Régua para ler e aprovar._`;
+          // 09/12: com a aprovação pelo grupo ligada, a lista com o texto de cada um vai ao grupo
+          + ((C.aprovacao_grupo_ativa || '0') === '1'
+            ? `\n\n_Mando cada um no grupo do pós-venda, com o texto, para o ok (ou escreva *lista* lá)._`
+            : `\n\n_Abra o Pós-venda → Régua para ler e aprovar._`);
         envio = await avisarEquipe({ C, tipo: 'marcos', texto: msg, privado: resp.telefone });
       }
     }

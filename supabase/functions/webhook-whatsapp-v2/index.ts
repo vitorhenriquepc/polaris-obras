@@ -52,6 +52,9 @@ const mascara = (t: string) => String(t || '')
 // v9 (07/12): o aviso de número desconhecido no privado e o "pediu para sair?" saem pelo
 // avisar_equipe.ts (tipos privado_desconhecido e optout). config.avisos_destino pode
 // mandá-los ao grupo do pós-venda, com menção; tipo fora da lista continua no privado.
+// v10 (09/12): no grupo do pós-venda, pedir a lista ("lista", "o que tem pra aprovar?") faz a
+// aprovacao-grupo mandar o que espera aprovação, e o "ok todos" sem citar manda o que ainda não
+// tinha vindo ao grupo. A chamada segue em segundo plano (EdgeRuntime.waitUntil).
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   // solta a trava de mensagem repetida se a gravação falhar, para a Z-API poder
@@ -119,17 +122,35 @@ Deno.serve(async (req: Request) => {
             } catch (_) { /* a decisão já está gravada; a aba Hoje mostra */ }
           }
         }
-        if (Array.isArray(ap?.repostar) && ap.repostar.length) {
-          // texto ajustado: a versão nova vai ao grupo para o ok (aprovacao-grupo)
-          try {
-            const ct = await cfg('cron_token', '');
-            await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/aprovacao-grupo`, {
-              method: 'POST', headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ token: ct, itens: ap.repostar }),
-            });
-          } catch (_) { /* fica para a próxima postagem */ }
+        // A postagem (aprovacao-grupo) leva até 2 minutos, com a pausa entre as mensagens: o
+        // webhook responde já e ela segue em segundo plano (EdgeRuntime.waitUntil). Sem ele,
+        // espera só o pedido sair; a outra função continua sozinha.
+        const postagens: Promise<unknown>[] = [];
+        const posta = (corpo: Record<string, unknown>) => {
+          const tarefa = (async () => {
+            try {
+              const ct = await cfg('cron_token', '');
+              await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/aprovacao-grupo`, {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ token: ct, ...corpo }),
+              });
+            } catch (_) { /* fica para o horário automático */ }
+          })();
+          postagens.push(tarefa);
+        };
+        // texto ajustado: a versão nova vai ao grupo para o ok
+        if (Array.isArray(ap?.repostar) && ap.repostar.length) posta({ itens: ap.repostar });
+        // v10 (09/12): pediram a lista ("todas") ou o "ok todos" achou o que ainda não veio ao grupo ("novas")
+        if (ap?.postar === 'todas' || ap?.postar === 'novas') posta({ modo: ap.postar });
+        if (postagens.length) {
+          const er = (globalThis as any).EdgeRuntime;
+          if (er && typeof er.waitUntil === 'function') {
+            er.waitUntil(Promise.allSettled(postagens));
+          } else {
+            await Promise.race([Promise.allSettled(postagens), new Promise((res) => setTimeout(res, 5000))]);
+          }
         }
-        return json({ ok: true, aprovacao: ap?.acao ?? null, confirmou });
+        return json({ ok: true, aprovacao: ap?.acao ?? null, confirmou, postar: ap?.postar ?? null });
       }
     }
 

@@ -184,7 +184,10 @@ Deno.serve(async (req) => {
         const msg = `${titulo}\n\n`
           + gerar.slice(0, 8).map((g: any) =>
               `• ${String(g.cliente).split(' ').slice(0, 2).join(' ')} — ${rotulo[g.tipo] || g.tipo}`).join('\n')
-          + `\n\n_Abra o Pós-venda → Régua para ler e aprovar. Nada sai sem sua confirmação._`;
+          // 09/12: com a aprovação pelo grupo ligada, a lista com o texto de cada uma vai ao grupo
+          + ((C.aprovacao_grupo_ativa || '0') === '1'
+            ? `\n\n_Mando cada uma no grupo do pós-venda, com o texto, para o ok (ou escreva *lista* lá). Nada sai sem confirmação._`
+            : `\n\n_Abra o Pós-venda → Régua para ler e aprovar. Nada sai sem sua confirmação._`);
         envio = await avisarEquipe({ C, tipo: 'ia_aprovar', texto: msg, privado: resp.telefone });
       }
     }
