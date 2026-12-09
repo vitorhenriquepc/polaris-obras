@@ -578,7 +578,8 @@ a Zuleica (1º, desde 06/12), que passou das 48 h. ⚠️ A régua manda na orde
 `regua_por_dia` (6 até 09/12, armadilha 50) os deixou no fim: das 31 da fila de 08/12, os cinco
 avisos automáticos são os últimos, atrás dos cinco da IA. Com o teto de volta a 15 em 09/12, o
 JACIR e a SOLANGE saem em 09/12, e o OLIONI, a Zuleica e a SANDRA em 10/12 (todos valem até
-14/12).
+14/12). Na rodada de 09/12 entrou o do Patrick (4872; 1º, desde 07/12, vale até 15/12). Ele é o
+último da fila e sai em 10/12.
 
 ### A causa é da queda, e a volta aparece em até uma hora
 Pedido do Vitor em 14/11 (*"ainda mostra que está offline depois de estar online"*);
@@ -3858,11 +3859,19 @@ Conferido no banco em **22/09/2026**.
       - **4956 ANTONIO CARLOS (Castilho):** começa em 16/11, o dia da instalação, mas gera 4 a 5
         kWh por dia (1,3 kWh/kWp na mediana), um terço do esperado para 3,72 kWp. O inversor é o
         GoodWe híbrido, com bateria: conferir no app se a geração está limitada (bateria cheia e
-        sem injetar) ou se o SolarView lê só uma parte;
+        sem injetar) ou se o SolarView lê só uma parte. **09/12:** parece teto. Em 08/12 fez 1,18
+        kWh/kWp, com a mediana das outras usinas em 5,24 (23%). No dia nublado de 05/12 fez 1,32,
+        contra 1,66. Com sol ou sem sol, fica entre 1,1 e 1,4. O SolarView diz 6 kWp (o tamanho do
+        inversor; os painéis são 3,72);
       - **4631 João Batista e 4985 LUIZ CARLOS (Birigui):** o SolarView não devolveu nenhum dia (o
         do João Batista foi cadastrado lá em 08/12), então a curva ainda não foi conferida. O
         status das 9h15 de 09/12 diz se o inversor comunica. Lá, o 4985 segue como
-        *"...Vieira 4986"* (não existe obra 4986);
+        *"...Vieira 4986"* (não existe obra 4986). **09/12:** as duas estão "operando" desde as
+        9h15, com 0 kWp no portfólio, e o `solarview-diario` de 30 dias, só delas, voltou 200 com 0
+        dias gravados e nenhuma falha. As duas são Huawei: o SolarView vê a unidade, mas não
+        devolve a geração. Falta abrir as duas no SolarView e conferir se estão ligadas à usina certa
+        do FusionSolar. Aqui elas aparecem como "sem dado" (4631) e "recém-ligada" (4985). Como não
+        estão sem comunicar, não sai aviso automático de internet, e a IA não escreveu nada;
       - **3344 Edilson:** ligado à mão às 17h de 08/12 como expansão
         (`migrations/2026-12-08_edilson_expansao.sql`). A usina inteira (973083) ficou com 7,44 kWp,
         o total que o Vitor deu, e a obra com `papel = 'expansao'`, medição compartilhada,
@@ -3874,7 +3883,16 @@ Conferido no banco em **22/09/2026**.
         zero desde 13/11, com 0,8 kWh em 18/11. Falta o Vitor confirmar o tamanho de antes e
         conferir o inversor depois da instalação. **O aviso automático de internet está segurado**
         (Vitor, 08/12: *"a equipe vai ligar"*): a usina tem a causa `outro` anotada, e a regra pula
-        quem tem causa que não é Wi-Fi (§4, "Usina sem internet: três avisos automáticos");
+        quem tem causa que não é Wi-Fi (§4, "Usina sem internet: três avisos automáticos").
+        **09/12: voltou.** Gerou 18,1 kWh em 08/12, depois de zero de 28/11 a 07/12, e às 9h15 de
+        09/12 o SolarView dizia "operando". Nos 7,44 kWp são 2,44 kWh/kWp, metade da mediana do dia
+        (5,24). Se só os 3,72 kWp estivessem no SolarView, seriam 4,87, um dia cheio. A leitura de
+        09/12 vai dizer se ele voltou no meio do dia ou se só uma parte manda dado. A trava do aviso
+        de internet nem precisou agir: a fila dos avisos só olha usina sem comunicar, e a causa
+        `outro` deixa de valer quando ele gerar de 09/12 em diante. ⚠️ Entraram na régua, as duas
+        `aguardando`: o resumo de novembro (contato 1076, às 9h; o primeiro dele, "2% do esperado",
+        17 dias sem dado) e um aviso de geração baixa da IA (1079, às 10h20; *"gerando 6% do padrão
+        dela"*, escrito com os zeros de antes da volta). Recomendei recusar os dois;
       - fica **4975 ALINE VASQUE** (não está no SolarView; a única Aline de Bilac lá é
         *"Aline Borges"*, 10 kWp, de junho).
 - [x] ~~**O termo de aceite pedido na ativação nunca é cobrado.**~~ **No ar desde
