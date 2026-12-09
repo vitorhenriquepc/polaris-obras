@@ -576,7 +576,8 @@ LUZIA, EDVALDO e ENI). Zuleica e Patrick estavam com menos de 48 h.
 **Primeira rodada de verdade, 08/12 às 10h25:** cinco avisos na régua, os quatro da simulação e
 a Zuleica (1º, desde 06/12), que passou das 48 h. ⚠️ A régua manda na ordem da fila, e o teto de
 `regua_por_dia` (6 até 09/12, armadilha 50) os deixou no fim: das 31 da fila de 08/12, os cinco
-avisos automáticos são os últimos, atrás dos cinco da IA. Devem sair em 10/12 (todos valem até
+avisos automáticos são os últimos, atrás dos cinco da IA. Com o teto de volta a 15 em 09/12, o
+JACIR e a SOLANGE saem em 09/12, e o OLIONI, a Zuleica e a SANDRA em 10/12 (todos valem até
 14/12).
 
 ### A causa é da queda, e a volta aparece em até uma hora
@@ -2030,7 +2031,7 @@ function.
 | Chave | Valor | Onde é lida |
 |---|---|---|
 | `regua_ativa` | 1 | `regua-disparo` — **a trava dos 17h**; default `'0'`, some a chave e não envia |
-| `regua_por_dia` | 15 (**6** de 02/12 a 09/12, para a fila represada pelo bloqueio sair aos poucos — armadilha 50) | `regua-disparo` — teto de envios por dia |
+| `regua_por_dia` | **15** (voltou em 09/12; foi **6** de 02/12 a 09/12, para a fila represada pelo bloqueio sair aos poucos — armadilha 50) | `regua-disparo` — teto de envios por dia |
 | `usina_hora_ini` / `usina_hora_fim` | 9 / 17 | `usina-status` — janela de leitura |
 | `usina_hora_min_alerta` | 12 | `usina-status` — não avisa antes disso (inversor acordando) |
 | `usina_limite_geral` | 0,5 | `usina-status` — se mais que isso está ruim, cala: é pane geral, não usina |
@@ -3106,6 +3107,24 @@ número. Os dois estão calibrados: o `perf_ratio` (0,78) e o `economia_por_kwh`
     chamada à parte. **Quando um aviso "não saiu", olhe o `net._http_response` antes do
     `cron.job_run_details`.**
 
+    ⚠️ **O vigia refez uma chamada que tinha chegado: a régua de 08/12 rodou duas vezes.** Às
+    17h00 o `regua-disparo` chegou à função, que rodou 45,8 s e mandou 6 mensagens (log da edge
+    function: 200 às 20:00:48 UTC, pg_net). O pg_net desistiu em 30 s e anotou *"DNS time:
+    30000.97 ms, TCP/SSL handshake time: 0 ms, HTTP Request/Response time: 0 ms"*, a mesma
+    assinatura do DNS parado de 03/12. O vigia leu "HTTP zero" como "nem saiu" e refez às 17h05:
+    mais 6 mensagens. Ninguém recebeu mensagem repetida (cada uma é marcada como enviada), mas o
+    teto do dia dobrou. A `radiacao-diaria` foi refeita do mesmo jeito em 06/12 e 07/12, sem
+    estrago (só regrava o mesmo dado). Quando a chamada estoura o tempo limite numa conexão nova,
+    o pg_net pode anotar o tempo todo como DNS, tenha ela chegado ou não; pela assinatura não dá
+    para separar. A correção é esperar mais do que o Supabase espera pela função: sem resposta
+    em 150 s, ela leva 504 ("Request idle timeout", docs de limites). Com 160 s, a chamada que
+    chegou sempre volta com resposta, e o vigia não refaz resposta. Está em
+    `migrations/2026-12-09_cron_tempo_limite_160s.sql` (18 crons, só o número muda, simulado),
+    **ainda não aplicada**: o `cron.alter_job` foi recusado pela permissão da sessão em 09/12.
+    Até lá, a régua com 15 por dia (~100 s) estoura os 30 s todo dia e pode rodar duas vezes de
+    novo (§10). **Tempo limite de cron menor que o tempo da função não é economia: é dúvida
+    sobre se a chamada chegou.**
+
 56. **Em jsonb, `lista || objeto || objeto` não junta os dois objetos: põe dois itens na
     lista.** O `||` vai da esquerda para a direita, e lista com objeto acrescenta o objeto como
     item. Em 06/12 a `resumo_mensal_enfileirar` fazia `itens := itens || jsonb_build_object(...)
@@ -4056,11 +4075,12 @@ Conferido no banco em **22/09/2026**.
       Vitor aprovou pelo grupo. Desde a noite de 07/12 o aviso de internet é automático, três por
       queda, um por semana (§4): OLIONI e SANDRA recebem o 1º a partir de 08/12, e os outros
       cinco, o 2º uma semana depois do da IA, se continuarem sem comunicar.
-- [ ] **Régua espaçada:** `regua_por_dia` está em 6 desde 02/12 (eram 19 mensagens
-      represadas). A volta para 15 está agendada para 09/12. Em 07/12 entraram na fila as 15
-      aprovadas pelo grupo (de 06 e 07/12). Às 17h de 07/12 eram 25 na fila. Com 6 por dia, a
-      última sairia em 14/12, o último dia em que os avisos de Wi-Fi valem. Com 15 por dia a partir
-      de 09/12, todas saem até 10/12.
+- [x] **Régua espaçada:** `regua_por_dia` ficou em 6 de 02/12 a 09/12 (eram 19 mensagens
+      represadas). **Voltou para 15 às 9h de 09/12** (`migrations/2026-12-09_regua_por_dia_volta_15.sql`).
+      A fila tinha 22: 21 saem e 1 tem bloqueio ("cliente já indicou"). Dez valem só até 14/12 (os 5
+      avisos de Wi-Fi da IA e os 5 automáticos). Com 15 por dia, saem 15 em 09/12 e 6 em 10/12, mais
+      o que entrar, e o resumo das 11h passa a dizer "15 saem hoje". ⚠️ Em 08/12 saíram 12, e não 6:
+      o vigia dos crons refez a régua às 17h05 (armadilha 55).
 - [x] ~~**Avisos da equipe de 02/12 cedo**~~ (conferência, pendências, prazos e cobrança
       de fotos da CJP), que não saíram por causa do bloqueio. Não há o que mandar: são
       retratos do dia, e os de 03/12 saem no horário com tudo o que está aberto.
@@ -4224,7 +4244,17 @@ Conferido no banco em **22/09/2026**.
 - [ ] **O vigia dos crons: conferir a primeira semana** (03/12, armadilha 55).
       `select job, resultado, count(*) from cron_chamada group by 1, 2` não pode ter
       `desistiu` nem `sem_registro` sem explicação. Até 10h55 de 03/12 eram 8 chamadas
-      reais, todas `http_200`.
+      reais, todas `http_200`. **Conferido em 09/12:** nenhum `desistiu` nem `sem_registro` de
+      verdade (só os do cron de teste de 03/12). Três `refeita`: a radiação de 06/12 e 07/12 e
+      a régua de 08/12. A da régua **tinha chegado**, e a régua rodou duas vezes (12 mensagens
+      em vez de 6, nenhuma repetida; armadilha 55).
+- [ ] **Aplicar `migrations/2026-12-09_cron_tempo_limite_160s.sql`** (armadilha 55). Põe 160 s
+      de espera nos 18 crons vigiados que esperavam menos, para o vigia não refazer chamada que
+      chegou. Só muda o número do `timeout_milliseconds`. A sessão não pôde aplicar (o
+      `cron.alter_job` foi recusado pela permissão em 09/12): é rodar o arquivo no editor de SQL
+      do Supabase, ou liberar a sessão para fazer. Até lá, a régua das 17h (com 15 por dia, ~100
+      s) estoura os 30 s todo dia e pode rodar de novo às 17h05, mandando o resto da fila no
+      mesmo dia.
 - [ ] **Funções antigas e de teste para apagar no painel do Supabase:**
       `webhook-whatsapp` (a v1), `nps-envio` (a v1), `nps-simular`, `solarz-teste`,
       `webhook-teste-deploy`, `lembrete-google`, `agendamento-aviso`, `classificar-ia` e
