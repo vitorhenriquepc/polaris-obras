@@ -5,7 +5,7 @@ CREATE OR REPLACE FUNCTION public.fracao_polaris(p_obra uuid, p_usina uuid)
  SET search_path TO 'public'
 AS $function$
   select case
-    when ou.papel = 'herdada' then 0
+    when ou.papel in ('herdada', 'anterior') then 0
     when ou.medicao = 'inversor_proprio' then 1
     else least(1, coalesce(ou.kwp_parte,0) / nullif(u.potencia_kwp,0))
   end

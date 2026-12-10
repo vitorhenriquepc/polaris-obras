@@ -449,10 +449,15 @@ pega isso.
 
 | coluna | o que guarda |
 |---|---|
-| `papel` | `propria` · `expansao` · `herdada` (instalou outra empresa) |
+| `papel` | `propria` · `expansao` · `herdada` (instalou outra empresa) · `anterior` (a Polaris instalou numa venda que não está no sistema; desde 10/12) |
 | `medicao` | `inversor_proprio` · `compartilhado` (aí `kwp_parte` é obrigatório) |
 | `principal` | uma só por obra, garantido por índice único parcial |
 | `entrou_em` / `saiu_em` | vigência |
+
+Obra entregue que não deve ter usina no monitoramento leva o porquê em **`obras.sem_monitoramento`**
+(10/12, a ALINE 4975: expansão de um sistema que a Polaris não instalou). Ela sai do aviso das 10h40
+(`solarview-vincular` v10, que ainda a conta nas palavras comuns do nome) e da conferência das 7h30
+("obra finalizada sem usina"). Nula é o normal.
 
 ### Chuva, geração baixa e o card de aprovação
 ⚠️ **A chuva já entra na conta — o que faltava era mostrar.** `queda_geracao`
@@ -1048,6 +1053,17 @@ quanto do investimento já voltou (9,6% em outubro) — o formato do piloto de
 setembro que o Vitor aprovou. Sem usina herdada, o texto é o de antes, byte a byte.
 E `usinas.apelido_cliente` é o nome que **o cliente** lê quando o da equipe é
 interno: a *"Casa do dono (Renato Tozin)"* sai como *"Sua casa"*.
+
+⚠️ **Usina que a Polaris instalou numa venda que não está no sistema também fica fora do retorno**
+(10/12, `migrations/2026-12-10_usina_venda_anterior.sql`). O Alessandro (4865) tem o sistema de 2024
+(7,7 kWp no SolarView, de uma venda anterior ao sistema) e o de 2026 (2,5 kWp, R$ 8.500). A de 2024
+tem `obra_usina.papel = 'anterior'`: entra na geração do mês, no "Por usina" e no acumulado, e a
+`fracao_polaris` devolve 0, como na herdada (fica fora da `usina_retorno` e dos marcos). O resumo de
+novembro, refeito só para conferir, diz *"Desde julho/2024 (desde quando temos o registro das
+usinas)"* e, embaixo, *"💡 O sistema novo (outubro/2026) já gerou 388 kWh · R$ 310 de economia. Isso
+já é 3,7% do investimento de R$ 8.500."* Com usina herdada junto, vale o texto da herdada, com "O
+sistema novo" no lugar de "O sistema que instalamos". Os 73 resumos de novembro dos outros clientes
+saíram iguais, byte a byte, antes e depois da troca.
 
 `usinas`, `usina_dia`, `usina_geracao` · `clima_dia` · `v_indice_dia` ·
 `v_indice_regiao` (cidade com 5+ usinas ganha grupo próprio) ·
@@ -3381,13 +3397,16 @@ Conferido no banco em **22/09/2026**.
       não diz a cidade (8 manutenções e a Zuleica, 4618).
 - [ ] 4 cards incompletos: 4420, 4483, 4563, 4808 (a 4349, do Fernando, foi
       fechada em 26/09: vendedor Vitor, network, 0 km)
-- [ ] Confirmar se as parcelas de ~30% são entrada de financiamento
-- [ ] **EDVALDO MARCIO GONCALVES (4657): a 3ª e a 4ª parcela vencem no mesmo
+- [x] ~~Confirmar se as parcelas de ~30% são entrada de financiamento~~ **Desconsiderar** (Vitor,
+      10/12: "pode desconsiderar").
+- [x] **EDVALDO MARCIO GONCALVES (4657): a 3ª e a 4ª parcela vencem no mesmo
       dia (15/11), as duas de R$ 1.500,00.** Cheira a erro de cadastro — e é
       o caso que faz a conciliação automática recusar o casamento. Enquanto
       não for corrigido, o pagamento dele cai na fila manual. A 5ª parcela
       (R$ 6.000, venc 01/09) também está marcada como recebida sem nenhum
       movimento no extrato; a obra fechou em 27/07, antes do extrato começar.
+      **Vitor, 10/12: "pode desconsiderar".** Fica como está; o pagamento dele, se vier, cai na
+      fila manual.
 - [x] ~~Quatro automações mensais nunca rodaram uma única vez.~~
       **Provadas em 22/09**, todas com resposta 200 e as quatro chaves de
       `config` ligadas (`pilula_mensal_ativa`, `marco_ativo`,
@@ -3647,6 +3666,15 @@ Conferido no banco em **22/09/2026**.
       usina (armadilha 53). Isso explica os ~45%. Falta o Vitor dizer como os 18,6 kWp (30
       módulos) se dividem entre as duas; aí a obra ganha uma segunda usina, ligada à 1007026, e
       a primeira fica com a parte dela.
+      **Vitor, 10/12: "uma na igreja central e outra num barracão ao lado."** A 1007026 virou a
+      segunda usina da obra às 16h36 (`migrations/2026-12-10_igreja_dois_sistemas.sql`). A matriz
+      ficou "Igreja central" e a VIDEIRA, "Barracão" (leitura minha, perguntada ao Vitor), com 15
+      módulos em cada, 9,3 kWp + 9,3 kWp. A divisão é provisória: são dois inversores de 10 kW. Com
+      9,3 kWp, a Igreja central fica em 84% do esperado. ⚠️ O SolarView não devolve nenhum dia do
+      barracão (0 dias e 0 meses lidos em 10/12), como as duas de Birigui. Falta conferir lá a
+      ligação da VIDEIRA com o FusionSolar (a nota da usina diz isso). Sem o número do barracão, o
+      resumo de dezembro da Igreja espera, e a pós-venda é avisada em janeiro. Dá para lançar o mês
+      pelo app (`usina_geracao_manual`).
 - [x] **Saúde da usina: no ar desde 28/09** (PR #39). Arquivo publicado baixado,
       idêntico ao repositório, sintaxe validada e o teste do Chromium repetido
       contra ele: 9 de 9. O Vitor aprovou em
@@ -3942,7 +3970,10 @@ Conferido no banco em **22/09/2026**.
         sem injetar) ou se o SolarView lê só uma parte. **09/12:** parece teto. Em 08/12 fez 1,18
         kWh/kWp, com a mediana das outras usinas em 5,24 (23%). No dia nublado de 05/12 fez 1,32,
         contra 1,66. Com sol ou sem sol, fica entre 1,1 e 1,4. O SolarView diz 6 kWp (o tamanho do
-        inversor; os painéis são 3,72);
+        inversor; os painéis são 3,72). **Vitor, 10/12:** *"ele tem bateria e não tem energia lá"*,
+        então a geração baixa é o normal dele: gera o que é consumido e o que cabe na bateria. Ficou na
+        `nota_geracao` da usina. A saúde mostra a nota, e a regra do resumo não sugere visita; abaixo
+        de 70%, o resumo dele continua indo para a equipe;
       - **4631 João Batista e 4985 LUIZ CARLOS (Birigui):** o SolarView não devolveu nenhum dia (o
         do João Batista foi cadastrado lá em 08/12), então a curva ainda não foi conferida. O
         status das 9h15 de 09/12 diz se o inversor comunica. Lá, o 4985 segue como
@@ -3951,7 +3982,8 @@ Conferido no banco em **22/09/2026**.
         dias gravados e nenhuma falha. As duas são Huawei: o SolarView vê a unidade, mas não
         devolve a geração. Falta abrir as duas no SolarView e conferir se estão ligadas à usina certa
         do FusionSolar. Aqui elas aparecem como "sem dado" (4631) e "recém-ligada" (4985). Como não
-        estão sem comunicar, não sai aviso automático de internet, e a IA não escreveu nada;
+        estão sem comunicar, não sai aviso automático de internet, e a IA não escreveu nada.
+        **Vitor, 10/12:** ele vai conferir as duas;
       - **3344 Edilson:** ligado à mão às 17h de 08/12 como expansão
         (`migrations/2026-12-08_edilson_expansao.sql`). A usina inteira (973083) ficou com 7,44 kWp,
         o total que o Vitor deu, e a obra com `papel = 'expansao'`, medição compartilhada,
@@ -3972,9 +4004,17 @@ Conferido no banco em **22/09/2026**.
         `outro` deixa de valer quando ele gerar de 09/12 em diante. ⚠️ Entraram na régua, as duas
         `aguardando`: o resumo de novembro (contato 1076, às 9h; o primeiro dele, "2% do esperado",
         17 dias sem dado) e um aviso de geração baixa da IA (1079, às 10h20; *"gerando 6% do padrão
-        dela"*, escrito com os zeros de antes da volta). Recomendei recusar os dois;
+        dela"*, escrito com os zeros de antes da volta). Recomendei recusar os dois, e o Vitor
+        recusou pelo grupo. **Vitor, 10/12:** *"pode considerar o total de 7 kW-pico, com a
+        expansão"*. Não gravei: em 09/12, o primeiro dia inteiro depois da volta, ela gerou 47,34
+        kWh, com as de Araçatuba a 4,55 kWh por kWp. Isso é um sistema de uns 10,4 kWp (7 de antes
+        mais os 3,72 da expansão), e com 7 no total a saúde mostraria uns 149%. Perguntado se os 7
+        kWp são de antes da expansão; a usina segue com 7,44;
       - fica **4975 ALINE VASQUE** (não está no SolarView; a única Aline de Bilac lá é
-        *"Aline Borges"*, 10 kWp, de junho).
+        *"Aline Borges"*, 10 kWp, de junho). **Vitor, 10/12:** a expansão foi de um sistema que a
+        Polaris não instalou, então fica sem monitoramento: `obras.sem_monitoramento` preenchido às
+        09h18 (`migrations/2026-12-10_respostas_do_vitor.sql`), e ela saiu do aviso das 10h40 e da
+        conferência das 7h30.
 - [x] ~~**O termo de aceite pedido na ativação nunca é cobrado.**~~ **No ar desde
       02/12** (item 7): o `foto-obra` v18 pede o OK junto do relatório, e a janela só
       abre com relatório. O que estava escrito:
@@ -4227,7 +4267,7 @@ Conferido no banco em **22/09/2026**.
       **cancelado** às 20h38 de 02/12, a pedido do Vitor (*"pode desconsiderar"*;
       `migrations/2026-12-02_edilson_manutencao_cancelada.sql`). Ele saiu do quadro, da
       agenda e da cobrança, o link da CJP para ele deixou de valer, e o histórico ficou.
-- [ ] **Alessandro (4865) tem uma usina de 2024 no SolarView** (7,7 kWp, id 960238,
+- [x] **Alessandro (4865) tem uma usina de 2024 no SolarView** (7,7 kWp, id 960238,
       Araçatuba), além da que instalamos em outubro (986525, ligada em 02/12). **É dele**
       (Vitor, 04/12). Falta saber quem a instalou: outra empresa (`obra_usina.papel =
       'herdada'`) ou a Polaris (o sistema não tem outra obra dele). Ligar depois do resumo de
@@ -4236,6 +4276,13 @@ Conferido no banco em **22/09/2026**.
       **Vitor, 07/12: "Alessandro é de Araçatuba".** Aqui a usina já está em Araçatuba; o
       "Taboão da Serra" é só o cadastro do SolarView, e é lá que se corrige. O resumo de 07/12 já
       saiu: falta só saber quem instalou a de 2024 para ligá-la.
+      **Vitor, 10/12: "foi a gente que instalou anteriormente".** Ligada às 14h43 de 10/12 com
+      `papel = 'anterior'` (§4, "Usina que a Polaris instalou numa venda que não está no sistema"),
+      e o histórico do SolarView lido em seguida: 32 meses (maio e junho/2024 vieram zerados; gera
+      desde julho/2024) e 61 dias. O cliente lê "Sistema de 2024" e "Sistema de 2026" no resumo.
+      ⚠️ Com 7,7 kWp ela gera 131% do esperado, todo dia 1,36 vez o que o sistema de 2026 faz por
+      kWp: o tamanho de verdade deve ser uns 10 kWp (perguntado ao Vitor). Enquanto isso, o resumo
+      de dezembro dele pode ir para a equipe (acima de 130%).
 - [x] **Coordenada da cidade para o OLIONI (Sabino) e o RODRIGO (Bilac)** (02/12). Os dois
       estavam sem coordenada nenhuma e caíam no ponto de Araçatuba. Agora usam a média
       das vizinhas da mesma cidade

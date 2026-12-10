@@ -23,7 +23,7 @@ begin
     select 'usina sem obra', count(*) from usinas u where u.ativa
       and not exists (select 1 from obra_usina x where x.usina_id=u.id)
     union all
-    select 'obra finalizada sem usina', count(*) from obras o where o.status='Finalizado' and coalesce(o.trilha,'padrao') = 'padrao'
+    select 'obra finalizada sem usina', count(*) from obras o where o.status='Finalizado' and coalesce(o.trilha,'padrao') = 'padrao' and o.sem_monitoramento is null
       and not exists (select 1 from obra_usina x where x.obra_id=o.id)
     union all
     select 'monitoramento duplicado', count(*) from (
