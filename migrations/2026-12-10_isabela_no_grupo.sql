@@ -936,6 +936,8 @@ declare
   v_dias int := least(greatest(coalesce(nullif(a->>'dias', '')::int, 1), 1), 30);
   v_res  jsonb;
   v_apr  jsonb;
+  v_dia  date;
+  v_teto int;
 begin
   if v_tipo = 'hoje' then
     return jsonb_build_object(
@@ -996,6 +998,48 @@ begin
              where c.obra_id = v_o
              order by c.id desc limit 15) x;
     return jsonb_build_object('mensagens', coalesce(v_res, '[]'::jsonb), 'observacao', 'as 15 mais recentes da régua desta obra');
+  elsif v_tipo in ('amanha', 'proximo') then
+    -- a próxima régua das 17h (o próximo dia útil), pelo que está na fila agora: a mesma regra do
+    -- disparo (regua_fila + regua_bloqueio + o teto do dia)
+    v_dia := public.proximo_dia_util(v_hoje + 1);
+    v_teto := coalesce(nullif((select valor from public.config where chave = 'regua_por_dia'), '')::int, 15);
+    with f as (
+      select c.id, o.cliente, o.contrato, m.nome, m.precisa_aprovacao, c.status_aprovacao, c.data_programada,
+             public.regua_bloqueio(c.obra_id, c.modelo) as bloqueio
+        from public.regua_contatos c
+        join public.obras o on o.id = c.obra_id
+        join public.regua_modelos m on m.codigo = c.modelo
+       where c.status = 'pendente' and not coalesce(m.envio_proprio, false)
+         and coalesce(o.whatsapp_grupo_id, '') not like 'http%'
+         and coalesce(c.adiado_para, c.data_programada) <= v_dia and c.data_limite >= v_dia
+         and not (m.texto = '{texto_custom}' and coalesce(c.texto_custom, '') = '')
+    ), ok as (
+      select f.*, row_number() over (order by f.data_programada, f.id) as pos
+        from f where f.bloqueio is null and (not f.precisa_aprovacao or f.status_aprovacao = 'aprovada')
+    )
+    select jsonb_build_object(
+      'dia', public.isabela_dia(v_dia), 'teto_por_dia', v_teto,
+      'saem_as_17h', (select coalesce(jsonb_agg(jsonb_build_object('regua_id', ok.id, 'cliente', ok.cliente,
+                                                                   'contrato', ok.contrato, 'tipo', ok.nome) order by ok.pos), '[]'::jsonb)
+                        from ok where ok.pos <= v_teto),
+      'ficam_para_o_dia_util_seguinte', (select count(*) from ok where ok.pos > v_teto),
+      'esperando_aprovacao', (select coalesce(jsonb_agg(jsonb_build_object('regua_id', f.id, 'cliente', f.cliente,
+                                                                          'contrato', f.contrato, 'tipo', f.nome)), '[]'::jsonb)
+                                from f where f.bloqueio is null and f.precisa_aprovacao
+                                 and coalesce(f.status_aprovacao, 'aguardando') = 'aguardando'),
+      'bloqueadas', (select coalesce(jsonb_agg(jsonb_build_object('regua_id', f.id, 'cliente', f.cliente, 'tipo', f.nome,
+                                                                 'motivo', f.bloqueio)), '[]'::jsonb)
+                       from f where f.bloqueio is not null),
+      'resumos_do_mes_as_9h', (select coalesce(jsonb_agg(jsonb_build_object('regua_id', c.id, 'cliente', o.cliente,
+                                                                            'contrato', o.contrato, 'aprovacao', c.status_aprovacao)
+                                                         order by c.id), '[]'::jsonb)
+                                 from public.regua_contatos c join public.obras o on o.id = c.obra_id
+                                 join public.regua_modelos m on m.codigo = c.modelo
+                                where m.envio_proprio and c.status = 'pendente'
+                                  and coalesce(c.adiado_para, c.data_programada) <= v_dia and c.data_limite >= v_dia),
+      'observacao', 'previsão pelo que está na régua agora; o que entrar até lá (avisos da IA ou automáticos) muda a fila')
+      into v_res;
+    return v_res;
   elsif v_tipo = 'enviadas' then
     select jsonb_agg(jsonb_build_object('cliente', o.cliente, 'contrato', o.contrato, 'tipo', m.nome,
                                         'enviada_em', public.isabela_quando(c.enviado_em)) order by c.enviado_em desc)
@@ -1005,7 +1049,7 @@ begin
     return jsonb_build_object('enviadas', coalesce(v_res, '[]'::jsonb), 'total', coalesce(jsonb_array_length(v_res), 0),
                               'periodo_dias', v_dias);
   end if;
-  return jsonb_build_object('erro', 'tipo: hoje, aguardando, obra ou enviadas');
+  return jsonb_build_object('erro', 'tipo: hoje, amanha, aguardando, obra ou enviadas');
 end $f$;
 
 create or replace function public.isabela_t_pendencias(a jsonb)

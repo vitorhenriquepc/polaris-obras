@@ -55,6 +55,8 @@ const mascara = (t: string) => String(t || '')
 // v10 (09/12): no grupo do pós-venda, pedir a lista ("lista", "o que tem pra aprovar?") faz a
 // aprovacao-grupo mandar o que espera aprovação, e o "ok todos" sem citar manda o que ainda não
 // tinha vindo ao grupo. A chamada segue em segundo plano (EdgeRuntime.waitUntil).
+// v11 (10/12): o grupo do pós-venda é gravado inteiro (grupo_posvenda_mensagens) e a Isabela responde
+// a quem a chama, pela isabela-grupo; o "sim"/"não" a uma proposta dela vai direto, sem IA.
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   // solta a trava de mensagem repetida se a gravação falhar, para a Z-API poder
@@ -85,72 +87,108 @@ Deno.serve(async (req: Request) => {
     const fromMe = body.fromMe === true;
     const CAMPOS_OBRA = 'id, cliente, contrato, vendedor_id, iptu_avisado_em, iptu_respondido_em, optin_pedido_em, optin_em, optout_em, aceite_em, aceite_pedido_em, nps_enviado_em';
 
-    // ===== Grupo do pós-venda: aprovar as mensagens da régua pelo grupo (v8, 07/12) =====
-    // O grupo não é de obra: sem isto, a obra_do_grupo o dá como "grupo interno". Quem decide
-    // é o banco (aprovacao_grupo_responder): quem respondeu, a que mensagem e a mesma regra do
-    // regua_decidir; só aprova quem está em config.aprovacao_grupo_pode. Aqui só volta ao grupo
-    // a confirmação, respondendo à pessoa. O que nós mesmos mandamos (fromMe) e o grupo com
-    // aprovacao_grupo_ativa = 0 seguem o caminho de antes ("grupo interno").
-    if (ehGrupo && !fromMe) {
+    // ===== Grupo do pós-venda (v8, 07/12; v11, 10/12) =====
+    // v8: aprovar as mensagens da régua pelo grupo. Quem decide é o banco (aprovacao_grupo_responder):
+    // quem respondeu, a que mensagem e a mesma regra do regua_decidir; só aprova quem está em
+    // config.aprovacao_grupo_pode. Aqui só volta ao grupo a confirmação, respondendo à pessoa.
+    // v11: toda mensagem do grupo fica gravada (grupo_posvenda_mensagens, a nossa também), e quem chama
+    // a Isabela ("Isabela, ...", "..., Isabela?", @ ou respondendo a ela) recebe a resposta da
+    // isabela-grupo, em segundo plano. O "sim"/"não" a uma proposta dela vai direto para a
+    // isabela-grupo (confirmar), sem IA; o resto passa primeiro pela aprovação, e só a conversa (o que
+    // não é "ok 3", "lista"...) chega à Isabela. O grupo não é de obra: sem isto, a obra_do_grupo o dá
+    // como "grupo interno".
+    if (ehGrupo) {
       const pvGrupo = String(await cfg('posvenda_grupo_id', '')).trim();
-      if (pvGrupo && grupo === pvGrupo && (await cfg('aprovacao_grupo_ativa', '0')) === '1') {
-        if (simular) return json({ ok: true, simular: true, rota: 'aprovacao_grupo' });
-        const { data: ap, error: eAp } = await admin.rpc('aprovacao_grupo_responder', { p: body });
-        if (eAp) return json({ ok: false, erro: 'aprovacao_grupo: ' + eAp.message });
-        let confirmou = false;
-        if (ap?.responder) {
-          const ZI = (Deno.env.get('ZAPI_INSTANCE_ID') || '').trim();
-          const ZT = (Deno.env.get('ZAPI_TOKEN') || Deno.env.get('ZAPI_INSTANCE_TOKEN') || '').trim();
-          const ZC = (Deno.env.get('ZAPI_CLIENT_TOKEN') || '').trim();
-          if (ZI && ZT && ZC) {
-            try {
-              const corpo: Record<string, unknown> = { phone: grupo, message: ap.responder };
-              if (ap.citar) corpo.messageId = ap.citar;
-              const r = await fetch(`https://api.z-api.io/instances/${ZI}/token/${ZT}/send-text`, {
-                method: 'POST', headers: { 'Content-Type': 'application/json', 'Client-Token': ZC },
-                body: JSON.stringify(corpo),
-              });
-              const j = await r.json().catch(() => ({}));
-              const mid = r.ok ? (j?.messageId || j?.id || null) : null;
-              confirmou = !!mid;
-              if (mid && Array.isArray(ap.confirmar_ids) && ap.confirmar_ids.length) {
-                await admin.rpc('aprovacao_grupo_registrar', {
-                  p_tipo: 'confirmacao', p_message_id: mid, p_regua_ids: ap.confirmar_ids,
-                  p_lote: null, p_ordem: null, p_texto: null,
-                });
-              }
-            } catch (_) { /* a decisão já está gravada; a aba Hoje mostra */ }
-          }
+      if (pvGrupo && grupo === pvGrupo) {
+        if (simular) return json({ ok: true, simular: true, rota: 'grupo_posvenda', de_nos: fromMe });
+        let g: any = null;
+        if ((await cfg('isabela_grupo_gravar', '0')) === '1') {
+          const { data, error } = await admin.rpc('grupo_posvenda_gravar', { p: body });
+          if (!error) g = data;
         }
-        // A postagem (aprovacao-grupo) leva até 2 minutos, com a pausa entre as mensagens: o
-        // webhook responde já e ela segue em segundo plano (EdgeRuntime.waitUntil). Sem ele,
-        // espera só o pedido sair; a outra função continua sozinha.
-        const postagens: Promise<unknown>[] = [];
-        const posta = (corpo: Record<string, unknown>) => {
-          const tarefa = (async () => {
+        if (fromMe) return json({ ok: true, ignorado: 'nossa, no grupo do pós-venda', gravada: !!g });
+        if (g?.rota === 'repetida') return json({ ok: true, ignorado: 'repetida' });
+        const agenteAtivo = (await cfg('isabela_grupo_ativo', '0')) === '1';
+        const msgId: string | null = body.messageId || body.id || null;
+        const foneDe: string | null = body.participantPhone || body.senderPhone || null;
+
+        // A postagem (aprovacao-grupo) leva até 2 minutos, com a pausa entre as mensagens, e a Isabela
+        // leva de 10 a 60 s: o webhook responde já e elas seguem em segundo plano
+        // (EdgeRuntime.waitUntil). Sem ele, espera só o pedido sair; a outra função continua sozinha.
+        const tarefas: Promise<unknown>[] = [];
+        const chama = (funcao: string, corpo: Record<string, unknown>) => {
+          tarefas.push((async () => {
             try {
               const ct = await cfg('cron_token', '');
-              await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/aprovacao-grupo`, {
+              await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/${funcao}`, {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ token: ct, ...corpo }),
               });
-            } catch (_) { /* fica para o horário automático */ }
-          })();
-          postagens.push(tarefa);
+            } catch (_) { /* a postagem fica para o horário automático; a pergunta, para ser feita de novo */ }
+          })());
         };
-        // texto ajustado: a versão nova vai ao grupo para o ok
-        if (Array.isArray(ap?.repostar) && ap.repostar.length) posta({ itens: ap.repostar });
-        // v10 (09/12): pediram a lista ("todas") ou o "ok todos" achou o que ainda não veio ao grupo ("novas")
-        if (ap?.postar === 'todas' || ap?.postar === 'novas') posta({ modo: ap.postar });
-        if (postagens.length) {
+        const solta = async () => {
+          if (!tarefas.length) return;
           const er = (globalThis as any).EdgeRuntime;
           if (er && typeof er.waitUntil === 'function') {
-            er.waitUntil(Promise.allSettled(postagens));
+            er.waitUntil(Promise.allSettled(tarefas));
           } else {
-            await Promise.race([Promise.allSettled(postagens), new Promise((res) => setTimeout(res, 5000))]);
+            await Promise.race([Promise.allSettled(tarefas), new Promise((res) => setTimeout(res, 5000))]);
           }
+        };
+
+        // o "sim" ou o "não" a uma proposta da Isabela (o banco já viu que é isso)
+        if (agenteAtivo && g?.rota === 'acao') {
+          chama('isabela-grupo', { confirmar: { proposta_msg_id: g.proposta_msg_id, decisao: g.decisao, fone: foneDe, msg_id: msgId } });
+          await solta();
+          return json({ ok: true, isabela: 'confirmar' });
         }
-        return json({ ok: true, aprovacao: ap?.acao ?? null, confirmou, postar: ap?.postar ?? null });
+
+        let ap: any = null;
+        let confirmou = false;
+        if ((await cfg('aprovacao_grupo_ativa', '0')) === '1') {
+          const { data, error: eAp } = await admin.rpc('aprovacao_grupo_responder', { p: body });
+          if (eAp) return json({ ok: false, erro: 'aprovacao_grupo: ' + eAp.message });
+          ap = data;
+          if (ap?.responder) {
+            const ZI = (Deno.env.get('ZAPI_INSTANCE_ID') || '').trim();
+            const ZT = (Deno.env.get('ZAPI_TOKEN') || Deno.env.get('ZAPI_INSTANCE_TOKEN') || '').trim();
+            const ZC = (Deno.env.get('ZAPI_CLIENT_TOKEN') || '').trim();
+            if (ZI && ZT && ZC) {
+              try {
+                const corpo: Record<string, unknown> = { phone: grupo, message: ap.responder };
+                if (ap.citar) corpo.messageId = ap.citar;
+                const r = await fetch(`https://api.z-api.io/instances/${ZI}/token/${ZT}/send-text`, {
+                  method: 'POST', headers: { 'Content-Type': 'application/json', 'Client-Token': ZC },
+                  body: JSON.stringify(corpo),
+                });
+                const j = await r.json().catch(() => ({}));
+                const mid = r.ok ? (j?.messageId || j?.id || null) : null;
+                confirmou = !!mid;
+                if (mid && Array.isArray(ap.confirmar_ids) && ap.confirmar_ids.length) {
+                  await admin.rpc('aprovacao_grupo_registrar', {
+                    p_tipo: 'confirmacao', p_message_id: mid, p_regua_ids: ap.confirmar_ids,
+                    p_lote: null, p_ordem: null, p_texto: null,
+                  });
+                }
+              } catch (_) { /* a decisão já está gravada; a aba Hoje mostra */ }
+            }
+          }
+          // texto ajustado: a versão nova vai ao grupo para o ok
+          if (Array.isArray(ap?.repostar) && ap.repostar.length) chama('aprovacao-grupo', { itens: ap.repostar });
+          // v10 (09/12): pediram a lista ("todas") ou o "ok todos" achou o que ainda não veio ao grupo ("novas")
+          if (ap?.postar === 'todas' || ap?.postar === 'novas') chama('aprovacao-grupo', { modo: ap.postar });
+        }
+
+        // v11: a conversa (o que a aprovação não tratou) chega à Isabela quando ela foi chamada
+        let isabela = false;
+        if (agenteAtivo && g?.chamou && msgId && (!ap || ap.acao === 'conversa')) {
+          chama('isabela-grupo', { msg_id: msgId });
+          isabela = true;
+        }
+        await solta();
+        if (!ap && !isabela) return json({ ok: true, ignorado: 'grupo do pós-venda', gravada: !!g });
+        return json({ ok: true, aprovacao: ap?.acao ?? null, confirmou, postar: ap?.postar ?? null, isabela });
       }
     }
 

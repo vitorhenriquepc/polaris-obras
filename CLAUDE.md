@@ -1647,10 +1647,12 @@ Hoje, que ela quase não abre. 28 venceram sem ninguém decidir.
   por aqui: Livia e Vitor. Nada foi mudado."
 - **A reação não aprova:** a equipe reage com 👍 para dizer "vi" (49 vezes em 60 dias nos grupos de
   clientes). A reação a uma mensagem nossa só fica registrada.
-- Todo comando fica em **`aprovacao_grupo_resposta`**, com o corpo que a Z-API mandou (regra 3.6). A
-  conversa normal do grupo não é gravada.
-- Desliga com `config.aprovacao_grupo_ativa = 0`: o webhook volta a tratar o grupo como "grupo
-  interno". A aba Hoje continua aprovando como antes.
+- Todo comando fica em **`aprovacao_grupo_resposta`**, com o corpo que a Z-API mandou (regra 3.6). Desde
+  10/12 a conversa inteira do grupo também é gravada (`grupo_posvenda_mensagens`; §4, "Isabela no grupo
+  do pós-venda").
+- Desliga com `config.aprovacao_grupo_ativa = 0`: o webhook deixa de ler os comandos de aprovação. A aba
+  Hoje continua aprovando como antes. Desde a v11 (10/12), o grupo continua gravado e a Isabela continua
+  respondendo a quem a chama.
 
 **Primeiro uso, 07/12:** as 15 abertas (10 marcos de retorno e 5 avisos de Wi-Fi) foram postadas das
 16h57 às 16h59. Às 17h00 o Vitor escreveu *"Ok todos"*: as 15 foram aprovadas e a confirmação foi ao
@@ -1736,6 +1738,71 @@ Testado no Postgres local: os 53 cenários de 07/12 (um mudou de propósito: o *
 confirmação), os 113 de 09/12 e 56 novos. No ar, o corpo da função é igual ao do arquivo (md5), só o
 `service_role` a chama, e uma chamada sem efeito (*"Bom dia"* e *"4 5"* sem responder a nada) voltou
 *conversa* sem gravar nada. O webhook não mudou.
+
+### Isabela no grupo do pós-venda: pergunte a ela
+Pedido do Vitor em 10/12 (*"Eu quero implementar ao máximo esse agente de IA, o quanto antes, que ele seja
+completo e eficiente, pode fazer todas as etapas. Qualquer pessoa no grupo pode perguntar para ela, mas
+aprovações somente de mim e do pós-venda. Pode chamar ela como Isabela. Pode gravar mensagem no grupo"*;
+`migrations/2026-12-10_isabela_no_grupo.sql` e `..._liga.sql`, edge function `isabela-grupo` v3 e
+`webhook-whatsapp-v2` v11). **Ligada às 20h02 de 10/12.** Até então, no grupo do pós-venda, a Isabela só
+entendia os comandos de aprovação, e o resto da conversa nem era gravado.
+
+- **Quem chama:** o nome no começo (*"Isabela, como está a usina do Edilson?"*, *"Bom dia, Isabela!"*) ou
+  no fim (*"..., Isabela?"*), a menção com @ (pelo telefone ou pelo LID, `config.isabela_lid`; armadilha
+  54) ou responder em cima de uma resposta ou proposta dela. Em cima das outras mensagens dela (a lista, o
+  pedido de aprovação, os avisos), só a pergunta com "?" conta, e quem começa chamando outra pessoa
+  (*"Vitor, ..."*) não fala com ela. Cortesia (*"valeu, Isabela"*) não chama. A regra é a
+  `isabela_grupo_chamada`. O comando de aprovação (*"ok 3"*, *"lista"*, *"Isabela, manda a lista"*)
+  continua com a aprovação (acima): só a conversa chega a ela.
+- **Quem pergunta:** qualquer pessoa do grupo. Ela reage com 👀 e responde em cima da pergunta, em uns 5 a
+  15 s (no máximo 10 rodadas de consulta e 150 s).
+- **O que ela consulta**, tudo só de leitura (`isabela_ferramenta` → `isabela_t_*`): buscar cliente, obra
+  ou usina; a obra inteira; a linha do tempo; a conversa do grupo do cliente; a usina (status do
+  SolarView, saúde, queda, causa, últimos 7 dias contra as vizinhas); as usinas com problema; a geração do
+  mês (o resumo fechado ou o mês em andamento); a régua (hoje, amanhã, aguardando, de uma obra, enviadas);
+  as pendências das 8h; os clientes esperando resposta; a agenda; o quadro; as indicações; o NPS; o
+  financeiro da obra; a equipe. E o "🔄 Conferir agora" do SolarView, com o acesso de quem pediu.
+- **O que ela faz, só com o "sim"** (`isabela_acao_propor` → `isabela_acao_decidir`): anotar a causa de
+  uma usina, tirar uma mensagem da fila da régua, fechar uma espera, anotar na obra, pôr o telefone de uma
+  indicação, marcar Google ou brinde. Ela propõe, a resposta termina em *"Para eu fazer: ..."*, e quem
+  confirma é quem está em `aprovacao_grupo_pode` (o Vitor e a pós-venda), respondendo *sim* (ou *ok*,
+  *pode*) ou *não* em cima da proposta. O *sim* solto vale para a última proposta, se ela tem até 15
+  minutos, é a última mensagem da Isabela e vem de quem confirma ou de quem pediu. Quem não confirma lê
+  *"Quem confirma ações por aqui: Livia e Vitor. Nada foi feito."* A ação roda com o acesso de quem
+  confirmou (o e-mail da pessoa em `usuarios_autorizados`), pelas mesmas funções da tela: a causa que a
+  Lívia confirma fica com o e-mail dela. Etapa, datas e o resto do card ela não muda.
+- **Mensagem para cliente**, só como rascunho (`isabela_rascunho_criar`): entra na régua como
+  `aguardando` (modelo `isabela_rascunho`), vai ao grupo pela lista de aprovação logo depois da resposta
+  e, aprovada, sai na régua das 17h. Nada vai ao cliente sem aprovação (regra 3.5).
+- **Número só dos dados** (regra 3.1): todo número de dois dígitos ou mais da resposta tem de estar no que
+  as ferramentas devolveram ou na pergunta. Se não está, a resposta volta para a IA uma vez; na segunda,
+  não sai, e ela diz que não conseguiu conferir. No rascunho para cliente, o número sem origem é recusado
+  antes de entrar na régua. ⚠️ Número de um dígito não é conferido.
+- **Tudo fica gravado** (regra 3.6): cada mensagem do grupo em `grupo_posvenda_mensagens` (a nossa também,
+  com a senha mascarada), cada pergunta em `isabela_conversa` (resposta, ferramentas, rodadas, tokens,
+  custo, números barrados, erro) e cada proposta em `isabela_acao` (quem pediu, quem decidiu, o
+  resultado).
+- **O modelo** é o mais certeiro primeiro (`isabela_grupo_modelo` = `claude-opus-5-5`, esforço `medium`;
+  Vitor: *"vamos seguir sua sugestão no ponto 4"*). Se o custo pesar, troca-se a chave por um modelo mais
+  barato, sem mexer em código. No máximo `isabela_grupo_max_dia` (80) perguntas por dia; na 81ª ela avisa
+  uma vez.
+- **Desliga** com `isabela_grupo_ativo = 0`: o grupo continua gravado e a aprovação segue igual.
+
+**Testado antes de ligar (10/12).** No banco, num bloco que terminava em erro de propósito (nada
+gravado): quem chama e quem não chama, a proposta, o *sim* da Ana recusado, o *sim* solto da Lívia
+anotando a causa com o e-mail dela, o *não*, o rascunho e a mensagem segurada. Depois, 14 perguntas de
+verdade em modo simular (nada foi ao grupo), todas com resposta, de 2 a 13 s e de US$ 0,004 a US$ 0,09
+cada (o que mais pesa é pôr no cache o texto fixo, que fica lá 5 minutos). Ela perguntou qual dos dois
+Edilsons, listou as 12 usinas sem internet com a última geração de cada uma, deu o resumo de novembro do
+Alessandro com os números certos, a agenda da CJP, o que sai amanhã e as esperas, leu o caso do Heitor
+(4301) na conversa do grupo, propôs a anotação pedida pela Ana, escreveu o rascunho pedido pela Lívia (a
+conferência tirou um "11" sem origem) e explicou os comandos a quem pediu para ela aprovar. Dois defeitos
+achados e corrigidos na v2: ela tratava *"sem comunicação desde 02/12 13:15"* como causa comum (é só a
+primeira leitura depois da parada de 24/11 a 02/12, armadilha 50) e não via a régua de amanhã. O webhook
+v11 passou em 16 de 16 cenários no Node; contra a v10, 24 de 25 respostas iguais (a diferença é de
+propósito: a nossa própria cópia no grupo do pós-venda agora é gravada). No ar, as duas funções devolvem
+403 com token errado, o código publicado é igual ao do repositório, e as 30 funções do banco são iguais
+às do arquivo (md5).
 
 ### Indicações
 `indicacoes` — nova → contatada → visita → fechada/perdida, e **descartada**
@@ -1976,6 +2043,11 @@ Pedidos novos do mesmo dia (Vitor):
 | `aprovacao_grupo_responder(corpo)` | lê a resposta no grupo do pós-venda (ok, não, texto:, desfaz, ok todos, ok 1 a 10 e, desde 09/12, o pedido de lista e o número antes do comando: "4, 5 ok", "2 não"; em cima da mensagem dela, o que não entende ganha uma dica), confere quem respondeu (`aprovacao_grupo_pode`) e decide pela regra do `regua_decidir`; devolve a confirmação para a Isabela e, quando é para mandar a lista, `postar` (`todas` ou `novas`). Só service_role (07/12) |
 | `aprovacao_grupo_pede_lista(texto)` · `aprovacao_grupo_trava(pegar)` | a mensagem pede a lista? (*"lista"*, *"o que tem pra aprovar?"*; *"Lívia, você aprovou?"* e *"manda o boleto"* não) · uma postagem por vez no grupo do pós-venda (solta com `false`; esquecida, vale como livre em 4 minutos). Só service_role (09/12) |
 | `nps_avisa_nota_baixa()` (gatilho `trg_nps_nota_baixa`) | nota abaixo de 9 pelo formulário avisa a pós-venda no privado, pelo `nps-resposta` (`{avisar_nps}`); de novo só se a nota ou o comentário mudarem. Uma falha do aviso nunca derruba a resposta do cliente (02/12) |
+| `isabela_grupo_chamada(texto, ref)` · `grupo_posvenda_gravar(p)` | a mensagem chamou a Isabela? (o nome no começo ou no fim, a menção com @, ou em cima de uma resposta ou proposta dela) · grava cada mensagem do grupo do pós-venda e diz o caminho dela: `acao` (o *sim*/*não* a uma proposta), `repetida` ou `normal` (segue para a aprovação e, se chamou, para a Isabela). Só service_role (10/12) |
+| `isabela_ferramenta(nome, args, fone)` | a porta das consultas da Isabela no grupo (`isabela_t_*`, só leitura); o "Conferir agora" roda com o acesso de quem pediu. Só service_role (10/12) |
+| `isabela_acao_propor(conversa, tipo, args, fone, simular)` · `isabela_acao_decidir(proposta, decisao, fone, msg)` | a ação que a Isabela propõe, com a descrição que vai ao grupo · o *sim* ou o *não*: confere quem confirma (`aprovacao_grupo_pode`) e executa com o acesso dessa pessoa, pelas funções da tela. Só service_role (10/12) |
+| `isabela_rascunho_criar(conversa, obra, texto, fone, simular)` | o rascunho de mensagem para o cliente, na régua como `aguardando` (modelo `isabela_rascunho`). Só service_role (10/12) |
+| `isabela_conversa_abrir(p)` · `isabela_conversa_fechar(p)` | abre a pergunta (trava de repetida, teto do dia e o contexto: quem pergunta, a mensagem respondida, a conversa recente do grupo, as propostas abertas) · guarda a resposta, as ferramentas, os tokens e o custo. Só service_role (10/12) |
 
 ---
 
@@ -1998,7 +2070,8 @@ Pedidos novos do mesmo dia (Vitor):
 **10h25 avisos automáticos de usina sem internet** (`usina-reconexao`, dia útil; sai às 17h com a régua; §4, "Usina sem internet: três avisos") ·
 **às :35, das 9h35 às 16h35: a lista de aprovação no grupo do pós-venda** (`aprovacao-grupo`, dia útil; só o que ainda não foi mostrado no grupo; §4, "Aprovar pelo grupo do pós-venda") ·
 dia 2 fechamento · dia 5 resumo mensal da IA (desligado desde 02/12) · dia 6 marcos · dia 10 lembrete de
-tarifa · domingo 11h30 limpa órfãos
+tarifa · domingo 11h30 limpa órfãos ·
+**a qualquer hora, quando alguém a chama: a Isabela responde no grupo do pós-venda** (`isabela-grupo`, pelo webhook; §4, "Isabela no grupo do pós-venda")
 
 Desde 03/12 a conferência das 7h30, as pendências das 8h, o aviso das 10h40 e a régua das 11h
 vão ao **grupo do pós-venda**, com menção à Lívia (`config.avisos_destino`, §4 "Quem recebe o
@@ -2111,6 +2184,9 @@ Prefira criar parâmetro a chumbar número no código.
 | `aprovacao_grupo_ativa` · `aprovacao_grupo_pode` · `aprovacao_grupo_pausa_seg` | **1** (desde 07/12) · `resp_posvenda` e o id do Vitor · 6 | a aprovação pelo grupo do pós-venda: liga/desliga (em 0, o grupo volta a ser "grupo interno" no webhook) · quem aprova, pelo papel ou pelo id na equipe · a pausa entre as mensagens postadas (§4) |
 | `aprovacao_grupo_auto` · `aprovacao_grupo_postando_em` | **1** (desde 09/12) · carimbo | a lista automática das :35 (cron `aprovacao-grupo`; em 0, só o pedido de lista e o "ok todos" postam) · a trava de uma postagem por vez (vazia quando livre) |
 | `cron_vigia_ativo` · `cron_vigia_tentativas` · `cron_vigia_janela_min` | 1 · 3 · 45 | o vigia dos crons (armadilha 55): liga/desliga, tentativas no total, e até quantos minutos depois da primeira ele ainda refaz. Desligar o vigia não desliga os crons |
+| `isabela_grupo_ativo` · `isabela_grupo_gravar` | **1** (desde 20h02 de 10/12) · 1 | a Isabela responde no grupo do pós-venda a quem a chama · o grupo é gravado inteiro (`grupo_posvenda_mensagens`). Desligar a primeira não desliga a gravação nem a aprovação pelo grupo (§4) |
+| `isabela_grupo_modelo` · `isabela_grupo_esforco` · `isabela_grupo_max_dia` | `claude-opus-5-5` · `medium` · 80 | o modelo e o esforço da Isabela no grupo (o mais certeiro primeiro, decisão do Vitor; trocar por um mais barato se o custo pesar) · perguntas por dia |
+| `isabela_fone` · `isabela_lid` | o número da Isabela · o LID dela, gravado pela própria `isabela-grupo` (`{descobrir_lid: true}`) | para reconhecer a menção com @ no grupo (armadilha 54) |
 
 ⚠️ A `config` tem RLS: a tela só enxerga `agenda_token`, `grupo_fixos`,
 `iptu_envio_ativo` e `provisao_posvenda_desde`. Chave nova que a tela
@@ -3216,11 +3292,14 @@ número. Os dois estão calibrados: o `perf_ratio` (0,78) e o `economia_por_kwh`
     para separar. A correção é esperar mais do que o Supabase espera pela função: sem resposta
     em 150 s, ela leva 504 ("Request idle timeout", docs de limites). Com 160 s, a chamada que
     chegou sempre volta com resposta, e o vigia não refaz resposta. Está em
-    `migrations/2026-12-09_cron_tempo_limite_160s.sql` (18 crons, só o número muda, simulado),
-    **ainda não aplicada**: o `cron.alter_job` foi recusado pela permissão da sessão em 09/12.
-    Até lá, a régua com 15 por dia (~100 s) estoura os 30 s todo dia e pode rodar duas vezes de
-    novo (§10). **Tempo limite de cron menor que o tempo da função não é economia: é dúvida
-    sobre se a chamada chegou.**
+    `migrations/2026-12-09_cron_tempo_limite_160s.sql` (18 crons, só o número muda, simulado). Em
+    09/12 o `cron.alter_job` foi recusado pela permissão da sessão, e a régua rodou duas vezes de
+    novo: 15 mensagens às 17h00 e 6 às 17h05, a fila inteira no mesmo dia. Ninguém recebeu mensagem
+    repetida, mas dois clientes receberam duas mensagens diferentes no mesmo dia (4319: o marco e o
+    d180; 4599: o 1º aviso de Wi-Fi e o d75). **Aplicada em 10/12 às 17h51** (Vitor: *"pode
+    aumentar de 30 para 160 segundos"*): 19 crons vigiados esperam 160 s, e os outros 9, de 180 a
+    600 s. Em 10/12 a régua rodou uma vez só. **Tempo limite de cron menor que o tempo da função
+    não é economia: é dúvida sobre se a chamada chegou.**
 
 56. **Em jsonb, `lista || objeto || objeto` não junta os dois objetos: põe dois itens na
     lista.** O `||` vai da esquerda para a direita, e lista com objeto acrescenta o objeto como
@@ -3246,6 +3325,23 @@ número. Os dois estão calibrados: o `perf_ratio` (0,78) e o `economia_por_kwh`
     vão para aviso à equipe ou para o banco, não para a IA. ⚠️ Pendente (§10): erro da IA numa
     rodada da escada ainda não chega a ninguém. **Texto que vai para a IA se corta por letra, não
     por posição. E erro que só aparece na resposta do cron não chega a ninguém.**
+
+58. **O kWh por kWp de cada dia é gravado na leitura e não acompanha a potência corrigida depois.**
+    O `solarview-diario` grava `usina_dia.kwh_kwp` (kWh ÷ kWp) quando lê o dia, e a leitura diária
+    só refaz os últimos 35 dias. Esse número entra na mediana das vizinhas (`v_indice_dia`,
+    `v_indice_regiao`), no desempenho da ficha (`obra_geracao_total`, `get_geracao`), na
+    `usina_dias`, na `usina_estado` e nos dias anormais. A tela não tem o problema: a `usina_editar`
+    refaz o `kwh_kwp` quando a potência muda. Mudar `usinas.potencia_kwp` direto no banco tem:
+    - em 07/12, a potência das duas da Tays (açougue 20 → 29,25 kWp, rancho 38,5 → 40,95) mudou por
+      migração, e os dias até 01/11 seguiram com a potência velha: 703 dias, o açougue com o kWh por
+      kWp 46% acima do certo. Refeito em 10/12 (`migrations/2026-12-10_tays_kwh_kwp_refeito.sql`,
+      simulado antes): o total da obra não mudou (82.172 kWh) e o desempenho foi de 81% para 82%;
+    - em 10/12, as quatro potências confirmadas pelo Vitor (Edilson, Alessandro e as duas da Igreja)
+      foram refeitas no mesmo dia (`..._potencias_edilson_alessandro_igreja.sql`, parte 2).
+
+    Depois disso, nenhum dia de nenhuma usina tinha o `kwh_kwp` diferente de kWh ÷ potência. A
+    saúde (`usinas_saude_calc`) não sofre com isso: ela divide pela potência na hora. **Depois de
+    mudar a potência de uma usina pelo banco, refaça o `kwh_kwp` dos dias dela.**
 
 ---
 
@@ -3675,6 +3771,12 @@ Conferido no banco em **22/09/2026**.
       ligação da VIDEIRA com o FusionSolar (a nota da usina diz isso). Sem o número do barracão, o
       resumo de dezembro da Igreja espera, e a pós-venda é avisada em janeiro. Dá para lançar o mês
       pelo app (`usina_geracao_manual`).
+      **Vitor, 10/12: *"um prédio tem 12 placas e o outro prédio tem 16 placas"*** (620 W: 7,44 e 9,92
+      kWp; gravado às 17h52, `migrations/2026-12-10_potencias_edilson_alessandro_igreja.sql`). Qual
+      prédio tem 12 ele não disse: a Igreja central (a única com dado) gera como um sistema saudável
+      de 12 placas, 104% do esperado com 7,44 kWp contra 79% com 9,92, e ficou com as 12; o barracão,
+      com as 16. Falta o Vitor confirmar qual é qual, e as placas: são 28, e o card da obra diz 30
+      (18,6 kWp). A potência da obra não foi mexida, porque é o projeto vendido.
 - [x] **Saúde da usina: no ar desde 28/09** (PR #39). Arquivo publicado baixado,
       idêntico ao repositório, sintaxe validada e o teste do Chromium repetido
       contra ele: 9 de 9. O Vitor aprovou em
@@ -4009,7 +4111,10 @@ Conferido no banco em **22/09/2026**.
         expansão"*. Não gravei: em 09/12, o primeiro dia inteiro depois da volta, ela gerou 47,34
         kWh, com as de Araçatuba a 4,55 kWh por kWp. Isso é um sistema de uns 10,4 kWp (7 de antes
         mais os 3,72 da expansão), e com 7 no total a saúde mostraria uns 149%. Perguntado se os 7
-        kWp são de antes da expansão; a usina segue com 7,44;
+        kWp são de antes da expansão. **Vitor, 10/12: *"é isso mesmo, 7 mais 3"*.** A usina ficou
+        com 10,72 kWp às 17h52 (`migrations/2026-12-10_potencias_edilson_alessandro_igreja.sql`); o
+        vínculo da obra continua compartilhado, com a parte desta venda (3,72 kWp). Os 47,34 kWh de
+        09/12 são ~97% do esperado para 10,72 kWp;
       - fica **4975 ALINE VASQUE** (não está no SolarView; a única Aline de Bilac lá é
         *"Aline Borges"*, 10 kWp, de junho). **Vitor, 10/12:** a expansão foi de um sistema que a
         Polaris não instalou, então fica sem monitoramento: `obras.sem_monitoramento` preenchido às
@@ -4216,9 +4321,10 @@ Conferido no banco em **22/09/2026**.
 - [x] **Régua espaçada:** `regua_por_dia` ficou em 6 de 02/12 a 09/12 (eram 19 mensagens
       represadas). **Voltou para 15 às 9h de 09/12** (`migrations/2026-12-09_regua_por_dia_volta_15.sql`).
       A fila tinha 22: 21 saem e 1 tem bloqueio ("cliente já indicou"). Dez valem só até 14/12 (os 5
-      avisos de Wi-Fi da IA e os 5 automáticos). Com 15 por dia, saem 15 em 09/12 e 6 em 10/12, mais
-      o que entrar, e o resumo das 11h passa a dizer "15 saem hoje". ⚠️ Em 08/12 saíram 12, e não 6:
-      o vigia dos crons refez a régua às 17h05 (armadilha 55).
+      avisos de Wi-Fi da IA e os 5 automáticos). Com 15 por dia, sairiam 15 em 09/12 e 6 em 10/12, e o
+      resumo das 11h passa a dizer "15 saem hoje". ⚠️ Em 08/12 saíram 12, e não 6: o vigia dos crons
+      refez a régua às 17h05 (armadilha 55). Em 09/12 de novo: as 21 saíram no mesmo dia, 15 às 17h00
+      e 6 às 17h05. Em 10/12, com 160 s de espera, a régua rodou uma vez só.
 - [x] ~~**Avisos da equipe de 02/12 cedo**~~ (conferência, pendências, prazos e cobrança
       de fotos da CJP), que não saíram por causa do bloqueio. Não há o que mandar: são
       retratos do dia, e os de 03/12 saem no horário com tudo o que está aberto.
@@ -4283,6 +4389,8 @@ Conferido no banco em **22/09/2026**.
       ⚠️ Com 7,7 kWp ela gera 131% do esperado, todo dia 1,36 vez o que o sistema de 2026 faz por
       kWp: o tamanho de verdade deve ser uns 10 kWp (perguntado ao Vitor). Enquanto isso, o resumo
       de dezembro dele pode ir para a equipe (acima de 130%).
+      **Vitor, 10/12: *"é 10 kWp, está correto"*.** Gravado às 17h52
+      (`migrations/2026-12-10_potencias_edilson_alessandro_igreja.sql`): com 10 kWp, 101% do esperado.
 - [x] **Coordenada da cidade para o OLIONI (Sabino) e o RODRIGO (Bilac)** (02/12). Os dois
       estavam sem coordenada nenhuma e caíam no ponto de Araçatuba. Agora usam a média
       das vizinhas da mesma cidade
@@ -4393,13 +4501,10 @@ Conferido no banco em **22/09/2026**.
       verdade (só os do cron de teste de 03/12). Três `refeita`: a radiação de 06/12 e 07/12 e
       a régua de 08/12. A da régua **tinha chegado**, e a régua rodou duas vezes (12 mensagens
       em vez de 6, nenhuma repetida; armadilha 55).
-- [ ] **Aplicar `migrations/2026-12-09_cron_tempo_limite_160s.sql`** (armadilha 55). Põe 160 s
-      de espera nos 18 crons vigiados que esperavam menos, para o vigia não refazer chamada que
-      chegou. Só muda o número do `timeout_milliseconds`. A sessão não pôde aplicar (o
-      `cron.alter_job` foi recusado pela permissão em 09/12): é rodar o arquivo no editor de SQL
-      do Supabase, ou liberar a sessão para fazer. Até lá, a régua das 17h (com 15 por dia, ~100
-      s) estoura os 30 s todo dia e pode rodar de novo às 17h05, mandando o resto da fila no
-      mesmo dia.
+- [x] **Aplicar `migrations/2026-12-09_cron_tempo_limite_160s.sql`** (armadilha 55). **Aplicada em
+      10/12 às 17h51** (Vitor: *"pode aumentar de 30 para 160 segundos"*): 19 crons vigiados esperam
+      160 s, e os outros 9 já esperavam de 180 a 600 s. Antes disso, em 09/12, a régua rodou duas
+      vezes de novo (15 às 17h00 e 6 às 17h05). Em 10/12 rodou uma vez só.
 - [ ] **Funções antigas e de teste para apagar no painel do Supabase:**
       `webhook-whatsapp` (a v1), `nps-envio` (a v1), `nps-simular`, `solarz-teste`,
       `webhook-teste-deploy`, `lembrete-google`, `agendamento-aviso`, `classificar-ia` e
@@ -4531,11 +4636,18 @@ Conferido no banco em **22/09/2026**.
          fim do aviso das 11h ("abra o Pós-venda → Régua") por "responda no grupo".~~ **Feito em 09/12**
          (§4): a lista sai às :35, das 9h35 às 16h35, se pede no grupo (*"lista"*), e os avisos das
          10h20, 11h e do dia 6 apontam o grupo. Conferir a primeira manhã (10/12): a lista das 9h35 só
-         sai se houver coisa nova, e a primeira do dia traz as instruções.
-      3. Ver a Lívia aprovar pelo grupo pela primeira vez.
+         sai se houver coisa nova, e a primeira do dia traz as instruções. **Conferida em 10/12.**
+      3. Ver a Lívia aprovar pelo grupo pela primeira vez. **Em 10/12 ela aprovou, mas pelo celular do
+         Vitor** (Vitor, 10/12): no sistema, a aprovação ficou em nome dele (a única do dia,
+         *"Aprovar todos"*, às 9h03, 4 mensagens). Falta uma aprovação do número dela.
       4. ~~A régua não olha feriado: mandou em 12/10, 02/11 e 20/11 e vai rodar em 25/12 e 01/01.~~
          **Decidido em 07/12: feriado vale como fim de semana** (§6). A régua e os outros avisos de
          dia útil não saem em 25/12 nem em 01/01. (08/12 não é feriado em Araçatuba: Vitor, 07/12.)
+- [ ] **Isabela no grupo do pós-venda: ver o primeiro uso de verdade** (ligada às 20h02 de 10/12; §4).
+      Conferir as primeiras perguntas em `isabela_conversa` (a resposta, o custo, os números barrados,
+      o erro) e a primeira ação confirmada em `isabela_acao`. Com umas duas semanas de uso, decidir o
+      modelo pelo custo (no teste, de US$ 0,004 a US$ 0,09 por pergunta) e ensinar o que ela errar.
+      Ela ainda não muda etapa nem datas do card, e número de um dígito não passa pela conferência.
 - [ ] **Feriados de Araçatuba na tabela** (07/12). O 08/12 estava como feriado por engano e foi
       desativado (§4). Falta decidir o aniversário da cidade, **02/12**, que é o feriado municipal
       nas listas do TJSP e da CETESB e não está na tabela: em 02/12/2026 a equipe trabalhou. Se for
