@@ -1787,6 +1787,13 @@ de modelos (v4, 20h50) e passou a aprender com a equipe (v5 e v6, 21h; abaixo).
   (*"Vitor, ..."*) não fala com ela. Cortesia (*"valeu, Isabela"*) não chama. A regra é a
   `isabela_grupo_chamada`. O comando de aprovação (*"ok 3"*, *"lista"*, *"Isabela, manda a lista"*)
   continua com a aprovação (acima): só a conversa chega a ela.
+  **Desde 11/12, também a pergunta solta de quem acabou de falar com ela** (`isabela_grupo_continua`):
+  uma pergunta com "?", sem responder em cima de nada, que não começa pelo nome de alguém da equipe e não
+  é cortesia (*"ok?"*), quando a última mensagem do grupo é dela respondendo a essa pessoa, ou é dessa
+  pessoa chamando por ela, há até `isabela_grupo_continua_min` (10) minutos. Às 16h18 de 11/12 o Vitor
+  escreveu *"Alguma usina com geração baixa ?"* 1m46 depois de ela responder a ele, sem o nome, e ficou
+  sem resposta; com o nome, às 16h21, ela respondeu em 8 s
+  (`migrations/2026-12-11_isabela_pergunta_solta_e_saude_sem_dado.sql`).
 - **Quem pergunta:** qualquer pessoa do grupo. Ela reage com 👀 e responde em cima da pergunta, em uns 5 a
   15 s (no máximo 10 rodadas de consulta e 150 s).
 - **O que ela consulta**, tudo só de leitura (`isabela_ferramenta` → `isabela_t_*`): buscar cliente, obra
@@ -2092,7 +2099,7 @@ Pedidos novos do mesmo dia (Vitor):
 | `conferir_saude()` | conferência geral das 7h30 |
 | `casar_recebimentos(simular)` | casa entrada do banco com parcela |
 | `indicacoes_resumo(obra)` | funil; só conta o que fechou |
-| `pendencias_posvenda()` | o que a Lívia recebe às 8h — **usina sem gerar** (com há quantos dias o cliente foi avisado), promotor sem avaliação no Google, brinde a entregar, sem NPS, sem aniversário; **com nome, não só número**. A chave `respostas` volta vazia desde 02/12 (§4, a lista "Respostas" saiu) |
+| `pendencias_posvenda()` | o que a Lívia recebe às 8h — **usina sem gerar** (com há quantos dias o cliente foi avisado), promotor sem avaliação no Google, brinde a entregar, sem NPS, sem aniversário; **com nome, não só número**. A chave `respostas` volta vazia desde 02/12 (§4, a lista "Respostas" saiu). Desde 11/12 o "avisado há N dias" (`avisado_ha`) conta também o último aviso de usina que a régua mandou desde o último dia com geração (o da IA e os três automáticos de internet), e cada usina traz `avisos_enviados`; antes valia só a marcação à mão da aba Usinas (armadilha 61) |
 | `regua_fila(limite)` | o que sai hoje às 17h |
 | `regua_resumo_dia()` | o que a Lívia recebe às 11h. Desde 03/12 o "sai hoje" segue a regra do disparo das 17h: pula bloqueio e quem não tem grupo, e para em `regua_por_dia`. Antes listava a fila inteira e dizia "15 saem" com 6 saindo |
 | `cron_registrar(job, request_id)` · `cron_vigiar(simular)` | anota cada chamada dos crons de horário fixo em `cron_chamada` · de 5 em 5 minutos refaz só a que nem saiu do banco (até 3 tentativas, até 45 min). Armadilha 55 |
@@ -2164,7 +2171,7 @@ Pedidos novos do mesmo dia (Vitor):
 | `hoje_e_dia_util()` | hoje (Brasília) é de segunda a sexta e não é feriado ativo em `feriados`. Os 10 agendamentos de dia útil terminam em `where public.hoje_e_dia_util()`: no feriado o comando nem chama a função (07/12) |
 | `obras_cobranca_fotos()` | quem a `cobranca-fotos` (8h, seg–sáb) cobra no grupo da equipe: obra **com data de instalação** já passada, faltando foto obrigatória, no máximo 2 avisos. Vale na execução (6–7; 2–3 na manutenção) e, desde 16/10, por **30 dias depois da ativação** (`cobranca_fotos_dias_pos_ativacao`) — a TANAKA foi ativada com 0 de 11 fotos e a cobrança tinha parado |
 | `trava_datas_obra()` (gatilho `trg_datas_obra`) | recusa em `obras` data antes de 2020 ou a mais de 3 anos de hoje nos campos digitados (fechamento, instalação, término, conclusão, vistoria, trava). Só confere o campo que **mudou**. Mensagem: *"Data impossível em data de instalação: 01/01/0001. Confira o ano."* |
-| `usinas_saude()` · `usina_saude(usina)` | **a saúde da usina** (só equipe). Por dia: descarta dia nublado **no lugar da usina** (`radiacao_dia`, Open-Meteo), compara com a **mediana das outras usinas naquele dia** e devolve `nivel` + `estado` + `projeto` + uma `frase` pronta. Sem comunicação é eixo próprio (`sem_sinal`), nunca "atenção"; <70% é "geração muito abaixo do esperado"; "crítico" só comunicando e sem gerar em dia de sol. **Não usa `fator_local`** de propósito. Lê `plano_visita.corrige_geracao` e `usinas.patamar_desde` para o antes × depois da correção |
+| `usinas_saude()` · `usina_saude(usina)` | **a saúde da usina** (só equipe). Por dia: descarta dia nublado **no lugar da usina** (`radiacao_dia`, Open-Meteo), compara com a **mediana das outras usinas naquele dia** e devolve `nivel` + `estado` + `projeto` + uma `frase` pronta. Sem comunicação é eixo próprio (`sem_sinal`), nunca "atenção"; <70% é "geração muito abaixo do esperado"; "crítico" só comunicando e sem gerar em dia de sol. **Não usa `fator_local`** de propósito. Lê `plano_visita.corrige_geracao` e `usinas.patamar_desde` para o antes × depois da correção. Desde 11/12, usina sem leitura nenhuma é "sem dado" mesmo com o SolarView dizendo "operando", e dia de sol sem leitura depois da última geração também ("sem medição"): "sem gerar" só com dia medido em zero (armadilha 61) |
 | `usina_conferir_agora()` | o "🔄 Conferir agora" da aba Usinas: pede o "voltou?" ao `usina-status` (só registra a volta e o dado de hoje, nunca queda nova nem alerta). Uma vez a cada 5 minutos; o token do cron não sai do banco (02/12) |
 | `usina_quedas(dias)` | as quedas de comunicação de cada usina, montadas das leituras do SolarView: quantas, a mediana até voltar, a mais longa, se está em curso. Não conta a queda que começa num dia de `desliga_dias_semana` (02/12) |
 | `obra_por_fone(fone)` · `contato_privado_registrar(...)` | a obra de quem escreveu no privado da Isabela, pelo telefone (com ou sem o 9) · o número desconhecido que escreveu no privado, um registro por número (02/12) |
@@ -2177,6 +2184,7 @@ Pedidos novos do mesmo dia (Vitor):
 | `aprovacao_grupo_pede_lista(texto)` · `aprovacao_grupo_trava(pegar)` | a mensagem pede a lista? (*"lista"*, *"o que tem pra aprovar?"*; *"Lívia, você aprovou?"* e *"manda o boleto"* não) · uma postagem por vez no grupo do pós-venda (solta com `false`; esquecida, vale como livre em 4 minutos). Só service_role (09/12) |
 | `nps_avisa_nota_baixa()` (gatilho `trg_nps_nota_baixa`) | nota abaixo de 9 pelo formulário avisa a pós-venda no privado, pelo `nps-resposta` (`{avisar_nps}`); de novo só se a nota ou o comentário mudarem. Uma falha do aviso nunca derruba a resposta do cliente (02/12) |
 | `isabela_grupo_chamada(texto, ref)` · `grupo_posvenda_gravar(p)` | a mensagem chamou a Isabela? (o nome no começo ou no fim, a menção com @, ou em cima de uma resposta ou proposta dela) · grava cada mensagem do grupo do pós-venda e diz o caminho dela: `acao` (o *sim*/*não* a uma proposta), `repetida` ou `normal` (segue para a aprovação e, se chamou, para a Isabela). Só service_role (10/12) |
+| `isabela_grupo_continua(texto, ref, fone)` | a pergunta solta de quem acabou de falar com a Isabela também é para ela: "?", sem responder em cima de nada, sem começar pelo nome de alguém da equipe, sem ser cortesia, e a última mensagem do grupo é dela respondendo a essa pessoa (ou dessa pessoa chamando por ela) há até `isabela_grupo_continua_min` (10) minutos. O `grupo_posvenda_gravar` pergunta a ela quando a `isabela_grupo_chamada` diz não. Só service_role (11/12) |
 | `isabela_ferramenta(nome, args, fone)` | a porta das consultas da Isabela no grupo (`isabela_t_*`, só leitura); o "Conferir agora" roda com o acesso de quem pediu. Só service_role (10/12) |
 | `isabela_acao_propor(conversa, tipo, args, fone, simular)` · `isabela_acao_decidir(proposta, decisao, fone, msg)` | a ação que a Isabela propõe, com a descrição que vai ao grupo · o *sim* ou o *não*: confere quem confirma (`aprovacao_grupo_pode`) e executa com o acesso dessa pessoa, pelas funções da tela. Desde a v5, também `aprender` e `esquecer` uma lição (`isabela_licao`). Só service_role (10/12) |
 | `isabela_lacuna_registrar(conversa, texto, simular)` | o que faltou para a Isabela responder (uma ferramenta ou um dado que o sistema não tem), em `isabela_lacuna`; na simulação não grava. Só service_role (10/12) |
@@ -2325,6 +2333,7 @@ Prefira criar parâmetro a chumbar número no código.
 | `isabela_grupo_modelo` · `isabela_grupo_modelo_forte` · `isabela_grupo_esforco` · `isabela_grupo_max_dia` | **`claude-haiku-5-5`** (desde 20h50 de 10/12; era `claude-opus-5-5`) · `claude-opus-5-5` · `medium` · 80 | a escada de modelos da Isabela no grupo (§4): o de base responde a consulta; o forte, a análise e a escrita, e refaz o que o de base errar. Sem o forte, é um modelo só · o esforço · perguntas por dia |
 | `isabela_grupo_cache_ttl` · `isabela_licoes_max` | `1h` · 40 | quanto tempo o texto fixo (e as lições) fica no cache: `1h` ou `5m` · quantas lições ativas a Isabela guarda; passou disso, ela pede para esquecer uma |
 | `isabela_fone` · `isabela_lid` | o número da Isabela · o LID dela, gravado pela própria `isabela-grupo` (`{descobrir_lid: true}`) | para reconhecer a menção com @ no grupo (armadilha 54) |
+| `isabela_grupo_continua_min` | 10 (desde 11/12) | por quantos minutos depois de falar com a Isabela a pergunta solta da mesma pessoa ainda é para ela (`isabela_grupo_continua`). Em 0, só o nome, o @ e a resposta em cima de uma mensagem dela a chamam |
 
 ⚠️ A `config` tem RLS: a tela só enxerga `agenda_token`, `grupo_fixos`,
 `iptu_envio_ativo` e `provisao_posvenda_desde`. Chave nova que a tela
@@ -3508,6 +3517,19 @@ número. Os dois estão calibrados: o `perf_ratio` (0,78) e o `economia_por_kwh`
     `like '%\m%'` se a função nova estava no ar deu falso, e ela estava (conferido pelo md5 da função).
     **Regex nova em função que lê texto de cliente se testa também com texto longo. E o código no
     banco se confere pelo md5, não pelo `LIKE`.**
+
+61. **Quando uma automação passa a fazer o que era marcado à mão, a marca não fica sabendo.** O
+    "cliente avisado" da lista das 8h, da aba Hoje e da Isabela (`pendencias_posvenda`, `avisado_ha`)
+    vinha só da marcação à mão da aba Usinas (`usinas.cliente_avisado_em`). Em 07/12 os avisos de
+    internet ficaram automáticos (§4), e nenhum deles marcava nada: em 11/12, oito clientes avisados em
+    09/12 apareciam como *"cliente ainda não avisado"*, e a Isabela disse isso no grupo do pós-venda
+    sobre a SOLANGE (4390) e o JACIR (4143). Na mesma resposta, as duas usinas de Birigui (4985 e
+    4631), que nunca mandaram um dia de leitura, saíram como *"comunicando, mas sem gerar ... confira o
+    inversor"*: a `usinas_saude_calc` só dava "sem dado" quando também faltava o status do SolarView
+    (armadilha 5 de novo: não medir não é não gerar). A `usina_estado` já dizia certo. Corrigido em
+    11/12 (§5, `pendencias_posvenda` e `usinas_saude`). **Quando um evento passa a acontecer por um
+    caminho novo, procure quem lê o caminho antigo para dizer que ele aconteceu. E a Isabela repete o
+    que as ferramentas dizem: o erro dela quase sempre começa no dado, não no modelo.**
 
 ---
 
@@ -4823,6 +4845,31 @@ Conferido no banco em **22/09/2026**.
         barrados, lacunas) e propor no grupo até 3 lições para o *sim*, testadas antes com
         `licoes: [...]` na simulação.
       Ela ainda não muda etapa nem datas do card, e número de um dígito não passa pela conferência.
+      **Primeiro uso de verdade, 11/12 das 16h16 às 16h25** (Vitor e Lívia). A aprovação respondeu em 5 s
+      (*"Nada esperando aprovação agora ✅"*), e as duas perguntas com o nome, em 8 e 20 s, pelo Haiku, a
+      US$ 0,003 cada. Três problemas, corrigidos das 16h28 às 16h38:
+      - a pergunta solta (*"Alguma usina com geração baixa ?"*, sem o nome) ficou sem resposta. Desde
+        11/12, a pergunta de quem acabou de falar com ela também é para ela (§4, "Quem chama");
+      - as duas respostas disseram que as duas usinas de Birigui estavam *"sem gerar, confira o
+        inversor"* (estão sem dado) e a de 16h24 disse que SOLANGE e JACIR não tinham sido avisados (os
+        dois foram, em 09/12). Os dois erros vinham das ferramentas (armadilha 61);
+      - a ferramenta "pendencias" passou a explicar os campos: a simulação seguinte chamou a DOLORES de
+        "parada" (está sem internet) e as duas da fazenda do UNI AUTO POSTO de "nunca geraram" (não têm
+        API), por causa do nome dos campos (`usinas_paradas`, `nunca_gerou`). Na simulação seguinte, chamou
+        de "automáticos" os 3 avisos da LUCINEI (foram da IA, aprovados pela equipe), e a explicação passou
+        a dizer que o campo conta os dois tipos (`migrations/2026-12-11_isabela_pendencias_explica_avisos.sql`).
+
+      ⚠️ As duas mensagens erradas continuam no grupo. Perguntada de novo, em modo simulado, ela mesma
+      corrige (*"corrijo o que mandei às 16:21"*). Essa pergunta dupla (*"alguma usina com geração baixa? E
+      quem a gente ainda não avisou?"*) foi refeita pelo Opus, porque o Haiku pôs um número sem origem, e
+      levou 57 s e US$ 0,22. A de uma coisa só (*"a Lucinei e a Solange já foram avisadas?"*) saiu pelo
+      Haiku, por US$ 0,002.
+      ⚠️ **Falta um ajuste, que não foi aplicado (a gravação foi recusada em 11/12):** as ferramentas
+      "usina" e "regua" (por obra) mostram a aprovação `aguardando` de aviso que já saiu da fila
+      (`status = 'pulado'`). Por isso ela disse que os avisos de 03/11 (LUCINEI, 781) e 05/11 (SOLANGE, 819)
+      estavam "aguardando aprovação". A correção é mostrar a aprovação `aguardando` só com a mensagem ainda
+      na fila (`pendente`) e, na "usina", o `bloqueio_motivo` de quem saiu da fila ou foi cancelado. Foi
+      testada sem gravar.
 - [x] ~~**As outras funções de IA ainda usam o Haiku 4.5**~~ **Trocadas para o Haiku 5.5 em 11/12**
       (Vitor: *"pode fazer o teste do modelo novo nas outras funções e bora colocar isso para rodar"*;
       §4, "O modelo das funções de IA do dia a dia"). O que estava escrito aqui estava errado num ponto:
