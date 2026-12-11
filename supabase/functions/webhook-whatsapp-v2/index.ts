@@ -38,10 +38,48 @@ function com55(tel?: string | null) {
   if (d.length < 10) return '';
   return d.length <= 11 && !d.startsWith('55') ? '55' + d : d;
 }
-// senha e e-mail não vão para o aviso da equipe (o mesmo cuidado da Isabela)
-const mascara = (t: string) => String(t || '')
-  .replace(/(senha\s*[:=]?\s*)\S+/gi, '$1***')
-  .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[e-mail]');
+// senha (e o login que vem junto) e e-mail não vão para a IA nem para o aviso. A regra da
+// senha é a mesma da mascarar_credenciais do banco: mudou lá, mude aqui (e na outra função,
+// webhook-whatsapp-v2 e isabela-atendimento têm esta mesma cópia). 11/12: a de antes
+// escondia só a palavra seguinte a "senha", e em "A senha do Wi-Fi é: X" escondia o "do".
+const RE_SENHA = new RegExp(
+  '(senha|password|passw\\w*|\\bpwd\\b|\\bpin\\b|\\bpass\\b)'
+  + '((?:\\s+(?:d[oa]s?|de|pra|para|pro|no|na)\\s+(?:wi\\s*-?\\s*fi|[^\\s:=]+)'
+  + '|\\s+(?:wi\\s*-?\\s*fi|wifi|internet|rede|roteador|app|aplicativo|cpfl|portal|site|conta'
+  + '|dele|dela|nova|novo|atual|antiga|antigo|correta|certa|padr[aã]o|provis[oó]ri[ao]'
+  + '|tempor[aá]ri[ao]|inicial)(?=[\\s:=]|$)){0,4})'
+  + '((?:\\s*(?:(?:é|eh|e|era|seria|fica|[ao]\\s+seguinte|seguinte|padr[aã]o|abaixo)(?=[\\s:=])'
+  + '|[:=–-]))+\\s*|\\s+)'
+  + '(\\S+)', 'gi');
+const SENHA_COMUM = new RegExp('^(a|o|as|os|um|uma|mesma|mesmo|nova|novo|outra|outro|diferente|essa|esse|esta|este'
+  + '|isso|isto|aquela|aquele|igual|errada|errado|certa|certo|correta|correto|minha|meu'
+  + '|sua|seu|dele|dela|nossa|nosso|antiga|antigo|atual|qual|ainda|tambem|também|so|só'
+  + '|muito|muita|grande|pequena|facil|fácil|dificil|difícil|simples|forte|fraca|segura'
+  + '|aqui|ali|la|lá|trocada|alterada|nome|numero|número|padrao|padrão|que|de|do|da|no|na'
+  + '|para|pra|com|sem|por|pelo|pela|uma|duas|tres|três|ok|isso)$');
+const mascara = (t: string) => {
+  let s = String(t || '');
+  if (/(senha|password|passw|\bpwd\b|\bpin\b|\bpass\b)/i.test(s)) {
+    let achou = false;
+    for (const m of [...s.matchAll(RE_SENHA)]) {
+      const v = m[4].replace(/[.,;!?)]+$/, '');
+      const n = Array.from(v).length;
+      if (n >= 3 && !/^https?:\/\//i.test(v) && !/^\*+$/.test(v)
+          && (/[:=]/.test(m[3])
+              || (n >= 4 && (/[0-9]/.test(v) || /[@#$%&*!?_]/.test(v) || /^.+[A-Z]/.test(v)))
+              || (/(wi\s*-?\s*fi|wifi|internet|rede|roteador)/i.test(m[2]) && /(é|eh|era|seria|fica)/i.test(m[3])
+                  && n >= 4 && !SENHA_COMUM.test(v.toLowerCase())))) {
+        s = s.split(m[1] + m[2] + m[3] + v).join(m[1] + m[2] + m[3] + '***');
+        achou = true;
+      }
+    }
+    // o login que veio junto da senha (palavra inteira: "CPF" de "app da CPFL" não é login)
+    if (achou) s = s.replace(/(\b(?:login|usu[aá]rio|usuario|username|user|e-?mail|cpf)\b\s*(?::|=|-|é|eh)?\s*)(\S+)/gi, '$1***');
+  }
+  // até 64 letras antes do @ (o máximo de um e-mail): sem o limite, um texto longo sem @
+  // fazia a busca voltar atrás em cada posição (65 mil letras, ~4 s)
+  return s.replace(/[\w.+-]{1,64}@[\w-]+\.[\w.]+/g, '[e-mail]');
+};
 
 // ===== A IA que classifica (v12, 11/12) =====
 // O modelo sai da config (ia_modelo), não do código. Os modelos da geração 5 (o Haiku 5.5
@@ -146,6 +184,9 @@ Responda APENAS com JSON:
 // em textos de verdade, sem gravar. v15 (11/12): o pedido diz o que não é indicação (no teste, o
 // Haiku 5.5 marcou como indicação "Vou lembrar o Vagner agora" e "Pode mandar para o Pedro Henrique"), e
 // que cancelar outra coisa ou ir embora não é sair ("Isso, verifica para cancelar, por gentileza").
+// v17 (11/12): a máscara de senha é a regra do banco (mascarar_credenciais): a de antes escondia só
+// a palavra seguinte a "senha", e "A senha do Wi-Fi é: X" ia inteira para o aviso. E a IA classifica
+// o texto já mascarado: até aqui ela recebia a mensagem crua, com a senha.
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   // solta a trava de mensagem repetida se a gravação falhar, para a Z-API poder
@@ -183,7 +224,7 @@ Deno.serve(async (req: Request) => {
           const i = prox++;
           for (let tentativa = 1; ; tentativa++) {
             try {
-              const r = await classificarIA(K.anthropic_key, textos[i], modelo, esforco, bloco);
+              const r = await classificarIA(K.anthropic_key, mascara(textos[i]), modelo, esforco, bloco);
               resultados[i] = { i, contexto: r.p.contexto || 'geral', confianca: r.p.confianca ?? 0,
                 nome_indicado: r.p.nome_indicado || null, telefone_indicado: r.p.telefone_indicado || null,
                 resumo: r.p.resumo || null, ms: r.ms, fim: r.fim, uso: r.uso, tentativas: tentativa };
@@ -588,7 +629,8 @@ Deno.serve(async (req: Request) => {
           (cf || []).forEach((c: any) => { K[c.chave] = c.valor; });
           if (K.anthropic_key) {
             const bloco = await exemplosClassificacao(admin);
-            const { p } = await classificarIA(K.anthropic_key, limpo, K.ia_modelo || MODELO_PADRAO, K.ia_esforco || '', bloco);
+            // a senha e o e-mail não vão para a IA (11/12): ela classifica o texto já mascarado
+            const { p } = await classificarIA(K.anthropic_key, mascara(limpo), K.ia_modelo || MODELO_PADRAO, K.ia_esforco || '', bloco);
             contexto = p.contexto || 'geral'; confianca = p.confianca ?? 0;
             nomeIndicado = p.nome_indicado || null; foneIndicado = p.telefone_indicado || null;
             resumo = p.resumo || null; metodo = 'ia';

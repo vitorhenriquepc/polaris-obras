@@ -2002,7 +2002,8 @@ Decisão do Vitor em 02/12 (*"pode fazer todas as melhorias maiores"*: os itens 
 - **Senha escondida (9).** `mascarar_credenciais(texto)` troca só o valor ("Senha:
   ***", e o login da mesma mensagem). O gatilho roda no insert e no update (a
   transcrição do áudio chega depois). 12 mensagens antigas corrigidas e anotadas em
-  `mensagem_mascarada`.
+  `mensagem_mascarada`. Em 11/12 a regra passou a achar a senha também em *"A senha do
+  Wi-Fi é: X"* (§5, `mascarar_credenciais`).
 - **A Isabela sugere a resposta (10).** Junto do aviso ao vendedor ou à pós-venda vai
   uma segunda mensagem com a sugestão, para a pessoa conferir e mandar ela mesma. Nada
   vai ao cliente (regra 3.5). A sugestão só pode usar `atendimento_fatos(obra)` e a
@@ -2168,7 +2169,7 @@ Pedidos novos do mesmo dia (Vitor):
 | `usina_quedas(dias)` | as quedas de comunicação de cada usina, montadas das leituras do SolarView: quantas, a mediana até voltar, a mais longa, se está em curso. Não conta a queda que começa num dia de `desliga_dias_semana` (02/12) |
 | `obra_por_fone(fone)` · `contato_privado_registrar(...)` | a obra de quem escreveu no privado da Isabela, pelo telefone (com ou sem o 9) · o número desconhecido que escreveu no privado, um registro por número (02/12) |
 | `atendimento_fatos(obra)` · `atendimento_respostas_parecidas(texto, obra, limite)` | o que a sugestão de resposta pode afirmar (etapa, prazo, datas, relatório, link, usinas) · como a equipe respondeu perguntas parecidas em outros grupos (180 dias). Só service_role (02/12) |
-| `mascarar_credenciais(texto)` | esconde só o valor da senha (e o login da mesma mensagem), sem apagar a conversa; o gatilho `mascara_credencial` usa no insert e no update (02/12) |
+| `mascarar_credenciais(texto)` | esconde só o valor da senha (e o login da mesma mensagem), sem apagar a conversa; o gatilho `mascara_credencial` usa no insert e no update (02/12). Desde 11/12 pula o que vem entre "senha" e o valor (até 4 palavras: *"do Wi-Fi"*, *"da CPFL"*, *"nova"*, *"padrão"*) e aceita *"é"*, *"era"*, *"fica"*, *"a seguinte"* e *"abaixo"* como separador. Esconde o valor que vem depois de ":" ou "=", o que tem cara de senha (4 letras ou mais, com número, símbolo ou maiúscula no meio) e, no Wi-Fi, o que vem depois de "é" e não é palavra comum ("a mesma", "errada"). O `webhook-whatsapp-v2` e a `isabela-atendimento` têm a mesma regra em JavaScript (`mascara`): mudou uma, mude as três |
 | `obra_no_posvenda(obra)` | quem é cliente do pós-venda: chegou na última etapa da trilha, não foi cancelada, não é a obra da visita do plano, e a manutenção só conta se o cliente não tiver outra obra ativa (02/12) |
 | `cliente_da_obra_achar(nome, telefone)` · `obra_cliente_auto()` (gatilho `trg_obra_cliente_auto`) · `clientes_criar_das_obras(simular)` | **toda obra ganha cliente** (02/12): junta a um cadastro que já existe só com o mesmo telefone (`fone_nucleo`) **e** uma palavra do nome em comum (`nomes_tem_palavra_comum`); senão cria com os dados da obra. O gatilho age na obra sem `cliente_id` ao inserir ou salvar e nunca derruba a gravação; a rotina faz as que já existem, uma a uma, e simula por padrão. Só service_role |
 | `aprovacao_grupo_montar(modo, itens)` · `aprovacao_grupo_registrar(tipo, msg, ids, lote, ordem, texto)` | o que postar no grupo do pós-venda para aprovação: `novas` (o horário automático: o que não foi mostrado no grupo em 3 dias), `todas` (o pedido de lista; o que foi mandado há menos de 15 minutos fica com ↑) ou `itens` (a versão nova de um texto ajustado); a lista com o número do dia e uma mensagem por item · guarda o id da Z-API de cada mensagem postada (com o mesmo texto, a anterior não vira "versão antiga"). A `aprovacao_grupo_preparar(itens)` de 07/12 chama a montar. Só service_role (07/12; 09/12) |
@@ -3496,6 +3497,17 @@ número. Os dois estão calibrados: o `perf_ratio` (0,78) e o `economia_por_kwh`
     modelo de uma função, rode o modo de teste dela com mensagens de verdade nos dois modelos e
     compare o que dispara (indicação, saída, nota, aviso à equipe), não a etiqueta.** E rode uma
     parte por vez: nove testes ao mesmo tempo esbarraram no limite da API, e o resultado não valeu.
+
+60. **A mesma regex não custa o mesmo no banco e no JavaScript.** O Postgres não volta atrás para
+    procurar; o JavaScript volta. Em 11/12, testando a máscara nova de senha com textos longos, o
+    e-mail `[\w.+-]+@[\w-]+\.[\w.]+`, que está nas funções desde antes, levou ~4 s numa sequência de
+    65 mil hífens sem @: a busca recomeçava em cada posição e andava até o fim. No banco, a
+    `mascarar_credenciais` leva 14 ms com o mesmo texto. Com o limite de um e-mail de verdade (até
+    64 letras antes do @), o JavaScript caiu para 7 ms. Uma mensagem assim travaria o webhook só naquela chamada, mas ninguém
+    saberia por quê. E no `LIKE` a barra invertida escapa a letra seguinte: conferir com
+    `like '%\m%'` se a função nova estava no ar deu falso, e ela estava (conferido pelo md5 da função).
+    **Regex nova em função que lê texto de cliente se testa também com texto longo. E o código no
+    banco se confere pelo md5, não pelo `LIKE`.**
 
 ---
 
@@ -4826,11 +4838,30 @@ Conferido no banco em **22/09/2026**.
 
       Se a saída falsa de confiança baixa incomodar, o corte é no webhook (só `sair` com confiança 5 ou
       mais). Para voltar ao modelo de antes, uma linha na `config` (§7, `ia_modelo`).
-- [ ] **A máscara de senha deixa passar a senha do Wi-Fi.** `mascarar_credenciais` (banco) e a
-      `mascara` das funções trocam só a palavra logo depois de "senha". Em *"A senha do Wi-Fi é: XXXX"*
-      sai *"A senha \*\*\* Wi-Fi é: XXXX"*, e a senha fica gravada e vai para a IA. Visto em 11/12 no
-      replay da escada (4875, 07/12). Corrigir é mudar a regra nos dois lugares e remascarar as mensagens
-      antigas (simular antes).
+- [x] ~~**A máscara de senha deixa passar a senha do Wi-Fi.**~~ **Corrigida em 11/12** (Vitor: *"pode
+      corrigir a máscara da senha do Wi-Fi"*; `migrations/2026-12-11_senha_do_wifi_escondida.sql`; §5,
+      `mascarar_credenciais`). O banco foi às 14h40, o `webhook-whatsapp-v2` v17 às 15h25 e a
+      `isabela-atendimento` v15 às 15h30. A regra de antes trocava só a palavra seguinte a "senha": em
+      *"A senha do Wi-Fi é: XXXX"* saía *"A senha \*\*\* Wi-Fi é: XXXX"*, e a senha ficava gravada e ia
+      para a IA. Duas mensagens guardadas tinham senha e foram escondidas, anotadas em
+      `mensagem_mascarada`: a do Wi-Fi que o cliente do 4875 mandou em 07/12 (vista no replay da
+      escada) e *"A senha é padrão: XXXX"*, que a equipe mandou no grupo do 4582 em 13/08. Antes de
+      gravar:
+      - 60 frases de teste: a regra nova acertou as 60, a de antes, 39;
+      - 3.000 frases geradas: o banco e as duas funções escondem igual em todas;
+      - simulado em produção: das 242 mensagens com "senha", só essas 2 mudam, e nenhuma senha já
+        escondida volta a aparecer;
+      - o teste das funções (64 conferências) passou, e a primeira mensagem de cliente na v17 (15h26)
+        foi classificada pela IA sem erro.
+
+      Duas mudanças foram junto. O webhook passou a mandar à IA o texto já mascarado: até a v16, a
+      classificação recebia a mensagem crua, com a senha. E o e-mail no JavaScript ficou limitado a 64
+      letras antes do @ (armadilha 60). Fica de fora:
+      - a senha mandada numa mensagem sem a palavra "senha" (só *"Casa1234"*, depois de a equipe pedir);
+      - a palavra depois de "senha" pode ser escondida sem ser senha (*"senha CPFL"*), como antes;
+      - o `nps-resposta` manda à IA a resposta inteira da pesquisa;
+      - o `grupo_posvenda_mensagens.payload` e a `aprovacao_grupo_resposta` guardam o corpo que a Z-API
+        mandou, sem máscara. Em 11/12 nenhuma das duas tinha senha.
 - [ ] **Agente SDR na OpenAI: confirmar onde ele roda** (10/12). A pesquisa de 10/12 achou que a OpenAI
       desligou a Assistants API em 26/08/2026 e o construtor de agentes (Agent Builder) em 30/11/2026.
       A planilha "BASE ATENDIMENTOS IA" foi atualizada em 10/12 às 20h06, então o SDR continua rodando:

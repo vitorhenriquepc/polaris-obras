@@ -36,6 +36,9 @@ import { avisarEquipe } from './avisar_equipe.ts';
 //          o documento que a cliente do 4312 mandou no sábado ficou sem resposta até quarta, e a
 //          triagem achava que o aviso de fim de semana tinha respondido) e que "quando chegar eu mando"
 //          ou o documento assinado a pedido da Polaris não pedem resposta.
+//        11/12 (v15): a máscara de senha é a regra do banco (mascarar_credenciais). A de antes
+//          escondia só a palavra seguinte a "senha": em "A senha do Wi-Fi é: X" escondia o "do", e
+//          a senha ia para a IA (visto no replay, 4875).
 // Aprendizado: os casos corrigidos pela equipe (atendimento_exemplo) entram no
 // prompt como exemplo — o mesmo desenho do classificacoes_exemplo do webhook.
 //
@@ -95,10 +98,48 @@ function chaveNumero(s: string) {
 const numeros = (s: string) => (String(s || '').match(/\d[\d.,]*/g) || []).map(chaveNumero).filter(Boolean);
 const primeiroNome = (s: string) => cap(String(s || '').trim().split(/\s+/)[0] || '');
 const nomeCliente = (s: string) => String(s || '').trim().split(/\s+/).slice(0, 2).map(cap).join(' ');
-// senha e e-mail que o cliente mandou no grupo não vão para a IA nem para o aviso
-const mascara = (t: string) => String(t || '')
-  .replace(/(senha\s*[:=]?\s*)\S+/gi, '$1***')
-  .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[e-mail]');
+// senha (e o login que vem junto) e e-mail não vão para a IA nem para o aviso. A regra da
+// senha é a mesma da mascarar_credenciais do banco: mudou lá, mude aqui (e na outra função,
+// webhook-whatsapp-v2 e isabela-atendimento têm esta mesma cópia). 11/12: a de antes
+// escondia só a palavra seguinte a "senha", e em "A senha do Wi-Fi é: X" escondia o "do".
+const RE_SENHA = new RegExp(
+  '(senha|password|passw\\w*|\\bpwd\\b|\\bpin\\b|\\bpass\\b)'
+  + '((?:\\s+(?:d[oa]s?|de|pra|para|pro|no|na)\\s+(?:wi\\s*-?\\s*fi|[^\\s:=]+)'
+  + '|\\s+(?:wi\\s*-?\\s*fi|wifi|internet|rede|roteador|app|aplicativo|cpfl|portal|site|conta'
+  + '|dele|dela|nova|novo|atual|antiga|antigo|correta|certa|padr[aã]o|provis[oó]ri[ao]'
+  + '|tempor[aá]ri[ao]|inicial)(?=[\\s:=]|$)){0,4})'
+  + '((?:\\s*(?:(?:é|eh|e|era|seria|fica|[ao]\\s+seguinte|seguinte|padr[aã]o|abaixo)(?=[\\s:=])'
+  + '|[:=–-]))+\\s*|\\s+)'
+  + '(\\S+)', 'gi');
+const SENHA_COMUM = new RegExp('^(a|o|as|os|um|uma|mesma|mesmo|nova|novo|outra|outro|diferente|essa|esse|esta|este'
+  + '|isso|isto|aquela|aquele|igual|errada|errado|certa|certo|correta|correto|minha|meu'
+  + '|sua|seu|dele|dela|nossa|nosso|antiga|antigo|atual|qual|ainda|tambem|também|so|só'
+  + '|muito|muita|grande|pequena|facil|fácil|dificil|difícil|simples|forte|fraca|segura'
+  + '|aqui|ali|la|lá|trocada|alterada|nome|numero|número|padrao|padrão|que|de|do|da|no|na'
+  + '|para|pra|com|sem|por|pelo|pela|uma|duas|tres|três|ok|isso)$');
+const mascara = (t: string) => {
+  let s = String(t || '');
+  if (/(senha|password|passw|\bpwd\b|\bpin\b|\bpass\b)/i.test(s)) {
+    let achou = false;
+    for (const m of [...s.matchAll(RE_SENHA)]) {
+      const v = m[4].replace(/[.,;!?)]+$/, '');
+      const n = Array.from(v).length;
+      if (n >= 3 && !/^https?:\/\//i.test(v) && !/^\*+$/.test(v)
+          && (/[:=]/.test(m[3])
+              || (n >= 4 && (/[0-9]/.test(v) || /[@#$%&*!?_]/.test(v) || /^.+[A-Z]/.test(v)))
+              || (/(wi\s*-?\s*fi|wifi|internet|rede|roteador)/i.test(m[2]) && /(é|eh|era|seria|fica)/i.test(m[3])
+                  && n >= 4 && !SENHA_COMUM.test(v.toLowerCase())))) {
+        s = s.split(m[1] + m[2] + m[3] + v).join(m[1] + m[2] + m[3] + '***');
+        achou = true;
+      }
+    }
+    // o login que veio junto da senha (palavra inteira: "CPF" de "app da CPFL" não é login)
+    if (achou) s = s.replace(/(\b(?:login|usu[aá]rio|usuario|username|user|e-?mail|cpf)\b\s*(?::|=|-|é|eh)?\s*)(\S+)/gi, '$1***');
+  }
+  // até 64 letras antes do @ (o máximo de um e-mail): sem o limite, um texto longo sem @
+  // fazia a busca voltar atrás em cada posição (65 mil letras, ~4 s)
+  return s.replace(/[\w.+-]{1,64}@[\w-]+\.[\w.]+/g, '[e-mail]');
+};
 // 08/12: .slice() corta em UTF-16, e um emoji ocupa duas posições. Cortado no meio, sobra
 // meia letra, e a API da IA recusa o pedido inteiro com 400: o resumo do mês de 07/12
 // tinha um emoji na posição 160, e o grupo do 4483 ficou sem leitura das 8h em diante.
