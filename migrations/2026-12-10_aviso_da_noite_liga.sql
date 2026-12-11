@@ -1,0 +1,11 @@
+-- 2026-12-10_aviso_da_noite_liga.sql
+-- Liga o aviso da noite (2026-12-10_aviso_da_noite.sql), a pedido do Vitor ("pode lançar essa mensagem
+-- no grupo"). Aplicado às 20h30 de 10/12, depois de:
+--   * a isabela-atendimento v10 no ar, igual ao repositório, 403 com o token errado;
+--   * o replay (sempre simulado) das noites de 17 a 21/11, de 03 a 05/12 e de 08 a 10/12, das 18h às
+--     23h, e do fim de semana de 06 e 07/12: o aviso da noite teria saído 4 vezes (04/12 às 20h30 para
+--     o 4791, com "na segunda-feira (07/12)"; 09/12 às 20h15 e 20h45 para o 4916 e o 4739, com "amanhã
+--     (quinta-feira, 10/12)"; 10/12 às 20h15 para um cliente no privado, com "amanhã (sexta-feira,
+--     11/12)"). Nas cinco noites de 17 a 21/11, nenhum. O aviso de fim de semana saiu como antes.
+-- Para desligar: update public.config set valor = '0' where chave = 'atendimento_noite_ativo';
+update public.config set valor = '1' where chave = 'atendimento_noite_ativo';

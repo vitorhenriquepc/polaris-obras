@@ -8,6 +8,15 @@ import { avisarEquipe } from './avisar_equipe.ts';
 //   4 h úteis → aviso ao pós-venda (equipe.resp_posvenda)
 //   mensagem mandada no sábado, domingo ou feriado: passadas 2 h, a Isabela diz
 //   NO GRUPO que o atendimento é de segunda a sexta e que alguém retoma o contato.
+//   10/12: também a mensagem mandada depois das 18h num dia útil (Vitor: "se ninguém
+//   responder ele em 2 horas, pode lançar essa mensagem no grupo"): passadas 2 h e até
+//   as 21h (atendimento_noite_hora_fim), a Isabela diz que alguém retoma no próximo dia
+//   útil, a partir das 8h (atendimento_noite_ativo, atendimento_noite_texto). A de sexta
+//   (ou de véspera de feriado) que passa das 21h sem resposta ganha o aviso de fim de
+//   semana no dia seguinte, a partir das 8h. Um aviso de horário por folga em cada grupo:
+//   a folga vai do fim de um expediente (18h) ao começo do seguinte (8h do próximo dia
+//   útil), e só conta a mensagem mandada dentro dela. Mensagem de horário de expediente
+//   continua com a escada (Vitor, 14/10: avisar depois expõe que ninguém respondeu).
 // Antes de avisar, a IA lê a conversa e decide se a mensagem precisa mesmo de
 // resposta e se alguma mensagem nossa — inclusive automática — já respondeu.
 // O que sai pelo número da Isabela não fica em mensagens_recebidas; por isso
@@ -116,6 +125,10 @@ Deno.serve(async (req: Request) => {
       fdsIni: num('atendimento_fds_hora_ini', 8),
       fdsFim: num('atendimento_fds_hora_fim', 20),
       fdsTexto: C.atendimento_fds_texto || '',
+      noiteAtivo: C.atendimento_noite_ativo === '1',
+      noiteMin: num('atendimento_noite_min', 120),
+      noiteFim: num('atendimento_noite_hora_fim', 21),
+      noiteTexto: C.atendimento_noite_texto || '',
       modelo: C.ia_modelo || 'claude-haiku-4-5-20251001',
       desde: C.atendimento_desde ? new Date(C.atendimento_desde) : null,
       sugestao: C.atendimento_sugestao_ativa === '1',
@@ -136,6 +149,31 @@ Deno.serve(async (req: Request) => {
       const x = proximoUtil(T);
       return `na ${DIAS[brt(x).getUTCDay()]}-feira (${ddmm(x)})`;
     };
+    // 10/12: o aviso da noite diz "amanhã" quando o próximo dia útil é o dia seguinte
+    const quandoNoite = (T: Date) => {
+      const x = proximoUtil(T);
+      const dia = `${DIAS[brt(x).getUTCDay()]}-feira`;
+      return ymd(x) === ymd(new Date(T.getTime() + 86400000)) ? `amanhã (${dia}, ${ddmm(x)})` : `na ${dia} (${ddmm(x)})`;
+    };
+    // a folga em que T está: começa no fim do último expediente (18h do dia útil mais
+    // recente que já fechou); nula em horário de expediente
+    const inicioFolga = (T: Date): Date | null => {
+      if (expediente(T)) return null;
+      if (diaUtil(T) && hh(T) >= P.hFim) return new Date(`${ymd(T)}T${p2(P.hFim)}:00:00-03:00`);
+      let x = T;
+      for (let i = 0; i < 15; i++) {
+        x = new Date(x.getTime() - 86400000);
+        if (diaUtil(x)) return new Date(`${ymd(x)}T${p2(P.hFim)}:00:00-03:00`);
+      }
+      return null;
+    };
+    // quando o aviso de horário pode sair: dia útil, das 18h às 21h; fim de semana e
+    // feriado, das 8h às 20h (como desde 14/10)
+    const janelaAviso = (T: Date) => diaUtil(T)
+      ? hh(T) >= P.hFim && hh(T) < P.noiteFim
+      : hh(T) >= P.fdsIni && hh(T) < P.fdsFim;
+    const avisadoNaFolga = (st: { fds_em?: string }, folga: Date | null) =>
+      !!(folga && st.fds_em && new Date(st.fds_em) >= folga);
 
     const { data: eq } = await admin.from('equipe').select('id,nome,telefone,ativo,resp_posvenda');
     const EQ: Record<string, any> = {};
@@ -245,9 +283,10 @@ Responda APENAS com JSON:
 
     async function decidir(c: any, T: Date, st: Estado) {
       const minCorr = (T.getTime() - new Date(c.desde).getTime()) / 60000;
+      const folga = inicioFolga(T);
       const devido = (expediente(T) && c.min_uteis >= P.vendMin && (!st.vend_em || !st.pos_em))
-        || (!diaUtil(T) && !diaUtil(new Date(c.ultima)) && minCorr >= P.fdsMin && hh(T) >= P.fdsIni && hh(T) < P.fdsFim
-            && !st.fds_em && T.getTime() - new Date(c.ultima).getTime() < 3 * 86400000);
+        || (!!folga && janelaAviso(T) && !avisadoNaFolga(st, folga) && new Date(c.ultima) >= folga
+            && minCorr >= Math.min(P.fdsMin, P.noiteMin) && T.getTime() - new Date(c.ultima).getTime() < 3 * 86400000);
       if (!devido) return null;
 
       // relê quando chegou mensagem nova do cliente ou quando alguém da equipe escreveu
@@ -280,9 +319,11 @@ Responda APENAS com JSON:
       const out: any = { minUteis, pend };
       if (expediente(T) && minUteis >= P.vendMin && !st.vend_em) out.degrau1 = vend || posvenda;
       if (expediente(T) && minUteis >= P.posMin && !st.pos_em && vend) out.degrau2 = posvenda;
-      // o aviso de horário é para quem escreveu NO fim de semana ou feriado (Vitor, 14/10);
-      // mensagem de quinta ou sexta sem resposta é assunto da escada, não do aviso no grupo
-      if (!diaUtil(T) && !diaUtil(pend) && minCorrPend >= P.fdsMin && hh(T) >= P.fdsIni && hh(T) < P.fdsFim && !st.fds_em) out.fds = true;
+      // o aviso de horário é para quem escreveu FORA do expediente: no fim de semana ou
+      // feriado (Vitor, 14/10) ou depois das 18h de um dia útil (Vitor, 10/12). Mensagem
+      // mandada no expediente e sem resposta é assunto da escada, não do aviso no grupo
+      if (folga && pend >= folga && janelaAviso(T) && !avisadoNaFolga(st, folga)
+          && minCorrPend >= (diaUtil(pend) ? P.noiteMin : P.fdsMin)) out.fds = true;
       return out;
     }
 
@@ -420,10 +461,15 @@ Responda APENAS com JSON:
       if (sug) feito.sugestao = sug;
       if (st.parecer?.sugestao_descartada) feito.sugestao_descartada = st.parecer.sugestao_descartada;
       if (out.fds) {
-        const texto = P.fdsTexto.replace('{quando}', quandoRetorno(T));
-        const vai = !simular && P.fdsAtivo;
+        // 10/12: no dia útil sai o texto da noite ("amanhã, a partir das 8h"); no fim de
+        // semana e no feriado, o de sempre. Quem liga é a chave do dia em que o cliente
+        // escreveu: depois das 18h de um dia útil, a da noite; fim de semana, a de sempre.
+        const noite = diaUtil(T);
+        const texto = noite ? P.noiteTexto.replace('{quando}', quandoNoite(T)) : P.fdsTexto.replace('{quando}', quandoRetorno(T));
+        const ligado = diaUtil(out.pend) ? P.noiteAtivo : P.fdsAtivo;
+        const vai = !simular && ligado && !!texto;
         const ok = vai ? await zapi(c.grupo, texto) : simular;
-        feito.grupo = { texto, enviado: vai && ok, ligado: P.fdsAtivo };
+        feito.grupo = { texto, enviado: vai && ok, ligado, tipo: noite ? 'noite' : 'fds' };
         if (ok) st.fds_em = T.toISOString();
       }
       return feito;
@@ -463,7 +509,7 @@ Responda APENAS com JSON:
             eventos.push({
               quando: `${ddmm(T)} ${hhmm(T)}`, contrato: c.contrato, cliente: nomeCliente(c.cliente),
               acao: [feito.aviso1 && `avisaria ${feito.aviso1.para}`, feito.aviso2 && `avisaria ${feito.aviso2.para}`,
-                     feito.grupo && `mandaria o aviso de horário ${c.privado ? 'no privado' : 'no grupo'}`].filter(Boolean).join(' + '),
+                     feito.grupo && `mandaria o aviso ${feito.grupo.tipo === 'noite' ? 'da noite' : 'de fim de semana'} ${c.privado ? 'no privado' : 'no grupo'}`].filter(Boolean).join(' + '),
               espera_desde: `${ddmm(out.pend)} ${hhmm(out.pend)}`, resumo: st.parecer?.resumo, trecho: st.parecer?.trecho,
               equipe_respondeu: r ? `${ddmm(new Date(r.recebida_em))} ${hhmm(new Date(r.recebida_em))} (${primeiroNome(r.remetente_nome || '')})` : 'sem resposta visível',
               texto: feito.aviso2?.texto || feito.aviso1?.texto || feito.grupo?.texto,
@@ -521,9 +567,11 @@ Responda APENAS com JSON:
         ? { parecer: aberto.parecer, avaliado_ate: aberto.avaliado_ate, vend_em: aberto.vendedor_avisado_em,
             pos_em: aberto.posvenda_avisado_em, fds_em: aberto.fds_avisado_em }
         : {};
-      // o aviso de horário sai uma vez só por fim de semana em cada grupo
-      if (!st.fds_em) {
-        const fds = daObra.find((e: any) => e.fds_avisado_em && T.getTime() - new Date(e.fds_avisado_em).getTime() < 3 * 86400000);
+      // o aviso de horário sai uma vez só por folga em cada grupo (a noite de um dia útil,
+      // ou do fim do expediente de sexta às 8h de segunda); 10/12: era "3 dias"
+      const folgaT = inicioFolga(T);
+      if (folgaT && !avisadoNaFolga(st, folgaT)) {
+        const fds = daObra.find((e: any) => e.fds_avisado_em && new Date(e.fds_avisado_em) >= folgaT);
         if (fds) st.fds_em = fds.fds_avisado_em;
       }
       let out: any;

@@ -1460,6 +1460,7 @@ instância POS-VENDA da Z-API) — os clientes já falam com ela pelo nome. Em
 | 1 h útil sem resposta | aviso no privado do **vendedor** da obra (sem vendedor, vai direto ao pós-venda) |
 | 2 h úteis | aviso ao **pós-venda** (`resp_posvenda`, a Lívia) |
 | mensagem mandada no sábado, domingo ou feriado | passadas 2 h (entre 8h e 20h), a Isabela diz **no grupo** que o atendimento é de segunda a sexta e em que dia alguém retoma |
+| mensagem mandada depois das 18h de um dia útil (desde 10/12) | passadas 2 h (até as 21h), a Isabela diz **no grupo** que alguém retoma no próximo dia útil, a partir das 8h |
 
 "Hora útil" é segunda a sexta, `atendimento_hora_ini`–`atendimento_hora_fim`
 (8h–18h), fora dos `feriados` — `minutos_uteis(ini, fim)`. Mensagem de sexta
@@ -1485,6 +1486,37 @@ em 14/10, com **texto fixo** (`atendimento_fds_texto`) e chave própria
 para quem escreveu **no** fim de semana ou feriado: mensagem de sexta sem
 resposta é assunto da escada — avisar no sábado expõe que ninguém respondeu
 na sexta, e não foi isso que o Vitor pediu.
+
+**Desde 10/12 também à noite, no meio da semana** (Vitor: *"quando o cliente manda mensagem
+depois das 18 horas, no meio da semana, a mensagem automática não está caindo para ele, somente
+final de semana ... se ninguém responder ele em 2 horas, pode lançar essa mensagem no grupo,
+falando que no próximo dia ... a partir do horário das 8 horas"*;
+`migrations/2026-12-10_aviso_da_noite.sql` e `..._liga.sql`, `isabela-atendimento` v10). Ligado às
+20h30 de 10/12.
+- A mensagem mandada **depois das 18h** de um dia útil, 2 h sem resposta (`atendimento_noite_min`),
+  ganha no grupo, **até as 21h** (`atendimento_noite_hora_fim`), o texto fixo
+  `atendimento_noite_texto`: *"Recebemos sua mensagem! Nosso atendimento é de segunda a sexta, das
+  8h às 18h — amanhã (sexta-feira, 11/12), a partir das 8h, alguém da nossa equipe retoma o contato
+  com você por aqui."* Na sexta e na véspera de feriado, *"na segunda-feira (15/12)"*. Chave
+  própria: `atendimento_noite_ativo`.
+- A de sexta (ou de véspera de feriado) que passa das 21h sem resposta ganha o aviso de fim de semana
+  no dia seguinte, das 8h às 20h. Ela foi mandada fora do expediente, então o aviso não expõe que
+  ninguém respondeu no horário.
+- **Um aviso de horário por folga** em cada grupo. A folga vai das 18h de um dia útil às 8h do
+  próximo, e só conta a mensagem mandada dentro dela: a do expediente sem resposta continua com a
+  escada. Antes era "um a cada 3 dias".
+- A IA lê a conversa antes, como no fim de semana: "ok", agradecimento e o que já foi respondido não
+  ganham aviso. A mensagem que chega depois das 19h, cujas 2 h passam das 21h, não ganha aviso no meio
+  da semana: a equipe responde a partir das 8h.
+
+**Simulado antes de ligar** (o replay, que nunca envia), nas noites de 17 a 21/11, de 03 a 05/12 e de
+08 a 10/12, das 18h às 23h, e no fim de semana de 06 e 07/12: o aviso da noite teria saído **4 vezes**
+(04/12 às 20h30, 09/12 às 20h15 e às 20h45, e 10/12 às 20h15). Nas cinco noites de 17 a 21/11,
+nenhum. O de fim de semana saiu como antes. Nos 60 dias até 10/12 houve 69 noites de dia útil com
+mensagem de cliente depois das 18h; em 33 a equipe respondeu em até 2 h. **O primeiro de verdade saiu
+às 20h45 de 10/12**, para o UNI AUTO POSTO, no privado da Isabela: o Júnior tinha perguntado *"Vc enviou
+para o BHY ?"* às 18h01, depois do lembrete de leitura das 18h, e ninguém respondeu. A cópia voltou do
+WhatsApp 11 s depois, com *"amanhã (sexta-feira, 11/12), a partir das 8h"*.
 
 ⚠️ **Até 15/10 o que saía pelo número da Isabela não era gravado** — nem as
 automáticas, nem o que alguém **digitava** no WhatsApp dela —, e resposta
@@ -1745,7 +1777,8 @@ completo e eficiente, pode fazer todas as etapas. Qualquer pessoa no grupo pode 
 aprovações somente de mim e do pós-venda. Pode chamar ela como Isabela. Pode gravar mensagem no grupo"*;
 `migrations/2026-12-10_isabela_no_grupo.sql` e `..._liga.sql`, edge function `isabela-grupo` v3 e
 `webhook-whatsapp-v2` v11). **Ligada às 20h02 de 10/12.** Até então, no grupo do pós-venda, a Isabela só
-entendia os comandos de aprovação, e o resto da conversa nem era gravado.
+entendia os comandos de aprovação, e o resto da conversa nem era gravado. Na mesma noite ganhou a escada
+de modelos (v4, 20h50) e passou a aprender com a equipe (v5 e v6, 21h; abaixo).
 
 - **Quem chama:** o nome no começo (*"Isabela, como está a usina do Edilson?"*, *"Bom dia, Isabela!"*) ou
   no fim (*"..., Isabela?"*), a menção com @ (pelo telefone ou pelo LID, `config.isabela_lid`; armadilha
@@ -1782,10 +1815,34 @@ entendia os comandos de aprovação, e o resto da conversa nem era gravado.
   com a senha mascarada), cada pergunta em `isabela_conversa` (resposta, ferramentas, rodadas, tokens,
   custo, números barrados, erro) e cada proposta em `isabela_acao` (quem pediu, quem decidiu, o
   resultado).
-- **O modelo** é o mais certeiro primeiro (`isabela_grupo_modelo` = `claude-opus-5-5`, esforço `medium`;
-  Vitor: *"vamos seguir sua sugestão no ponto 4"*). Se o custo pesar, troca-se a chave por um modelo mais
-  barato, sem mexer em código. No máximo `isabela_grupo_max_dia` (80) perguntas por dia; na 81ª ela avisa
-  uma vez.
+- **Dois modelos** (Vitor, 10/12: *"que seja o mais inteligente possível ... e que gaste o mínimo de
+  crédito possível"*; `migrations/2026-12-10_isabela_escada_de_modelos.sql`, `isabela-grupo` v4). A consulta
+  vai ao Haiku 5.5 (`isabela_grupo_modelo`); a pergunta que pede análise, explicação, correção ou escrita
+  (*"por que"*, *"analisa"*, *"escreve"*, *"anota"*, *"na verdade"*, *"aprende"*... a regra `PEDE_FORTE`)
+  vai direto ao Opus 5.5 (`isabela_grupo_modelo_forte`); e quando o Haiku erra, põe número sem origem ou
+  diz que falta dado, o Opus refaz do começo (menos quando ele já propôs ação ou rascunho). O texto fixo
+  fica 1 hora no cache (`isabela_grupo_cache_ttl`). Era só o Opus de 20h02 a 20h50. **Medido às 20h37**,
+  as mesmas 14 perguntas de verdade nos três modelos, em modo simular: Haiku respondeu 14, a US$ 0,0013 por
+  pergunta e 6,5 s; Sonnet 13, US$ 0,0225 e 6,3 s; Opus 12, US$ 0,042 e 9 s (as falhas foram 429 de 42
+  pedidos ao mesmo tempo, não do modelo). Nas consultas o Haiku acertou como o Opus; errou onde é preciso
+  pensar: não achou a conversa do Heitor (4301) que explica a obra parada, e no *"anota que o problema é o
+  inversor"* propôs uma causa que não valeria (a usina está operando). As duas perguntas caem na
+  `PEDE_FORTE`. Com a escada, ~US$ 0,014 por pergunta contra US$ 0,042. No ar: a consulta do quadro foi ao
+  Haiku (4,5 s, US$ 0,0003), e o *"por que a usina do Heitor está parada?"* foi direto ao Opus (14 s, US$
+  0,038) e achou a conversa. Esforço `medium` (`isabela_grupo_esforco`). No máximo `isabela_grupo_max_dia`
+  (80) perguntas por dia; na 81ª ela avisa uma vez.
+- **Ela aprende com a equipe** (`migrations/2026-12-10_isabela_aprende.sql`, `isabela-grupo` v5 e v6).
+  Quando alguém a corrige (*"na verdade"*, *"não é assim"*) ou ensina como a Polaris trabalha (*"sempre
+  que"*, *"lembra que"*), ela responde e propõe a lição numa frase: *"Aprender, para as próximas vezes:
+  ..."* (ação `aprender`). Como as outras ações, só vale com o *sim* do Vitor ou da pós-venda, e fica em
+  **`isabela_licao`** com quem ensinou e quem confirmou. As lições ativas entram em toda pergunta seguinte,
+  num segundo bloco fixo do sistema (no cache), e os números delas valem como origem (foram confirmados
+  por gente). *"Esquecer"* (ação `esquecer`, pelo número da lição) desliga sem apagar (regra 3.6). Lição é
+  jeito de trabalhar, não dado de cliente (isso é anotação na obra); no máximo `isabela_licoes_max` (40)
+  ativas, e a repetida é recusada. Na simulação, `licoes: ['...']` testa uma lição antes de confirmá-la.
+- **O que faltou fica anotado**: quando falta uma ferramenta ou um dado no sistema para responder, ela
+  registra em **`isabela_lacuna`** e diz que anotou. É a lista do que construir a seguir. Só grava a da
+  resposta que valeu (o Haiku que diz que falta é refeito pelo Opus), e nunca na simulação.
 - **Desliga** com `isabela_grupo_ativo = 0`: o grupo continua gravado e a aprovação segue igual.
 
 **Testado antes de ligar (10/12).** No banco, num bloco que terminava em erro de propósito (nada
@@ -2045,7 +2102,8 @@ Pedidos novos do mesmo dia (Vitor):
 | `nps_avisa_nota_baixa()` (gatilho `trg_nps_nota_baixa`) | nota abaixo de 9 pelo formulário avisa a pós-venda no privado, pelo `nps-resposta` (`{avisar_nps}`); de novo só se a nota ou o comentário mudarem. Uma falha do aviso nunca derruba a resposta do cliente (02/12) |
 | `isabela_grupo_chamada(texto, ref)` · `grupo_posvenda_gravar(p)` | a mensagem chamou a Isabela? (o nome no começo ou no fim, a menção com @, ou em cima de uma resposta ou proposta dela) · grava cada mensagem do grupo do pós-venda e diz o caminho dela: `acao` (o *sim*/*não* a uma proposta), `repetida` ou `normal` (segue para a aprovação e, se chamou, para a Isabela). Só service_role (10/12) |
 | `isabela_ferramenta(nome, args, fone)` | a porta das consultas da Isabela no grupo (`isabela_t_*`, só leitura); o "Conferir agora" roda com o acesso de quem pediu. Só service_role (10/12) |
-| `isabela_acao_propor(conversa, tipo, args, fone, simular)` · `isabela_acao_decidir(proposta, decisao, fone, msg)` | a ação que a Isabela propõe, com a descrição que vai ao grupo · o *sim* ou o *não*: confere quem confirma (`aprovacao_grupo_pode`) e executa com o acesso dessa pessoa, pelas funções da tela. Só service_role (10/12) |
+| `isabela_acao_propor(conversa, tipo, args, fone, simular)` · `isabela_acao_decidir(proposta, decisao, fone, msg)` | a ação que a Isabela propõe, com a descrição que vai ao grupo · o *sim* ou o *não*: confere quem confirma (`aprovacao_grupo_pode`) e executa com o acesso dessa pessoa, pelas funções da tela. Desde a v5, também `aprender` e `esquecer` uma lição (`isabela_licao`). Só service_role (10/12) |
+| `isabela_lacuna_registrar(conversa, texto, simular)` | o que faltou para a Isabela responder (uma ferramenta ou um dado que o sistema não tem), em `isabela_lacuna`; na simulação não grava. Só service_role (10/12) |
 | `isabela_rascunho_criar(conversa, obra, texto, fone, simular)` | o rascunho de mensagem para o cliente, na régua como `aguardando` (modelo `isabela_rascunho`). Só service_role (10/12) |
 | `isabela_conversa_abrir(p)` · `isabela_conversa_fechar(p)` | abre a pergunta (trava de repetida, teto do dia e o contexto: quem pergunta, a mensagem respondida, a conversa recente do grupo, as propostas abertas) · guarda a resposta, as ferramentas, os tokens e o custo. Só service_role (10/12) |
 
@@ -2163,6 +2221,8 @@ Prefira criar parâmetro a chumbar número no código.
 | `atendimento_hora_ini` · `atendimento_hora_fim` | 8 · 18 | o horário que conta como "hora útil" |
 | `atendimento_fds_min` · `atendimento_fds_hora_ini` · `atendimento_fds_hora_fim` | 120 · 8 · 20 | espera e janela do aviso de fim de semana |
 | `atendimento_fds_texto` | texto fixo | o que a Isabela diz no grupo; `{quando}` vira "na segunda-feira (DD/MM)" |
+| `atendimento_noite_ativo` · `atendimento_noite_min` · `atendimento_noite_hora_fim` | **1** (desde 20h30 de 10/12) · 120 · 21 | o aviso da noite no meio da semana (§4): liga/desliga, os minutos sem resposta e até que hora ele sai |
+| `atendimento_noite_texto` | texto fixo | o aviso da noite; `{quando}` vira "amanhã (sexta-feira, 11/12)" ou, na sexta e na véspera de feriado, "na segunda-feira (15/12)" |
 | `atendimento_desde` | 2026-10-15T20:17:01Z | ao ligar, só olha mensagem depois disto |
 | `alerta_espera_ativo` | **0** (desde 15/10 17:17) | o "cliente esperando" antigo, substituído pela escada da Isabela |
 | `optout_ia_segura_dias` | 3 | quantos dias a régua espera depois de um recado que a IA leu como `sair`, enquanto a equipe não confirma (23/10) |
@@ -2185,7 +2245,8 @@ Prefira criar parâmetro a chumbar número no código.
 | `aprovacao_grupo_auto` · `aprovacao_grupo_postando_em` | **1** (desde 09/12) · carimbo | a lista automática das :35 (cron `aprovacao-grupo`; em 0, só o pedido de lista e o "ok todos" postam) · a trava de uma postagem por vez (vazia quando livre) |
 | `cron_vigia_ativo` · `cron_vigia_tentativas` · `cron_vigia_janela_min` | 1 · 3 · 45 | o vigia dos crons (armadilha 55): liga/desliga, tentativas no total, e até quantos minutos depois da primeira ele ainda refaz. Desligar o vigia não desliga os crons |
 | `isabela_grupo_ativo` · `isabela_grupo_gravar` | **1** (desde 20h02 de 10/12) · 1 | a Isabela responde no grupo do pós-venda a quem a chama · o grupo é gravado inteiro (`grupo_posvenda_mensagens`). Desligar a primeira não desliga a gravação nem a aprovação pelo grupo (§4) |
-| `isabela_grupo_modelo` · `isabela_grupo_esforco` · `isabela_grupo_max_dia` | `claude-opus-5-5` · `medium` · 80 | o modelo e o esforço da Isabela no grupo (o mais certeiro primeiro, decisão do Vitor; trocar por um mais barato se o custo pesar) · perguntas por dia |
+| `isabela_grupo_modelo` · `isabela_grupo_modelo_forte` · `isabela_grupo_esforco` · `isabela_grupo_max_dia` | **`claude-haiku-5-5`** (desde 20h50 de 10/12; era `claude-opus-5-5`) · `claude-opus-5-5` · `medium` · 80 | a escada de modelos da Isabela no grupo (§4): o de base responde a consulta; o forte, a análise e a escrita, e refaz o que o de base errar. Sem o forte, é um modelo só · o esforço · perguntas por dia |
+| `isabela_grupo_cache_ttl` · `isabela_licoes_max` | `1h` · 40 | quanto tempo o texto fixo (e as lições) fica no cache: `1h` ou `5m` · quantas lições ativas a Isabela guarda; passou disso, ela pede para esquecer uma |
 | `isabela_fone` · `isabela_lid` | o número da Isabela · o LID dela, gravado pela própria `isabela-grupo` (`{descobrir_lid: true}`) | para reconhecer a menção com @ no grupo (armadilha 54) |
 
 ⚠️ A `config` tem RLS: a tela só enxerga `agenda_token`, `grupo_fixos`,
@@ -4644,10 +4705,31 @@ Conferido no banco em **22/09/2026**.
          **Decidido em 07/12: feriado vale como fim de semana** (§6). A régua e os outros avisos de
          dia útil não saem em 25/12 nem em 01/01. (08/12 não é feriado em Araçatuba: Vitor, 07/12.)
 - [ ] **Isabela no grupo do pós-venda: ver o primeiro uso de verdade** (ligada às 20h02 de 10/12; §4).
-      Conferir as primeiras perguntas em `isabela_conversa` (a resposta, o custo, os números barrados,
-      o erro) e a primeira ação confirmada em `isabela_acao`. Com umas duas semanas de uso, decidir o
-      modelo pelo custo (no teste, de US$ 0,004 a US$ 0,09 por pergunta) e ensinar o que ela errar.
+      Conferir as primeiras perguntas em `isabela_conversa` (a resposta, o modelo, o custo, os números
+      barrados, o erro), a primeira ação confirmada em `isabela_acao`, a primeira lição em
+      `isabela_licao` e o que caiu em `isabela_lacuna`. Desde 20h50 de 10/12 a consulta vai ao Haiku e a
+      análise ao Opus (§4). Com uma semana de uso:
+      - ver quantas perguntas o Haiku errou (o `modelo` com "haiku>opus") e se a `PEDE_FORTE` manda ao
+        Opus o que devia;
+      - ver se o cache de 1 hora compensa. A gravação de 1 hora custa mais que a de 5 minutos e só se paga
+        quando duas perguntas do mesmo modelo caem na mesma hora; com o Opus usado pouco, pode valer
+        `isabela_grupo_cache_ttl = 5m`;
+      - montar a revisão semanal: ler as conversas da semana (correções, perguntas repetidas, números
+        barrados, lacunas) e propor no grupo até 3 lições para o *sim*, testadas antes com
+        `licoes: [...]` na simulação.
       Ela ainda não muda etapa nem datas do card, e número de um dígito não passa pela conferência.
+- [ ] **As outras funções de IA ainda usam o Haiku 4.5** (10/12). O webhook (classificar cada mensagem
+      de cliente), a triagem da escada (`config.ia_modelo`), o `nps-resposta` e o `mensagem-gerar`
+      chamam o `claude-haiku-4-5`, a US$ 1 / US$ 5 por milhão de tokens; o Haiku 5.5 custa US$ 0,10 /
+      US$ 0,50 (com o tokenizador novo, que conta ~30% mais, sai ~7 vezes mais barato). A troca não é só
+      a chave: o Haiku 5.5 pensa por padrão, e com `max_tokens` 300 a resposta sairia cortada; é preciso
+      `thinking: {type: 'disabled'}` em cada chamada e um teste de classificação nas mensagens de
+      verdade antes. São poucos dólares por mês: decisão do Vitor.
+- [ ] **Agente SDR na OpenAI: confirmar onde ele roda** (10/12). A pesquisa de 10/12 achou que a OpenAI
+      desligou a Assistants API em 26/08/2026 e o construtor de agentes (Agent Builder) em 30/11/2026.
+      A planilha "BASE ATENDIMENTOS IA" foi atualizada em 10/12 às 20h06, então o SDR continua rodando:
+      ou não dependia desses produtos, ou já foi migrado. Não temos acesso à conta da OpenAI daqui; quem
+      montou o SDR confirma. A única chave da OpenAI do nosso sistema é a da transcrição dos áudios.
 - [ ] **Feriados de Araçatuba na tabela** (07/12). O 08/12 estava como feriado por engano e foi
       desativado (§4). Falta decidir o aniversário da cidade, **02/12**, que é o feriado municipal
       nas listas do TJSP e da CETESB e não está na tabela: em 02/12/2026 a equipe trabalhou. Se for
