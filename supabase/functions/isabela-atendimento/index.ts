@@ -27,6 +27,15 @@ import { avisarEquipe } from './avisar_equipe.ts';
 //        { token, simular: true } — decide tudo, não grava nem envia
 //        { token, replay: { de, ate, passo_min, hora_ini, hora_fim } } — refaz o
 //          passado em pontos de tempo, sempre simulado (para medir antes de ligar)
+//        11/12, só no simulado e no replay: { modelo, esforco } troca o modelo da triagem;
+//          { sem_sugestao: true } não pede a sugestão (o maior modelo); e
+//          replay.comparar: [{ modelo, esforco }] faz a mesma pergunta, com a mesma
+//          conversa, a até 3 outros modelos e devolve as respostas lado a lado
+//          (comparacoes). Quem decide o caminho do replay é sempre o modelo da triagem.
+//        11/12: o pedido diz que o aviso automático de horário não responde nada (no replay de 03 a 10/12
+//          o documento que a cliente do 4312 mandou no sábado ficou sem resposta até quarta, e a
+//          triagem achava que o aviso de fim de semana tinha respondido) e que "quando chegar eu mando"
+//          ou o documento assinado a pedido da Polaris não pedem resposta.
 // Aprendizado: os casos corrigidos pela equipe (atendimento_exemplo) entram no
 // prompt como exemplo — o mesmo desenho do classificacoes_exemplo do webhook.
 //
@@ -98,6 +107,49 @@ const inteiro = (t: string) => String(t ?? '')
   .replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '');
 const corta = (t: string, n: number) => inteiro(String(t ?? '').slice(0, n));
 
+// 11/12: o modelo da triagem sai da config (ia_modelo). Os modelos da geração 5 (o Haiku 5.5
+// entre eles) pensam, e o pensamento conta dentro do max_tokens: o teto sobe para caber. O
+// esforço sai de ia_esforco (baixo, se nenhum foi dado). Sem pensar ("sem_pensar") o Haiku 5.5
+// às vezes responde à mensagem em vez de devolver o JSON ("De nada! ...": 13 de 42 no teste
+// da classificação de 11/12); pensando pouco (esforço baixo), nenhuma. A documentação da
+// Anthropic diz o mesmo: para quem vem do Haiku 4.5, baixar o esforço, não desligar o
+// pensamento. O Haiku 4.5 segue com o pedido de sempre.
+const MODELO_PADRAO = 'claude-haiku-4-5-20251001';
+const GERACAO5 = /^claude-(haiku|sonnet|opus|fable|mythos)-5/;
+// A resposta sai no formato pedido (saída estruturada, output_config.format): mesmo pensando,
+// o Haiku 5.5 respondeu uma vez à pergunta do cliente em vez de classificar ("Não era pra ser
+// 6,25?" → "Não consigo..."), e o formato fechado não deixa. Só nos modelos da geração 5.
+function pedidoIA(base: Record<string, unknown>, modelo: string, esforco = '', formato?: Record<string, unknown>): Record<string, unknown> {
+  const p: Record<string, unknown> = { ...base, model: modelo };
+  if (!GERACAO5.test(modelo)) return p;
+  const oc: Record<string, unknown> = formato ? { format: { type: 'json_schema', schema: formato } } : {};
+  // sem pensar, só se pedido de propósito ("sem_pensar") e só no Haiku 5.5
+  if (esforco === 'sem_pensar' && /^claude-haiku-5/.test(modelo)) {
+    p.thinking = { type: 'disabled' };
+  } else {
+    oc.effort = esforco && esforco !== 'sem_pensar' ? esforco : 'low';
+    p.max_tokens = Math.max(Number(base.max_tokens) || 0, 4000);
+  }
+  if (Object.keys(oc).length) p.output_config = oc;
+  return p;
+}
+const ouNulo = (t: string) => ({ anyOf: [{ type: t }, { type: 'null' }] });
+
+// o formato do parecer da triagem (o mesmo JSON que o pedido descreve)
+const FORMATO_PARECER = {
+  type: 'object',
+  properties: {
+    precisa_resposta: { type: 'boolean' },
+    ja_respondida: { type: 'boolean' },
+    a_partir_de: ouNulo('integer'),
+    resumo: { type: 'string' },
+    urgente: { type: 'boolean' },
+    motivo: { type: 'string' },
+  },
+  required: ['precisa_resposta', 'ja_respondida', 'a_partir_de', 'resumo', 'urgente', 'motivo'],
+  additionalProperties: false,
+};
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   try {
@@ -129,12 +181,19 @@ Deno.serve(async (req: Request) => {
       noiteMin: num('atendimento_noite_min', 120),
       noiteFim: num('atendimento_noite_hora_fim', 21),
       noiteTexto: C.atendimento_noite_texto || '',
-      modelo: C.ia_modelo || 'claude-haiku-4-5-20251001',
+      // no simulado e no replay, o corpo pode trocar o modelo (teste de modelo, 11/12)
+      modelo: String((simular && body.modelo) || C.ia_modelo || MODELO_PADRAO),
+      esforco: String((simular && body.esforco != null) ? body.esforco : (C.ia_esforco || '')),
       desde: C.atendimento_desde ? new Date(C.atendimento_desde) : null,
       sugestao: C.atendimento_sugestao_ativa === '1',
       // a sugestão pede mais cuidado que a triagem: modelo próprio, se configurado
-      modeloSugestao: C.atendimento_sugestao_modelo || C.ia_modelo || 'claude-haiku-4-5-20251001',
+      modeloSugestao: C.atendimento_sugestao_modelo || C.ia_modelo || MODELO_PADRAO,
     };
+
+    // teste de modelo no replay (11/12): a mesma pergunta, com a mesma conversa, a outros modelos
+    const comparar: { modelo: string; esforco?: string }[] = replay && Array.isArray(replay.comparar)
+      ? replay.comparar.filter((x: any) => x && typeof x.modelo === 'string' && x.modelo).slice(0, 3) : [];
+    const comparacoes: any[] = [];
 
     const { data: fer } = await admin.from('feriados').select('data').eq('ativo', true);
     const FER = new Set((fer || []).map((f: any) => f.data));
@@ -253,29 +312,48 @@ Deno.serve(async (req: Request) => {
       return { texto, itens };
     }
 
-    async function julgar(conversa: string) {
+    async function julgar(conversa: string, rotulo = '') {
       const sistema = `Você é a Isabela, assistente da Polaris Energia Solar (instalação de energia solar, interior de São Paulo). Você lê a conversa do grupo de WhatsApp de uma obra, entre o cliente e a equipe da Polaris, e decide se o CLIENTE está esperando uma resposta da Polaris. Linhas marcadas "(no privado)" foram no WhatsApp privado da Isabela, não no grupo: é a mesma conversa com o mesmo cliente.
 
-NÃO precisa de resposta: agradecimento, "ok", "combinado", "beleza", "claro, tranquilo", cumprimento sozinho, figurinha, reação, confirmação de algo que a Polaris pediu (inclusive mandar um dado que a Polaris pediu, como e-mail ou foto do relógio, quando a Polaris não precisa responder nada), recado informativo que não pede nada, conversa entre pessoas da família do cliente.
+NÃO precisa de resposta: agradecimento, "ok", "combinado", "beleza", "claro, tranquilo", cumprimento sozinho, figurinha, reação, confirmação de algo que a Polaris pediu (inclusive mandar um dado que a Polaris pediu, como e-mail ou foto do relógio, quando a Polaris não precisa responder nada), recado informativo que não pede nada (inclusive avisar que vai mandar algo depois, "quando chegar eu mando", que vai estar em casa ou quem vai abrir o portão), documento assinado que a Polaris mandou assinar, conversa entre pessoas da família do cliente.
 PRECISA de resposta: pergunta, pedido, reclamação, problema na usina, foto ou documento que pede análise (conta de luz, erro no inversor, papel para assinar), áudio com pedido, cobrança de retorno ("alguém?", "?").
 Foto, vídeo ou documento SEM explicação: considere que PRECISA de resposta (pode ser um problema), a não ser que a conversa mostre que foi a Polaris que pediu aquilo.
-JÁ RESPONDIDA: quando, depois da mensagem do cliente, veio uma mensagem da Polaris — de uma pessoa ou da Isabela automática, no grupo ou no privado — que responde ao que ele quer.
+JÁ RESPONDIDA: quando, depois da mensagem do cliente, veio uma mensagem da Polaris — de uma pessoa ou da Isabela automática, no grupo ou no privado — que responde ao que ele quer. O aviso automático de horário ("Recebemos sua mensagem! Nosso atendimento é de segunda a sexta...") NÃO responde nada: só diz quando alguém vai responder, e a mensagem do cliente continua esperando.
 Cada linha tem um número [n]. As marcadas com → são do cliente e vieram depois da última resposta de uma PESSOA da equipe.${exemplos}
 
 Responda APENAS com JSON:
 {"precisa_resposta": true|false, "ja_respondida": true|false, "a_partir_de": n ou null, "resumo": "o que o cliente quer, até 15 palavras", "urgente": true|false, "motivo": "até 12 palavras"}
 "a_partir_de" é o número da PRIMEIRA mensagem do cliente que ainda espera resposta (null se nenhuma).`;
+      const a = await perguntar(sistema, conversa, P.modelo, P.esforco);
+      if (comparar.length) {
+        const outros = await Promise.all(comparar.map((x) => perguntar(sistema, conversa, x.modelo, x.esforco || '')
+          .then((o) => ({ modelo: x.modelo, esforco: x.esforco || '', ...resumoParecer(o) }),
+                (e) => ({ modelo: x.modelo, esforco: x.esforco || '', erro: String(e) }))));
+        const base = { modelo: P.modelo, esforco: P.esforco, ...resumoParecer(a) };
+        const diverge = outros.some((o: any) => o.erro || o.precisa !== base.precisa || o.respondida !== base.respondida
+          || (base.precisa && !base.respondida && o.a_partir_de !== base.a_partir_de));
+        comparacoes.push({ rotulo, base, outros, ...(diverge ? { conversa } : {}) });
+      }
+      return a.p;
+    }
+
+    // a pergunta a um modelo: a triagem e o teste de modelo usam o mesmo pedido
+    async function perguntar(sistema: string, conversa: string, modelo: string, esforco: string) {
+      const t0 = Date.now();
       const r = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-api-key': C.anthropic_key, 'anthropic-version': '2023-06-01' },
-        body: JSON.stringify({ model: P.modelo, max_tokens: 300, system: inteiro(sistema), messages: [{ role: 'user', content: inteiro(conversa) }] }),
+        body: JSON.stringify(pedidoIA({ max_tokens: 300, system: inteiro(sistema), messages: [{ role: 'user', content: inteiro(conversa) }] }, modelo, esforco, FORMATO_PARECER)),
       });
       if (!r.ok) throw new Error('IA respondeu ' + r.status);
       const d = await r.json();
       const bruto = (d.content || []).filter((x: any) => x.type === 'text').map((x: any) => x.text).join('');
       const m = bruto.match(/\{[\s\S]*\}/);
-      return JSON.parse(m ? m[0] : bruto);
+      return { p: JSON.parse(m ? m[0] : bruto), ms: Date.now() - t0, uso: d.usage || null, fim: d.stop_reason || null };
     }
+    const resumoParecer = (o: any) => ({ precisa: !!o.p.precisa_resposta, respondida: !!o.p.ja_respondida,
+      a_partir_de: o.p.a_partir_de ?? null, urgente: !!o.p.urgente, resumo: o.p.resumo || '', motivo: o.p.motivo || '',
+      ms: o.ms, fim: o.fim, uso: o.uso });
 
     // ---------- a decisão (a mesma no ao vivo e no replay) ----------
     type Estado = { parecer?: any; avaliado_ate?: string; vend_em?: string; pos_em?: string; fds_em?: string; ia?: number; conversa?: string };
@@ -296,7 +374,7 @@ Responda APENAS com JSON:
         && new Date(c.ult_equipe_em) > new Date(st.parecer.avaliado_em || st.avaliado_ate || 0));
       if (!st.parecer || !st.avaliado_ate || new Date(c.ultima) > new Date(st.avaliado_ate) || equipeDepois) {
         const ctx = await montarContexto(c, T);
-        const p = await julgar(ctx.texto);
+        const p = await julgar(ctx.texto, `${ddmm(T)} ${hhmm(T)} #${c.contrato}`);
         chamadasIA++;
         p.avaliado_em = T.toISOString();
         st.conversa = ctx.texto;
@@ -330,7 +408,9 @@ Responda APENAS com JSON:
     // ---------- a sugestão de resposta (só para a equipe) ----------
     async function sugerir(c: any, st: Estado, T: Date) {
       const p = st.parecer;
-      // simulado (e o replay) sempre sugerem: é como se confere antes de ligar
+      // simulado (e o replay) sempre sugerem: é como se confere antes de ligar. No teste de
+      // modelo (sem_sugestao), não: a sugestão é o maior modelo, e não é ela que se compara
+      if (simular && body.sem_sugestao === true) return;
       if ((!P.sugestao && !simular) || !p || p.sugestao || p.sugestao_descartada) return;
       try {
         const conversa = st.conversa || (await montarContexto(c, T)).texto;
@@ -519,7 +599,8 @@ Responda APENAS com JSON:
           estados.set(chave, st);
         }
       }
-      return json({ ok: true, replay: true, de: replay.de, ate: replay.ate, chamadas_ia: chamadasIA,
+      return json({ ok: true, replay: true, de: replay.de, ate: replay.ate, modelo: P.modelo, esforco: P.esforco,
+        chamadas_ia: chamadasIA, ...(comparar.length ? { comparacoes } : {}),
         avisos: eventos.filter((e) => e.acao && !['nao_precisava', 'respondida_isabela'].includes(e.acao)).length,
         descartados_pela_ia: eventos.filter((e) => ['nao_precisava', 'respondida_isabela'].includes(e.acao)).length,
         eventos });

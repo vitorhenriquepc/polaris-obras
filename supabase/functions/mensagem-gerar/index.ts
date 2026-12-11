@@ -22,7 +22,27 @@ const inteiro = (s: string) => String(s ?? '')
 const MES = ['janeiro','fevereiro','março','abril','maio','junho',
              'julho','agosto','setembro','outubro','novembro','dezembro'];
 
-async function chamarIA(C: Record<string, string>, prompt: string) {
+// 11/12: os modelos da geração 5 (o Haiku 5.5 entre eles) pensam, e o pensamento conta
+// dentro do max_tokens: o teto sobe para caber. O esforço sai de ia_esforco (baixo, se nenhum
+// foi dado). Sem pensar ("sem_pensar") o Haiku 5.5 às vezes responde ao texto em vez de fazer
+// o pedido (visto na classificação, 11/12); a documentação da Anthropic diz para baixar o
+// esforço, não desligar o pensamento. O Haiku 4.5 segue com o pedido de sempre.
+const MODELO_PADRAO = 'claude-haiku-4-5-20251001';
+const GERACAO5 = /^claude-(haiku|sonnet|opus|fable|mythos)-5/;
+function pedidoIA(base: Record<string, unknown>, modelo: string, esforco = ''): Record<string, unknown> {
+  const p: Record<string, unknown> = { ...base, model: modelo };
+  if (!GERACAO5.test(modelo)) return p;
+  // sem pensar, só se pedido de propósito ("sem_pensar") e só no Haiku 5.5
+  if (esforco === 'sem_pensar' && /^claude-haiku-5/.test(modelo)) {
+    p.thinking = { type: 'disabled' };
+    return p;
+  }
+  p.output_config = { effort: esforco && esforco !== 'sem_pensar' ? esforco : 'low' };
+  p.max_tokens = Math.max(Number(base.max_tokens) || 0, 4000);
+  return p;
+}
+
+async function chamarIA(C: Record<string, string>, prompt: string, M: { modelo: string; esforco: string }) {
   const r = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {
@@ -30,14 +50,15 @@ async function chamarIA(C: Record<string, string>, prompt: string) {
       'x-api-key': C.anthropic_key,
       'anthropic-version': '2023-06-01',
     },
-    body: JSON.stringify({
-      model: C.ia_modelo || 'claude-haiku-4-5-20251001',
+    body: JSON.stringify(pedidoIA({
       max_tokens: 400,
       messages: [{ role: 'user', content: inteiro(prompt) }],
-    }),
+    }, M.modelo, M.esforco)),
   });
   if (!r.ok) return { erro: 'ia recusou', corpo: (await r.text()).slice(0, 300) };
   const d = await r.json();
+  // o filtro de segurança do modelo novo pode recusar: sem texto, nada vai para a fila
+  if (d?.stop_reason === 'refusal') return { erro: 'ia recusou (refusal)' };
   const texto = (d?.content || []).filter((x: any) => x.type === 'text')
     .map((x: any) => x.text).join('').trim();
   return { texto };
@@ -75,6 +96,12 @@ Deno.serve(async (req) => {
     if (!body.usina_id) return json({ erro: 'informe a usina' }, 400);
 
     const tipo = body.tipo || 'resumo_mensal';
+    // o modelo sai da config (ia_modelo); com so_gerar, o corpo pode trocá-lo (teste de modelo, 11/12)
+    const teste = body.so_gerar === true;
+    const M = {
+      modelo: String((teste && body.modelo) || C.ia_modelo || MODELO_PADRAO),
+      esforco: String((teste && body.esforco != null) ? body.esforco : (C.ia_esforco || '')),
+    };
 
     // ================= GERACAO ABAIXO DO PADRAO =================
     if (tipo === 'queda') {
@@ -113,11 +140,11 @@ REGRAS:
 
 Responda APENAS com o texto da mensagem.`;
 
-      const r = await chamarIA(C, prompt);
+      const r = await chamarIA(C, prompt, M);
       if (!r.texto) return json({ erro: r.erro || 'ia devolveu vazio', corpo: r.corpo }, 400);
       const susp = conferir(r.texto, fatos);
       const avisos = susp.length ? ['conferir numeros: ' + susp.join(', ')] : [];
-      if (body.so_gerar === true) return json({ ok: true, texto: r.texto, fatos, avisos });
+      if (body.so_gerar === true) return json({ ok: true, texto: r.texto, fatos, avisos, modelo: M.modelo });
 
       const { error } = await paraFila(admin, {
         obra_id: q.obra_id, usina_id: body.usina_id, modelo: 'geracao_baixa',
@@ -176,11 +203,11 @@ REGRAS:
 
 Responda APENAS com o texto da mensagem.`;
 
-      const r = await chamarIA(C, prompt);
+      const r = await chamarIA(C, prompt, M);
       if (!r.texto) return json({ erro: r.erro || 'ia devolveu vazio', corpo: r.corpo }, 400);
       const susp = conferir(r.texto, fatos);
       const avisos = susp.length ? ['conferir numeros: ' + susp.join(', ')] : [];
-      if (body.so_gerar === true) return json({ ok: true, texto: r.texto, fatos, avisos });
+      if (body.so_gerar === true) return json({ ok: true, texto: r.texto, fatos, avisos, modelo: M.modelo });
 
       const { error } = await paraFila(admin, {
         obra_id: m.obra_id, usina_id: body.usina_id, modelo: 'retorno_marco',
@@ -222,12 +249,16 @@ Responda APENAS com o texto da mensagem.`;
       fatos.economia_do_mes = n0(Number(ultimoMes.kwh) * tarifa);
       const dChuva = dias.filter((d: any) => d.tempo === 'chuva').length;
       if (dChuva >= 3) fatos.dias_de_chuva_no_periodo = String(dChuva);
-    } else {
+    } else if (tipo !== 'parada') {
       const R = det.resumo || {};
       fatos.periodo = 'nos ultimos 30 dias';
       fatos.kwh_do_periodo = n0(R.kwh);
       fatos.economia_do_periodo = n0(R.economia);
     }
+    // 11/12: usina parada não leva os números de geração. Sem instrução própria, ela caía na
+    // do resumo do mês e a IA escrevia boa notícia para usina parada ("nos últimos 30 dias sua
+    // usina gerou 455 kWh e te economizou R$ 362"): as 6 escritas até aqui foram assim, e
+    // nenhuma saiu (recusadas ou tiradas da fila quando a usina voltou).
 
     let exemplos = '';
     if (obra.id) {
@@ -246,6 +277,10 @@ Responda APENAS com o texto da mensagem.`;
       recorde: 'A usina bateu o melhor dia dela. Celebre de forma simples e curta.',
       wifi: 'A usina perdeu a conexao de internet e a equipe nao consegue acompanhar a geracao. '
         + 'Peca ajuda para reconectar, de forma leve e sem cobrar.',
+      parada: 'A usina parou de gerar e a equipe JA VIU. Avise o cliente de forma tranquila, sem alarmar, '
+        + 'e diga que a equipe esta verificando. Pergunte se alguem desligou o sistema ou se notou algo diferente '
+        + '(disjuntor desligado, falta de energia, obra no telhado). NAO fale de economia nem de quanto a usina '
+        + 'gerou, NAO comemore, NAO prometa prazo e NAO diga que quebrou ou tem defeito.',
     };
 
     const prompt = `Voce escreve mensagens de WhatsApp para clientes de uma empresa de energia solar do interior de Sao Paulo.
@@ -271,7 +306,7 @@ REGRAS:
 
 Responda APENAS com o texto da mensagem.`;
 
-    const r = await chamarIA(C, prompt);
+    const r = await chamarIA(C, prompt, M);
     if (!r.texto) return json({ erro: r.erro || 'ia devolveu vazio', corpo: r.corpo }, 400);
 
     const suspeitos = conferir(r.texto, fatos);
@@ -283,7 +318,7 @@ Responda APENAS com o texto da mensagem.`;
       if (outro) avisos.push(`cita ${outro} mas os dados sao de ${fatos.mes}`);
     }
 
-    if (body.so_gerar === true) return json({ ok: true, texto: r.texto, fatos, avisos });
+    if (body.so_gerar === true) return json({ ok: true, texto: r.texto, fatos, avisos, modelo: M.modelo });
 
     const { data: fila, error } = await admin.from('mensagem_aprovacao').insert({
       obra_id: obra.id || null, usina_id: body.usina_id, tipo, texto: r.texto,

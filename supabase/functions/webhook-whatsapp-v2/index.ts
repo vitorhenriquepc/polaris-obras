@@ -43,6 +43,90 @@ const mascara = (t: string) => String(t || '')
   .replace(/(senha\s*[:=]?\s*)\S+/gi, '$1***')
   .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[e-mail]');
 
+// ===== A IA que classifica (v12, 11/12) =====
+// O modelo sai da config (ia_modelo), não do código. Os modelos da geração 5 (o Haiku 5.5
+// entre eles) pensam, e o pensamento conta dentro do max_tokens: o teto sobe para caber. O
+// esforço sai de ia_esforco (baixo, se nenhum foi dado). Sem pensar ("sem_pensar") o Haiku 5.5
+// às vezes responde ao cliente em vez de classificar ("De nada! ...", "Não consigo...": 13
+// de 42 no teste de 11/12); pensando pouco (esforço baixo), nenhuma. A documentação da
+// Anthropic diz o mesmo: para quem vem do Haiku 4.5, baixar o esforço, não desligar o
+// pensamento. O Haiku 4.5 segue com o pedido de sempre.
+const MODELO_PADRAO = 'claude-haiku-4-5-20251001';
+const GERACAO5 = /^claude-(haiku|sonnet|opus|fable|mythos)-5/;
+// A resposta sai no formato pedido (saída estruturada, output_config.format): mesmo pensando,
+// o Haiku 5.5 respondeu uma vez à pergunta do cliente em vez de classificar ("Não era pra ser
+// 6,25?" → "Não consigo..."), e o formato fechado não deixa. Só nos modelos da geração 5.
+function pedidoIA(base: Record<string, unknown>, modelo: string, esforco = '', formato?: Record<string, unknown>): Record<string, unknown> {
+  const p: Record<string, unknown> = { ...base, model: modelo };
+  if (!GERACAO5.test(modelo)) return p;
+  const oc: Record<string, unknown> = formato ? { format: { type: 'json_schema', schema: formato } } : {};
+  // sem pensar, só se pedido de propósito ("sem_pensar") e só no Haiku 5.5
+  if (esforco === 'sem_pensar' && /^claude-haiku-5/.test(modelo)) {
+    p.thinking = { type: 'disabled' };
+  } else {
+    oc.effort = esforco && esforco !== 'sem_pensar' ? esforco : 'low';
+    p.max_tokens = Math.max(Number(base.max_tokens) || 0, 4000);
+  }
+  if (Object.keys(oc).length) p.output_config = oc;
+  return p;
+}
+const ouNulo = (t: string) => ({ anyOf: [{ type: t }, { type: 'null' }] });
+
+// o formato da classificação (o mesmo JSON que o texto do pedido descreve)
+const FORMATO_CLASSIFICACAO = {
+  type: 'object',
+  properties: {
+    contexto: { type: 'string', enum: ['indicacao', 'iptu', 'tecnico', 'conta', 'reclamacao', 'elogio', 'sair', 'agendamento', 'geral'] },
+    confianca: { type: 'integer' },
+    nome_indicado: ouNulo('string'),
+    telefone_indicado: ouNulo('string'),
+    resumo: { type: 'string' },
+  },
+  required: ['contexto', 'confianca', 'nome_indicado', 'telefone_indicado', 'resumo'],
+  additionalProperties: false,
+};
+
+// os exemplos que a equipe corrigiu entram no pedido (os 25 mais novos)
+async function exemplosClassificacao(admin: any): Promise<string> {
+  const { data: ex } = await admin.from('classificacoes_exemplo')
+    .select('texto,contexto').order('criado_em', { ascending: false }).limit(25);
+  return (ex || []).length
+    ? '\n\nExemplos já corrigidos pela equipe:\n' + (ex || []).map((e: any) => `"${e.texto}" → ${e.contexto}`).join('\n') : '';
+}
+
+async function classificarIA(chave: string, texto: string, modelo: string, esforco: string, bloco: string) {
+  const sistema = `Você classifica mensagens que clientes de uma empresa de energia solar (Polaris, interior de São Paulo) enviam no grupo de WhatsApp da obra.
+
+Contextos: indicacao, iptu, tecnico, conta, reclamacao, elogio, sair, agendamento, geral.
+
+- indicacao: indica alguém, menciona parente/amigo/vizinho interessado, passa contato de terceiro
+- iptu: desconto de IPTU sustentável
+- tecnico: problema no sistema, geração baixa, inversor, app, limpeza, infiltração
+- conta: dúvida sobre conta de luz, compensação, fatura
+- reclamacao: insatisfação, cobrança de retorno, ameaça de cancelamento
+- elogio: agradecimento ou elogio relevante
+- sair: pedido EXPLÍCITO para parar de receber mensagens ou sair do grupo. Avisar que vai sair de casa ("vou sair daqui a pouco", "hoje vou sair") ou pedir para continuar informado ("mantenha-me informado") NÃO é sair. Cancelar outra coisa (contrato, visita, pedido) ou dizer que vai embora também NÃO é sair
+- agendamento: remarcar, confirmar ou perguntar sobre data
+- geral: sem ação necessária
+
+No interior indicam de forma indireta ("minha irmã perguntou quanto custou o seu"). Isso é indicacao. Passar o contato da Polaris para alguém ("dei o número de vocês pra minha vizinha") também é.
+Mas citar outra pessoa não basta: só é indicacao quando alguém de fora da obra tem interesse em energia solar (orçamento, preço, instalar). Pedir para mandar algo a alguém, lembrar ou avisar alguém, dizer que alguém da casa vai ligar ou que um telefone é de outra pessoa NÃO é indicacao.${bloco}
+
+Responda APENAS com JSON:
+{"contexto":"...","confianca":0-10,"nome_indicado":null,"telefone_indicado":null,"resumo":"até 8 palavras"}`;
+  const t0 = Date.now();
+  const r = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-api-key': chave, 'anthropic-version': '2023-06-01' },
+    body: JSON.stringify(pedidoIA({ max_tokens: 300, system: sistema, messages: [{ role: 'user', content: texto }] }, modelo, esforco, FORMATO_CLASSIFICACAO)),
+  });
+  if (!r.ok) throw new Error('IA respondeu ' + r.status);
+  const d = await r.json();
+  const bruto = (d.content || []).filter((c: any) => c.type === 'text').map((c: any) => c.text).join('');
+  const p = JSON.parse(bruto.replace(/```json|```/g, '').trim());
+  return { p, ms: Date.now() - t0, uso: d.usage || null, fim: d.stop_reason || null };
+}
+
 // v7 (02/12): o PRIVADO da Isabela também entra. Telefone de obra → a mensagem vai
 // para a obra (grupo_id = o telefone) e segue o caminho de sempre, e a escada passa a
 // vê-la; telefone da equipe é ignorado; número desconhecido fica em contato_privado e
@@ -57,6 +141,11 @@ const mascara = (t: string) => String(t || '')
 // tinha vindo ao grupo. A chamada segue em segundo plano (EdgeRuntime.waitUntil).
 // v11 (10/12): o grupo do pós-venda é gravado inteiro (grupo_posvenda_mensagens) e a Isabela responde
 // a quem a chama, pela isabela-grupo; o "sim"/"não" a uma proposta dela vai direto, sem IA.
+// v12 (11/12): o modelo da classificação sai da config (ia_modelo, ia_esforco), com o pedido certo
+// para o Haiku 5.5 (esforço baixo e a resposta no formato fechado), e ?teste_ia=1 compara modelos
+// em textos de verdade, sem gravar. v15 (11/12): o pedido diz o que não é indicação (no teste, o
+// Haiku 5.5 marcou como indicação "Vou lembrar o Vagner agora" e "Pode mandar para o Pedro Henrique"), e
+// que cancelar outra coisa ou ir embora não é sair ("Isso, verifica para cancelar, por gentileza").
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   // solta a trava de mensagem repetida se a gravação falhar, para a Z-API poder
@@ -70,6 +159,52 @@ Deno.serve(async (req: Request) => {
     if (!tk || url.searchParams.get('t') !== tk.valor) return json({ error: 'Não autorizado.' }, 403);
 
     const body = await req.json().catch(() => ({}));
+
+    // ?teste_ia=1 (v12, 11/12): classifica uma lista de textos com o modelo pedido, do mesmo
+    // jeito que o ao vivo, e não grava nada. É como se compara um modelo novo com o de agora
+    // antes de trocar a config (ia_modelo). Corpo: { textos: [...], modelo?, esforco?, paralelo? }.
+    if (url.searchParams.get('teste_ia') === '1') {
+      const textos: string[] = (Array.isArray(body.textos) ? body.textos : []).slice(0, 200).map((t: any) => String(t ?? ''));
+      const { data: cf } = await admin.from('config').select('chave,valor').in('chave', ['anthropic_key', 'ia_modelo', 'ia_esforco']);
+      const K: Record<string, string> = {};
+      (cf || []).forEach((c: any) => { K[c.chave] = c.valor; });
+      if (!K.anthropic_key) return json({ erro: 'sem chave da IA' }, 500);
+      const modelo = String(body.modelo || K.ia_modelo || MODELO_PADRAO);
+      const esforco = String(body.esforco ?? K.ia_esforco ?? '');
+      const bloco = await exemplosClassificacao(admin);
+      // poucos pedidos de cada vez, de novo no limite da API (429/529) e nada começa depois de
+      // 110 s: o teste não pode disputar com as mensagens de verdade nem passar do tempo da função
+      const paralelo = Math.max(1, Math.min(6, parseInt(String(body.paralelo ?? '3'), 10) || 3));
+      const ate = Date.now() + 110000;
+      const resultados: any[] = new Array(textos.length);
+      let prox = 0;
+      const trabalhar = async () => {
+        while (prox < textos.length && Date.now() < ate) {
+          const i = prox++;
+          for (let tentativa = 1; ; tentativa++) {
+            try {
+              const r = await classificarIA(K.anthropic_key, textos[i], modelo, esforco, bloco);
+              resultados[i] = { i, contexto: r.p.contexto || 'geral', confianca: r.p.confianca ?? 0,
+                nome_indicado: r.p.nome_indicado || null, telefone_indicado: r.p.telefone_indicado || null,
+                resumo: r.p.resumo || null, ms: r.ms, fim: r.fim, uso: r.uso, tentativas: tentativa };
+              break;
+            } catch (e) {
+              const msg = String((e as Error)?.message || e);
+              if (/ (429|529)$/.test(msg) && tentativa < 6 && Date.now() < ate) {
+                await new Promise((res) => setTimeout(res, Math.min(15000, 2500 * tentativa)));
+                continue;
+              }
+              resultados[i] = { i, erro: msg.slice(0, 200), tentativas: tentativa };
+              break;
+            }
+          }
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(paralelo, textos.length) }, trabalhar));
+      for (let i = 0; i < textos.length; i++) if (!resultados[i]) resultados[i] = { i, erro: 'não deu tempo' };
+      return json({ ok: true, teste_ia: true, modelo, esforco, n: textos.length, resultados });
+    }
+
     // ?simular=1: diz o que faria com a mensagem, sem gravar, sem IA e sem mandar nada
     const simular = url.searchParams.get('simular') === '1';
     const grupo: string = String(body.phone || body.chatId || body.groupId || '');
@@ -447,43 +582,16 @@ Deno.serve(async (req: Request) => {
     if (!ehTrivial) {
       if (iaAtiva) {
         try {
-          const { data: k } = await admin.from('config').select('valor').eq('chave', 'anthropic_key').maybeSingle();
-          if (k?.valor) {
-            const { data: ex } = await admin.from('classificacoes_exemplo')
-              .select('texto,contexto').order('criado_em', { ascending: false }).limit(25);
-            const bloco = (ex || []).length
-              ? '\n\nExemplos já corrigidos pela equipe:\n' + (ex || []).map((e: any) => `"${e.texto}" → ${e.contexto}`).join('\n') : '';
-            const sistema = `Você classifica mensagens que clientes de uma empresa de energia solar (Polaris, interior de São Paulo) enviam no grupo de WhatsApp da obra.
-
-Contextos: indicacao, iptu, tecnico, conta, reclamacao, elogio, sair, agendamento, geral.
-
-- indicacao: indica alguém, menciona parente/amigo/vizinho interessado, passa contato de terceiro
-- iptu: desconto de IPTU sustentável
-- tecnico: problema no sistema, geração baixa, inversor, app, limpeza, infiltração
-- conta: dúvida sobre conta de luz, compensação, fatura
-- reclamacao: insatisfação, cobrança de retorno, ameaça de cancelamento
-- elogio: agradecimento ou elogio relevante
-- sair: pedido EXPLÍCITO para parar de receber mensagens ou sair do grupo. Avisar que vai sair de casa ("vou sair daqui a pouco", "hoje vou sair") ou pedir para continuar informado ("mantenha-me informado") NÃO é sair
-- agendamento: remarcar, confirmar ou perguntar sobre data
-- geral: sem ação necessária
-
-No interior indicam de forma indireta ("minha irmã perguntou quanto custou o seu"). Isso é indicacao.${bloco}
-
-Responda APENAS com JSON:
-{"contexto":"...","confianca":0-10,"nome_indicado":null,"telefone_indicado":null,"resumo":"até 8 palavras"}`;
-            const r = await fetch('https://api.anthropic.com/v1/messages', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', 'x-api-key': k.valor, 'anthropic-version': '2023-06-01' },
-              body: JSON.stringify({ model: 'claude-haiku-4-5-20251001', max_tokens: 300, system: sistema, messages: [{ role: 'user', content: limpo }] }),
-            });
-            if (r.ok) {
-              const d = await r.json();
-              const bruto = (d.content || []).filter((c: any) => c.type === 'text').map((c: any) => c.text).join('');
-              const p = JSON.parse(bruto.replace(/```json|```/g, '').trim());
-              contexto = p.contexto || 'geral'; confianca = p.confianca ?? 0;
-              nomeIndicado = p.nome_indicado || null; foneIndicado = p.telefone_indicado || null;
-              resumo = p.resumo || null; metodo = 'ia';
-            }
+          // a chave, o modelo e o esforço numa leitura só da config (v12)
+          const { data: cf } = await admin.from('config').select('chave,valor').in('chave', ['anthropic_key', 'ia_modelo', 'ia_esforco']);
+          const K: Record<string, string> = {};
+          (cf || []).forEach((c: any) => { K[c.chave] = c.valor; });
+          if (K.anthropic_key) {
+            const bloco = await exemplosClassificacao(admin);
+            const { p } = await classificarIA(K.anthropic_key, limpo, K.ia_modelo || MODELO_PADRAO, K.ia_esforco || '', bloco);
+            contexto = p.contexto || 'geral'; confianca = p.confianca ?? 0;
+            nomeIndicado = p.nome_indicado || null; foneIndicado = p.telefone_indicado || null;
+            resumo = p.resumo || null; metodo = 'ia';
           }
         } catch (_) { /* fallback */ }
       }

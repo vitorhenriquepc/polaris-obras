@@ -1861,6 +1861,81 @@ propósito: a nossa própria cópia no grupo do pós-venda agora é gravada). No
 403 com token errado, o código publicado é igual ao do repositório, e as 30 funções do banco são iguais
 às do arquivo (md5).
 
+### O modelo das funções de IA do dia a dia: Haiku 5.5 desde 11/12
+Pedido do Vitor em 11/12 (*"pode fazer o teste do modelo novo nas outras funções e bora colocar isso
+para rodar"*; `migrations/2026-12-11_ia_modelo_haiku_5_5.sql`). Quatro funções leem o modelo da
+`config` (`ia_modelo` e `ia_esforco`), e nenhuma outra:
+- o webhook, que classifica cada mensagem de cliente (`webhook-whatsapp-v2` v16);
+- a triagem da escada da Isabela (`isabela-atendimento` v14);
+- a leitura da nota da pesquisa de satisfação (`nps-resposta` v11);
+- os textos de usina escritos pela IA, que vão para aprovação (`mensagem-gerar` v9).
+
+A sugestão de resposta da escada (`atendimento_sugestao_modelo`) e a Isabela do grupo do pós-venda
+(`isabela_grupo_modelo`) têm modelo próprio e não mudaram. Até 11/12 o modelo estava escrito no código.
+**No ar às 11h10 de 11/12.** As quatro funções já estavam publicadas com o código novo e seguiam no
+modelo de antes; a troca foi só a `config`.
+
+- **O pedido muda com o modelo** (`pedidoIA`, igual nas quatro). No Haiku 4.5 é o de sempre. Nos
+  modelos da geração 5 o pensamento fica ligado com o esforço de `ia_esforco` (`low`), o teto sobe
+  para 4.000 tokens (o pensamento conta nele) e a resposta vem no formato fechado
+  (`output_config.format`, o JSON de cada função; o `mensagem-gerar` é texto livre). Sem pensar, o
+  Haiku 5.5 respondeu ao cliente em vez de classificar em 13 de 42 mensagens; pensando pouco, ainda
+  escapou uma (*"Não era pra ser 6,25?"* → *"Não consigo..."*), e o formato fechado resolveu.
+- **Quatro mudanças nas instruções, que valem para os dois modelos** (armadilha 59). Sem elas o
+  novo errava; no atual, nada piorou:
+  - pesquisa: um número de 0 a 10 sozinho ("10", "9!", "Dez 👏") é a nota. O novo mandava "10"
+    sozinho para a equipe conferir (10 de 16 respostas curtas); com a linha, os dois acertam 16 de 16;
+  - classificação: citar outra pessoa não basta para ser indicação, e passar o contato da Polaris
+    para alguém é. O novo marcava como indicação, com confiança de 5 a 7, *"Vou lembrar o Vagner
+    agora"*, *"Pode mandar para o Pedro Henrique"*, *"Vou pedir para o Vicente ligar"*, *"esse
+    telefone não é o da Fátima"* e *"Posso mandar o da minha irmã?"* (o e-mail). A indicação vira
+    registro e aviso ao vendedor na hora (`trg_indicacao_auto`, sem corte de confiança), e um corte
+    por confiança não resolveria: as indicações que a equipe descartou tinham 7 a 9 no modelo atual;
+  - classificação: cancelar outra coisa ou dizer que vai embora não é sair das mensagens;
+  - escada: o aviso automático de horário não responde nada; "quando chegar eu mando", "vou estar em
+    casa" e o documento assinado a pedido da Polaris não pedem resposta.
+- **O aviso de usina parada do `mensagem-gerar` comemorava a geração** (achado no teste, corrigido na
+  v9). A instrução era a do resumo do mês, com kWh e economia, e os 6 avisos de parada escritos pela
+  IA diziam coisas como *"nos últimos 30 dias sua usina gerou 455 kWh e te economizou R$ 362"*. Nenhum
+  saiu, porque todos passam pela aprovação. Hoje a parada tem instrução própria e não leva número de
+  geração.
+- **Os modos de teste não gravam nem enviam nada:**
+  - o webhook com `?teste_ia=1` e `{textos, modelo, esforco, paralelo}`;
+  - o `nps-resposta` com `{teste_ia: true, textos, ...}`;
+  - a escada no replay, com `replay.comparar: [{modelo, esforco}]` e `sem_sugestao: true`;
+  - o `mensagem-gerar` com `so_gerar` e `modelo`.
+
+  Cada um manda poucos pedidos por vez (`paralelo`, padrão 3), tenta de novo no limite da API (429 e
+  529) e para aos 110 s.
+
+**Medido em 11/12, com mensagens de verdade e as instruções novas** (nada gravado nem enviado):
+
+| teste | Haiku 4.5 | Haiku 5.5 |
+|---|---|---|
+| classificação, 24 mensagens de teste | 21 certas | 21 certas |
+| classificação, 260 mensagens reais (12/09 a 11/12): igual à etiqueta que o 4.5 deu na hora | 196 | 203 |
+| indicações: 4 reais e 4 de teste | 6 certas, nenhuma falsa | 6 certas, nenhuma falsa |
+| indicação ou saída falsa nas outras 1.386 mensagens reais | não rodado; no ar, de 16/10 a 11/12: 4 saídas falsas, com confiança de 7 a 9, e 1 indicação falsa | 1 indicação e 1 saída, as duas falsas e com confiança baixa (6 e 3): *"Ele pode assinar com o gov?"* e *"Se quiser posso reiniciar"* |
+| pesquisa: 130 respostas reais e de teste | 128 iguais às de antes da linha nova | mesma decisão do 4.5 em 128; nas 2 diferentes, avisou a equipe da dúvida das telhas e não mandou conferir "Vopo6" |
+| escada: 100 leituras em 8 dias refeitos (03 a 10/12) | pediu resposta em 22 | pediu resposta em 37 |
+| textos de usina: 3 marcos, 2 quedas e 2 paradas | bons, números certos | bons, números certos; escreveu "usinha" uma vez |
+| resposta fora do formato | 1 (*"Ok."* na pesquisa, com a instrução antiga) | nenhuma desde o formato fechado |
+| tempo médio por mensagem | ~1,0 s | ~1,2 s |
+| custo por mensagem classificada | US$ 0,0012 | US$ 0,0002 |
+
+⚠️ **A escada avisa mais com o modelo novo.** Nas 11 conversas em que só ele pediria resposta, 4 eram
+cliente esperando de verdade: o documento que a cliente do 4312 mandou no sábado, a conta de luz que a
+Polaris pediu para o comparativo (4483) e a primeira conta para analisar a compensação (4916), e a
+pergunta *"Que é isso que você tá mandando pra mim?"* do 4791, sem resposta havia 5 dias. Outras 4 não
+precisavam (*"estarei em casa à tarde"*, documento assinado a pedido da Polaris), e 3 são discutíveis.
+O atual, no replay, chegou a tomar o aviso automático de fim de semana como resposta. Na prática, é
+cerca de 1 aviso a mais por dia útil para o vendedor ou a pós-venda, e o "Não precisava" da aba Hoje
+ensina a IA (`atendimento_exemplo`).
+
+O dinheiro não é o motivo da troca: as quatro funções gastam menos de US$ 1 por mês com qualquer dos
+dois modelos. Para voltar ao modelo de antes: `update config set valor = 'claude-haiku-4-5-20251001'
+where chave = 'ia_modelo'`.
+
 ### Indicações
 `indicacoes` — nova → contatada → visita → fechada/perdida, e **descartada**
 ("não era indicação", desde 15/10).
@@ -2239,6 +2314,7 @@ Prefira criar parâmetro a chumbar número no código.
 | `usina_conferir_pedido_em` | carimbo | o último "Conferir agora" pedido pela tela; segura o segundo pedido por 2 minutos (02/12) |
 | `privado_ativo` · `privado_desconhecido_aviso` · `privado_aviso_max_dia` | 1 · 1 · 10 | o webhook lê o privado da Isabela · avisa a pós-venda de número desconhecido · no máximo esse tanto de avisos por dia (02/12) |
 | `atendimento_sugestao_ativa` · `atendimento_sugestao_modelo` | 1 · o maior modelo | a sugestão de resposta junto do aviso da escada; o modelo é separado do `ia_modelo` da triagem (02/12) |
+| `ia_modelo` · `ia_esforco` | **`claude-haiku-5-5`** (desde 11/12; era `claude-haiku-4-5-20251001`, escrito no código) · `low` | o modelo das quatro funções de IA do dia a dia (classificação, triagem da escada, nota da pesquisa e textos de usina; §4, "O modelo das funções de IA do dia a dia") · quanto ele pensa nos modelos da geração 5 (`low`, `medium`...; `sem_pensar` só para teste: sem pensar, o Haiku 5.5 responde ao cliente em vez de classificar). Para voltar: `ia_modelo` = `claude-haiku-4-5-20251001` (o esforço não pesa nele) |
 | `posvenda_grupo_id` | o grupo "Polaris - Pós venda" | o grupo interno da pós-venda (02/12). A Isabela está nele. É para onde vão os avisos que `avisos_destino` manda ao grupo |
 | `avisos_destino` | `conferencia`, `pendencias`, `vinculo` e `regua_resumo` desde 03/12; `resumo` (resumo do mês) desde a manhã de 07/12; `indicacao`, `aniversario`, `autoleitura`, `entrega`, `marcos`, `ia_aprovar`, `regua_disparo`, `tarifa`, `transcricao`, `usinas`, `escada` e `nps` desde a noite de 07/12; `optout` e `privado_desconhecido` desde 08/12 — todos `grupo` (19 tipos) | para onde vai cada aviso fixo da equipe: `grupo` (com menção), `privado` ou `ambos`. Tipo fora da lista vai no privado; grupo que falha cai no privado (`avisar_equipe.ts`) |
 | `aprovacao_grupo_ativa` · `aprovacao_grupo_pode` · `aprovacao_grupo_pausa_seg` | **1** (desde 07/12) · `resp_posvenda` e o id do Vitor · 6 | a aprovação pelo grupo do pós-venda: liga/desliga (em 0, o grupo volta a ser "grupo interno" no webhook) · quem aprova, pelo papel ou pelo id na equipe · a pausa entre as mensagens postadas (§4) |
@@ -3403,6 +3479,23 @@ número. Os dois estão calibrados: o `perf_ratio` (0,78) e o `economia_por_kwh`
     Depois disso, nenhum dia de nenhuma usina tinha o `kwh_kwp` diferente de kWh ÷ potência. A
     saúde (`usinas_saude_calc`) não sofre com isso: ela divide pela potência na hora. **Depois de
     mudar a potência de uma usina pelo banco, refaça o `kwh_kwp` dos dias dela.**
+
+59. **Modelo novo não é só trocar o nome: ele lê as mesmas instruções de outro jeito.** Em 11/12,
+    com as instruções de antes, o Haiku 5.5 errou em três pontos em que o Haiku 4.5 acertava, e
+    nenhum deles era erro de formato:
+    - sem pensar, respondeu ao cliente em vez de classificar (13 de 42 mensagens: *"De nada!
+      ..."*);
+    - pensando pouco, leu "10" sozinho, na pesquisa de satisfação, como *"mensagem isolada, sem
+      contexto de nota"* (10 de 16 respostas curtas), quando 4 das 9 notas do WhatsApp desde
+      setembro foram só "10";
+    - chamou de indicação quem só cita outra pessoa (*"Vou lembrar o Vagner agora"*), e indicação
+      vira registro e aviso ao vendedor.
+
+    O conserto foi na instrução, testada de novo nos dois modelos (§4, "O modelo das funções de IA
+    do dia a dia"). As instruções novas valem para os dois e não pioraram o atual. **Antes de trocar o
+    modelo de uma função, rode o modo de teste dela com mensagens de verdade nos dois modelos e
+    compare o que dispara (indicação, saída, nota, aviso à equipe), não a etiqueta.** E rode uma
+    parte por vez: nove testes ao mesmo tempo esbarraram no limite da API, e o resultado não valeu.
 
 ---
 
@@ -4718,13 +4811,26 @@ Conferido no banco em **22/09/2026**.
         barrados, lacunas) e propor no grupo até 3 lições para o *sim*, testadas antes com
         `licoes: [...]` na simulação.
       Ela ainda não muda etapa nem datas do card, e número de um dígito não passa pela conferência.
-- [ ] **As outras funções de IA ainda usam o Haiku 4.5** (10/12). O webhook (classificar cada mensagem
-      de cliente), a triagem da escada (`config.ia_modelo`), o `nps-resposta` e o `mensagem-gerar`
-      chamam o `claude-haiku-4-5`, a US$ 1 / US$ 5 por milhão de tokens; o Haiku 5.5 custa US$ 0,10 /
-      US$ 0,50 (com o tokenizador novo, que conta ~30% mais, sai ~7 vezes mais barato). A troca não é só
-      a chave: o Haiku 5.5 pensa por padrão, e com `max_tokens` 300 a resposta sairia cortada; é preciso
-      `thinking: {type: 'disabled'}` em cada chamada e um teste de classificação nas mensagens de
-      verdade antes. São poucos dólares por mês: decisão do Vitor.
+- [x] ~~**As outras funções de IA ainda usam o Haiku 4.5**~~ **Trocadas para o Haiku 5.5 em 11/12**
+      (Vitor: *"pode fazer o teste do modelo novo nas outras funções e bora colocar isso para rodar"*;
+      §4, "O modelo das funções de IA do dia a dia"). O que estava escrito aqui estava errado num ponto:
+      desligar o pensamento (`thinking: disabled`) fez o Haiku 5.5 responder ao cliente em vez de
+      classificar (13 de 42). O que funcionou foi pensar pouco (`ia_esforco = low`), o formato fechado e
+      quatro mudanças nas instruções (armadilha 59).
+- [ ] **Haiku 5.5: ver a primeira semana** (no ar em 11/12). Conferir:
+      - as indicações criadas pela IA (`indicacoes` com `origem = 'whatsapp'`) e os "pediu para sair?":
+        no teste, em 1.646 mensagens reais, uma indicação falsa (confiança 6) e duas saídas falsas
+        (confiança 3 e 4), contra 4 saídas e 1 indicação falsas do modelo de antes de 16/10 a 11/12;
+      - as notas da pesquisa registradas sozinhas e as mandadas para conferir;
+      - os avisos da escada que a equipe marcou "Não precisava": o novo avisa ~1 vez a mais por dia útil.
+
+      Se a saída falsa de confiança baixa incomodar, o corte é no webhook (só `sair` com confiança 5 ou
+      mais). Para voltar ao modelo de antes, uma linha na `config` (§7, `ia_modelo`).
+- [ ] **A máscara de senha deixa passar a senha do Wi-Fi.** `mascarar_credenciais` (banco) e a
+      `mascara` das funções trocam só a palavra logo depois de "senha". Em *"A senha do Wi-Fi é: XXXX"*
+      sai *"A senha \*\*\* Wi-Fi é: XXXX"*, e a senha fica gravada e vai para a IA. Visto em 11/12 no
+      replay da escada (4875, 07/12). Corrigir é mudar a regra nos dois lugares e remascarar as mensagens
+      antigas (simular antes).
 - [ ] **Agente SDR na OpenAI: confirmar onde ele roda** (10/12). A pesquisa de 10/12 achou que a OpenAI
       desligou a Assistants API em 26/08/2026 e o construtor de agentes (Agent Builder) em 30/11/2026.
       A planilha "BASE ATENDIMENTOS IA" foi atualizada em 10/12 às 20h06, então o SDR continua rodando:
