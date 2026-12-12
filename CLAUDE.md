@@ -1925,8 +1925,8 @@ agendadas às 22h21 (crons `isabela-prova` e `isabela-revisao`; a primeira sexta
 
 **Rodada 1 da prova (v7, 11/12 às 21h34):** 23 de 24, US$ 0,27 a rodada inteira. A que falhou é erro de verdade:
 nas usinas sem internet ela disse *"SOLANGE ... Cliente ainda não avisado"* e *"LUCINEI ... Avisado há 92 dias"*. A
-ferramenta `usinas_com_problema` não falava de aviso: ela repetiu a própria resposta errada das 16h24, que estava na
-conversa recente do grupo (armadilha 62). Corrigido dos dois lados: a ferramenta passou a trazer
+ferramenta `usinas_com_problema` não falava de aviso, e ela repetiu o aviso das 8h, que sai pelo número dela no grupo e
+naquele dia ainda trazia o defeito da armadilha 61 (armadilha 62). Corrigido dos dois lados: a ferramenta passou a trazer
 `aviso_ao_cliente_nesta_queda`, pela conta da lista das 8h (*"último em 09/12/2026 (2 avisos da régua)"*;
 `migrations/2026-12-11_isabela_usinas_problema_avisos.sql`), e o texto fixo diz que a conversa do grupo não é fonte de
 fato de cliente (v8). Também: a pergunta de previsão foi refeita pelo Opus (US$ 0,097) só porque o Haiku registrou a
@@ -3616,17 +3616,22 @@ número. Os dois estão calibrados: o `perf_ratio` (0,78) e o `economia_por_kwh`
     caminho novo, procure quem lê o caminho antigo para dizer que ele aconteceu. E a Isabela repete o
     que as ferramentas dizem: o erro dela quase sempre começa no dado, não no modelo.**
 
-62. **O que a Isabela escreve no grupo volta para ela como contexto, e o erro se repete.** Às 16h24 de
-    11/12 ela disse no grupo do pós-venda que a SOLANGE e o JACIR não tinham sido avisados (tinham, pela
-    régua, em 09/12). O dado foi corrigido minutos depois (armadilha 61), mas a mensagem ficou no grupo.
-    Às 21h34, na prova fixa, ela repetiu *"SOLANGE ... Cliente ainda não avisado"* respondendo outra
-    pergunta: a ferramenta que ela usou não falava de aviso, e a conversa recente do grupo, que entra junto
-    com toda pergunta, falava. A conferência dos números não pegou, porque o "92" dos dias também estava
-    na conversa, e número que está na conversa vale como origem. Corrigido em 11/12: o texto fixo diz que
-    a conversa do grupo serve para entender a pergunta e não é fonte de fato de cliente, e a ferramenta
-    `usinas_com_problema` passou a trazer os avisos (§4, "A Isabela treinável"). **Corrigir o dado não
-    corrige a mensagem errada que já está no grupo: o modelo lê as duas. Quando uma resposta dela sai
-    errada, corrija no grupo, em cima da mensagem dela.**
+62. **O que sai pelo número da Isabela no grupo volta para ela como contexto, e o erro se repete.** O aviso
+    das 8h de 11/12 (*"Bom dia! Pendências do pós-venda"*, que sai pelo número dela no grupo) disse *"avisado
+    há 92 dias"* da LUCINEI e *"cliente ainda não avisado"* da SOLANGE, do JACIR, da ENI, da SANDRA e do
+    Ismael, que tinham sido avisados pela régua em 09/12: era o defeito da armadilha 61, corrigido às 16h28.
+    Às 16h24 ela disse o mesmo respondendo à Lívia, porque leu a lista das 8h (`pendencias`) antes da
+    correção. Às 21h34, na prova fixa e com a lista já certa, repetiu *"SOLANGE ... Cliente ainda não
+    avisado"* e *"LUCINEI ... Avisado há 92 dias"*: a ferramenta que ela usou não falava de aviso, e a
+    mensagem das 8h estava na conversa recente do grupo, que entra junto com toda pergunta (as últimas 25
+    mensagens de 48 horas; as dela, só os primeiros 350 caracteres). A conferência dos números não pegou,
+    porque o "92" estava na conversa, e número que está na conversa vale como origem. Corrigido em 11/12: o
+    texto fixo diz que a conversa do grupo serve para entender a pergunta e não é fonte de fato de cliente,
+    e a ferramenta `usinas_com_problema` passou a trazer os avisos (§4, "A Isabela treinável"). ⚠️ Primeiro
+    eu disse que ela tinha copiado a própria resposta das 16h24, e estava errado: o trecho errado daquela
+    resposta fica depois dos 350 caracteres e não chega a ela. **Corrigir o dado não corrige a mensagem
+    errada que já está no grupo: o modelo lê as duas. Quando uma mensagem errada fica no grupo, corrija no
+    grupo, em cima dela.**
 
 ---
 
