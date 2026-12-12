@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { semSegredo } from './sem_segredo.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -6,8 +7,9 @@ const CORS = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
+// 12/12: a resposta passa pela semSegredo (sem_segredo.ts): o erro de rede da Z-API traz o token na URL
 function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), {
+  return new Response(semSegredo(JSON.stringify(body)), {
     status,
     headers: { ...CORS, 'Content-Type': 'application/json' },
   });

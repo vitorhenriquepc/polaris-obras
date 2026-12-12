@@ -4,6 +4,7 @@
 // que saiu errado pelo número da Isabela (armadilha 62 do CLAUDE.md): quem leu pode agir em cima do erro, e a
 // Isabela relê a conversa do grupo (as últimas 25 mensagens de 48 horas) a cada pergunta. A primeira foi a
 // correção do aviso das 8h e das respostas das 16h21 e 16h24 de 11/12.
+// v2 (12/12): a resposta passa pela semSegredo (sem_segredo.ts), como nas outras funções que falam com a Z-API.
 //
 // Corpo: { token, texto, responder_a?, simular? }
 //   * token: o cron_token da config;
@@ -16,9 +17,11 @@
 // cron: quem autoriza é o token.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { semSegredo } from './sem_segredo.ts';
 
+// 12/12: a resposta passa pela semSegredo (sem_segredo.ts): o erro de rede da Z-API traz o token na URL
 function json(b: unknown, s = 200) {
-  return new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } });
+  return new Response(semSegredo(JSON.stringify(b)), { status: s, headers: { 'Content-Type': 'application/json' } });
 }
 
 // tira a meia letra de um emoji partido (armadilha 57); a mesma regra da isabela-grupo
