@@ -1868,6 +1868,86 @@ propósito: a nossa própria cópia no grupo do pós-venda agora é gravada). No
 403 com token errado, o código publicado é igual ao do repositório, e as 30 funções do banco são iguais
 às do arquivo (md5).
 
+### A Isabela treinável, fase 1: o tempo, o glossário, a prova fixa e a revisão da semana
+Pedido do Vitor em 11/12 (*"eu quero que ela vá se autoaperfeiçoando ... um agente treinável ... com um cérebro
+interligado para as outras áreas"*, e *"ela está vinculada ao banco meteorológico nosso? ... seria importante"*;
+depois, *"Pode fazer tudo"*). A Isabela **não é retreinada**: o modelo é o mesmo. O que melhora é o que está em volta
+dele (as ferramentas, o glossário e as lições), e toda mudança passa por uma prova fixa antes de valer. A fase 1 é o
+pós-venda; obras, financeiro e comercial vêm depois, com as mesmas peças, e cliente só quando a prova mostrar acerto
+alto. No ar em 11/12: o banco das 21h às 22h20, o `isabela-grupo` v7 às 21h34 e a v8 às 22h06, e a prova e a revisão
+agendadas às 22h21 (crons `isabela-prova` e `isabela-revisao`; a primeira sexta é 18/12).
+
+- **A consulta do tempo** (ferramenta `tempo`, `isabela_t_tempo`; `migrations/2026-12-11_isabela_tempo.sql`): o sol
+  e a chuva de cada dia (`radiacao_dia`, Open-Meteo, um ponto por cidade, desde 01/06/2026, com um dia de atraso)
+  cruzados com a geração. Por cliente ou usina: dias de sol, parcialmente nublados, nublados e de chuva, a chuva em mm
+  (e o dia que mais choveu), a geração e quanto ela fez das vizinhas, usina por usina e dia a dia. Por cidade: a chuva,
+  o sol e a mediana de kWh por kWp das usinas de lá. Sem nada: a região inteira, cidade por cidade. Período: dia, mês
+  ou de/até, no máximo 93 dias; sem período, os 7 dias até ontem. Traz a bandeira de cada mês
+  (`bandeira_tarifaria`; a de dezembro a ANEEL ainda não publicou). **Não há previsão do tempo:** ela diz isso e
+  oferece os dias que passaram. Conferido em 11/12: o Gilberto em dezembro teve 114 mm em 7 dias de chuva, 3 de sol,
+  1.341 kWh e 84% das vizinhas; em 10/12, Osvaldo Cruz foi a cidade que mais choveu (22 mm). Antes dela, a pergunta
+  do tempo subia para o modelo forte e só via 7 dias.
+- **O glossário da casa** (`isabela_glossario`, `migrations/2026-12-11_isabela_glossario.sql`): 17 termos do jeito que
+  a Polaris usa (obra ativa, cliente do pós-venda, sem comunicação, sem dado, parada, % do esperado, baixa desde
+  sempre, cliente avisado, avisos automáticos de internet, aguardando aprovação, régua, hora útil, os tipos de dia, Fast
+  Track, obra cancelada, usina herdada e venda anterior, tempo e previsão), confirmados pelo Vitor, para revisar em
+  11/03/2027. Entra no segundo bloco fixo do texto dela, no cache, junto com as lições, e os números dele valem como
+  origem. Termo novo é linha na tabela (só service_role; a tela ainda não edita).
+- **A prova fixa** (`isabela_prova`; `migrations/2026-12-11_isabela_prova_e_revisao.sql`): 24 perguntas de verdade
+  (do uso de 10 e 11/12), cada uma com o que a resposta tem de ter, conferido **no banco na hora**, porque os dados
+  mudam todo dia: os nomes ou números que tem de trazer (`esperado_sql`, com um mínimo em %), as ferramentas que tem de
+  consultar, o que tem de dizer e o que não pode dizer (expressões regulares sem acento), se tem de propor uma ação ou
+  escrever o rascunho, e avisos de modelo caro e de demora. Roda pelo `isabela-grupo` com `{prova: {...}}`: cada
+  pergunta em modo simular (nada vai ao grupo), cerca de 1 minuto por chamada, e a chamada seguinte continua a mesma
+  rodada (`isabela_prova_rodada`, `isabela_prova_resultado`). Toda sexta das 15h às 15h55 (cron `isabela-prova`) e à
+  mão antes de qualquer mudança no texto dela, nas ferramentas ou no modelo. Uma lição em teste:
+  `{prova: {licoes: ['...']}}`. Pergunta ruim sai desligada (`ativa = false`), não apagada, e deixa de contar.
+  ⚠️ **A conferência por expressão regular reprovou a resposta que corrigia o erro** (*"não aparecem mais como 'sem
+  gerar'"*). As regras de "não pode dizer" exigem a afirmação ("está", "segue"...) e recusam o "não" logo antes, com
+  começo de palavra (`\m`: sem ele, o "tao" de "estao" casava sozinho). Regra nova se testa com a resposta certa, com o
+  erro e com o erro negado (`migrations/2026-12-11_isabela_prova_ajustes.sql`).
+- **A revisão da semana** (`isabela-grupo` com `{revisao: {...}}`, cron `isabela-revisao`, sexta às 16h05): o modelo
+  forte lê `isabela_revisao_dados` (as perguntas de verdade da semana, os sinais de problema, as lacunas, as ações, as
+  lições, o glossário e a prova das 15h) e escreve o resumo, até 3 lições e o que construir. Cada lição é testada na
+  pergunta de onde saiu (a mesma pergunta, hoje, com a lição). Vão ao grupo o resumo e uma mensagem por lição; o *sim*
+  do Vitor ou da pós-venda em cima dela a confirma em até 72 horas (`expira_horas` do `isabela_conversa_fechar`), como
+  as outras ações. Sem pergunta na semana e com a prova sem falha, não posta. Uma de verdade a cada 20 horas, para o
+  vigia dos crons não postar duas vezes (armadilha 55). Cada revisão fica em `isabela_revisao`. Os sinais: erro, número
+  barrado, subiu para o modelo forte, faltou dado, a mesma pessoa perguntou de novo em 10 minutos, e alguém da equipe
+  comentou ou corrigiu em até 30 minutos (em cima da resposta dela, ou com "na verdade", "errado", "já foi avisado"...).
+  ⚠️ **Erro que ninguém aponta no grupo não vira sinal.** Os dois erros das 16h21 e 16h24 de 11/12 só apareceram porque
+  o Vitor me contou; a prova pegou um deles. **Simulada em 11/12:** 2 perguntas de verdade na semana, nenhum sinal, a
+  prova citada (23 de 24, com a falha explicada), nenhuma lição (certo: não houve erro no jeito de responder), US$ 0,035
+  e 14 s. Ela repetiu o título e prometeu "vou conferir"; a v8 pede que não.
+- Desliga sem mexer no agendamento: `isabela_prova_semanal_ativa = 0` e `isabela_revisao_ativa = 0`. Feriado vale como
+  fim de semana: em 25/12 e 01/01, que caem numa sexta, nada roda. A proposta vencida passou a dizer *"Essa proposta
+  expirou (passou do prazo para o sim)"*; antes dizia "passou de 2 horas", o que não vale para a lição da revisão.
+
+**Rodada 1 da prova (v7, 11/12 às 21h34):** 23 de 24, US$ 0,27 a rodada inteira. A que falhou é erro de verdade:
+nas usinas sem internet ela disse *"SOLANGE ... Cliente ainda não avisado"* e *"LUCINEI ... Avisado há 92 dias"*. A
+ferramenta `usinas_com_problema` não falava de aviso: ela repetiu a própria resposta errada das 16h24, que estava na
+conversa recente do grupo (armadilha 62). Corrigido dos dois lados: a ferramenta passou a trazer
+`aviso_ao_cliente_nesta_queda`, pela conta da lista das 8h (*"último em 09/12/2026 (2 avisos da régua)"*;
+`migrations/2026-12-11_isabela_usinas_problema_avisos.sql`), e o texto fixo diz que a conversa do grupo não é fonte de
+fato de cliente (v8). Também: a pergunta de previsão foi refeita pelo Opus (US$ 0,097) só porque o Haiku registrou a
+lacuna "previsão do tempo"; a v8 diz que previsão não é lacuna. E a pergunta "qual a agenda da semana?" saiu: numa
+sexta à noite ela entendeu a semana que vem e ofereceu o resto do dia, o que é razoável
+(`migrations/2026-12-11_isabela_prova_pergunta_agenda.sql`).
+**Rodada 2 (v8, 11/12 às 22h06):** 23 de 24, US$ 0,25. A previsão do tempo saiu pelo Haiku (US$ 0,001, contra US$ 0,097
+na rodada 1), sem registrar lacuna. As caras são as que vão direto ao Opus: *"anota na obra do Gilberto..."* (US$ 0,11;
+na rodada 1, US$ 0,03: o texto fixo mudou na v8 e o cache foi regravado) e *"escreve uma mensagem para o Gilberto..."*
+(US$ 0,07). *"Quanto custa o plano completo para 20 placas?"* sobe para o Opus nas duas rodadas (US$ 0,03), com razão:
+não há ferramenta de planos. Duas perguntas da própria prova estavam ruins e foram trocadas:
+- *"o Edilson já recebeu o resumo de novembro?"*: há três Edilson no cadastro, e ela perguntou qual deles, que é o que a
+  regra 4 do texto fixo manda. Entrou a mesma pergunta com o sobrenome;
+- a nova reprovou com a resposta certa (*"Não. O resumo de novembro dele não saiu ... foi recusado no grupo e pulado da
+  régua"*), porque a conferência exigia o sobrenome na resposta. Saiu a exigência e entrou a recusa de perguntar qual
+  dos Edilson. Testado num bloco que termina em erro (nada gravado): a resposta da rodada passa, e *"Sim, saiu em
+  10/12"* e *"Qual dos três Edilson?"* reprovam.
+
+Ficam 24 perguntas ligadas. **Na prova, a falha pode ser da pergunta:** antes de mexer na Isabela por causa de uma
+reprovação, leia a resposta.
+
 ### O modelo das funções de IA do dia a dia: Haiku 5.5 desde 11/12
 Pedido do Vitor em 11/12 (*"pode fazer o teste do modelo novo nas outras funções e bora colocar isso
 para rodar"*; `migrations/2026-12-11_ia_modelo_haiku_5_5.sql`). Quatro funções leem o modelo da
@@ -2189,7 +2269,10 @@ Pedidos novos do mesmo dia (Vitor):
 | `isabela_acao_propor(conversa, tipo, args, fone, simular)` · `isabela_acao_decidir(proposta, decisao, fone, msg)` | a ação que a Isabela propõe, com a descrição que vai ao grupo · o *sim* ou o *não*: confere quem confirma (`aprovacao_grupo_pode`) e executa com o acesso dessa pessoa, pelas funções da tela. Desde a v5, também `aprender` e `esquecer` uma lição (`isabela_licao`). Só service_role (10/12) |
 | `isabela_lacuna_registrar(conversa, texto, simular)` | o que faltou para a Isabela responder (uma ferramenta ou um dado que o sistema não tem), em `isabela_lacuna`; na simulação não grava. Só service_role (10/12) |
 | `isabela_rascunho_criar(conversa, obra, texto, fone, simular)` | o rascunho de mensagem para o cliente, na régua como `aguardando` (modelo `isabela_rascunho`). Só service_role (10/12) |
-| `isabela_conversa_abrir(p)` · `isabela_conversa_fechar(p)` | abre a pergunta (trava de repetida, teto do dia e o contexto: quem pergunta, a mensagem respondida, a conversa recente do grupo, as propostas abertas) · guarda a resposta, as ferramentas, os tokens e o custo. Só service_role (10/12) |
+| `isabela_conversa_abrir(p)` · `isabela_conversa_fechar(p)` | abre a pergunta (trava de repetida, teto do dia e o contexto: quem pergunta, a mensagem respondida, a conversa recente do grupo, as propostas abertas) · guarda a resposta, as ferramentas, os tokens e o custo. Desde 11/12 aceita `expira_horas` (padrão 2, a lição da revisão vale 72). Só service_role (10/12) |
+| `isabela_t_tempo(a)` · `isabela_sem_acento(texto)` | a consulta do tempo da Isabela (ferramenta `tempo`): sol, chuva e geração por cliente, usina, cidade ou região, num período de até 93 dias, com a bandeira; sem previsão · o texto sem acento e em minúsculas, para comparar nomes. Só service_role (11/12) |
+| `isabela_prova_iniciar(p)` · `isabela_prova_semanal()` · `isabela_prova_pendentes(rodada, ids)` · `isabela_prova_registrar(p)` · `isabela_prova_fechar(rodada)` · `isabela_prova_resumo(rodada)` | a prova fixa da Isabela: abre a rodada (a de sexta continua a do dia), lista o que falta com o telefone de quem pergunta, confere cada resposta no banco na hora (o esperado, as regras, as ferramentas, a ação, o rascunho) e fecha com o resumo; só as perguntas ligadas contam. Só service_role (11/12) |
+| `isabela_revisao_dados(de, ate)` · `isabela_revisao_licao_abrir(texto)` | a semana da Isabela para a revisão: as perguntas de verdade, os sinais de problema (com o que a equipe escreveu depois), as lacunas, as ações, as lições, o glossário e a última prova · a conversa de cada lição proposta, para o *sim* em cima dela confirmar só ela. Só service_role (11/12) |
 
 ---
 
@@ -2213,7 +2296,8 @@ Pedidos novos do mesmo dia (Vitor):
 **às :35, das 9h35 às 16h35: a lista de aprovação no grupo do pós-venda** (`aprovacao-grupo`, dia útil; só o que ainda não foi mostrado no grupo; §4, "Aprovar pelo grupo do pós-venda") ·
 dia 2 fechamento · dia 5 resumo mensal da IA (desligado desde 02/12) · dia 6 marcos · dia 10 lembrete de
 tarifa · domingo 11h30 limpa órfãos ·
-**a qualquer hora, quando alguém a chama: a Isabela responde no grupo do pós-venda** (`isabela-grupo`, pelo webhook; §4, "Isabela no grupo do pós-venda")
+**a qualquer hora, quando alguém a chama: a Isabela responde no grupo do pós-venda** (`isabela-grupo`, pelo webhook; §4, "Isabela no grupo do pós-venda") ·
+**sexta, das 15h às 15h55: a prova fixa da Isabela; sexta às 16h05: a revisão da semana no grupo do pós-venda** (`isabela-prova` e `isabela-revisao`, dia útil; §4, "A Isabela treinável")
 
 Desde 03/12 a conferência das 7h30, as pendências das 8h, o aviso das 10h40 e a régua das 11h
 vão ao **grupo do pós-venda**, com menção à Lívia (`config.avisos_destino`, §4 "Quem recebe o
@@ -2333,6 +2417,7 @@ Prefira criar parâmetro a chumbar número no código.
 | `isabela_grupo_modelo` · `isabela_grupo_modelo_forte` · `isabela_grupo_esforco` · `isabela_grupo_max_dia` | **`claude-haiku-5-5`** (desde 20h50 de 10/12; era `claude-opus-5-5`) · `claude-opus-5-5` · `medium` · 80 | a escada de modelos da Isabela no grupo (§4): o de base responde a consulta; o forte, a análise e a escrita, e refaz o que o de base errar. Sem o forte, é um modelo só · o esforço · perguntas por dia |
 | `isabela_grupo_cache_ttl` · `isabela_licoes_max` | `1h` · 40 | quanto tempo o texto fixo (e as lições) fica no cache: `1h` ou `5m` · quantas lições ativas a Isabela guarda; passou disso, ela pede para esquecer uma |
 | `isabela_fone` · `isabela_lid` | o número da Isabela · o LID dela, gravado pela própria `isabela-grupo` (`{descobrir_lid: true}`) | para reconhecer a menção com @ no grupo (armadilha 54) |
+| `isabela_prova_semanal_ativa` · `isabela_revisao_ativa` | **1** · **1** (desde 11/12) | a prova fixa de sexta às 15h e a revisão da semana às 16h05 (§4, "A Isabela treinável"). Em 0, o agendamento roda e não faz nada |
 | `isabela_grupo_continua_min` | 10 (desde 11/12) | por quantos minutos depois de falar com a Isabela a pergunta solta da mesma pessoa ainda é para ela (`isabela_grupo_continua`). Em 0, só o nome, o @ e a resposta em cima de uma mensagem dela a chamam |
 
 ⚠️ A `config` tem RLS: a tela só enxerga `agenda_token`, `grupo_fixos`,
@@ -3530,6 +3615,18 @@ número. Os dois estão calibrados: o `perf_ratio` (0,78) e o `economia_por_kwh`
     11/12 (§5, `pendencias_posvenda` e `usinas_saude`). **Quando um evento passa a acontecer por um
     caminho novo, procure quem lê o caminho antigo para dizer que ele aconteceu. E a Isabela repete o
     que as ferramentas dizem: o erro dela quase sempre começa no dado, não no modelo.**
+
+62. **O que a Isabela escreve no grupo volta para ela como contexto, e o erro se repete.** Às 16h24 de
+    11/12 ela disse no grupo do pós-venda que a SOLANGE e o JACIR não tinham sido avisados (tinham, pela
+    régua, em 09/12). O dado foi corrigido minutos depois (armadilha 61), mas a mensagem ficou no grupo.
+    Às 21h34, na prova fixa, ela repetiu *"SOLANGE ... Cliente ainda não avisado"* respondendo outra
+    pergunta: a ferramenta que ela usou não falava de aviso, e a conversa recente do grupo, que entra junto
+    com toda pergunta, falava. A conferência dos números não pegou, porque o "92" dos dias também estava
+    na conversa, e número que está na conversa vale como origem. Corrigido em 11/12: o texto fixo diz que
+    a conversa do grupo serve para entender a pergunta e não é fonte de fato de cliente, e a ferramenta
+    `usinas_com_problema` passou a trazer os avisos (§4, "A Isabela treinável"). **Corrigir o dado não
+    corrige a mensagem errada que já está no grupo: o modelo lê as duas. Quando uma resposta dela sai
+    errada, corrija no grupo, em cima da mensagem dela.**
 
 ---
 
@@ -4864,12 +4961,24 @@ Conferido no banco em **22/09/2026**.
       quem a gente ainda não avisou?"*) foi refeita pelo Opus, porque o Haiku pôs um número sem origem, e
       levou 57 s e US$ 0,22. A de uma coisa só (*"a Lucinei e a Solange já foram avisadas?"*) saiu pelo
       Haiku, por US$ 0,002.
-      ⚠️ **Falta um ajuste, que não foi aplicado (a gravação foi recusada em 11/12):** as ferramentas
-      "usina" e "regua" (por obra) mostram a aprovação `aguardando` de aviso que já saiu da fila
-      (`status = 'pulado'`). Por isso ela disse que os avisos de 03/11 (LUCINEI, 781) e 05/11 (SOLANGE, 819)
-      estavam "aguardando aprovação". A correção é mostrar a aprovação `aguardando` só com a mensagem ainda
-      na fila (`pendente`) e, na "usina", o `bloqueio_motivo` de quem saiu da fila ou foi cancelado. Foi
-      testada sem gravar.
+      ~~**Falta um ajuste**~~ **Aplicado às 20h49 de 11/12** (Vitor: *"Pode fazer tudo"*;
+      `migrations/2026-12-11_isabela_aviso_pulado_nao_espera.sql`): as ferramentas "usina" e "regua" (por
+      obra) mostravam a aprovação `aguardando` de aviso que já tinha saído da fila (`status = 'pulado'`), e
+      ela disse que os avisos de 03/11 (LUCINEI, 781) e 05/11 (SOLANGE, 819) estavam "aguardando aprovação".
+      Hoje a aprovação `aguardando` só aparece com a mensagem ainda na fila (`pendente`), e a "usina" diz o
+      motivo de quem saiu da fila ou foi cancelado.
+- [ ] **Isabela treinável, fase 1: ver a primeira sexta** (§4, "A Isabela treinável"; no ar em 11/12). Em 18/12, a
+      prova das 15h (`isabela_prova_rodada` com motivo `semanal`: quantas passaram, quanto custou, se alguma reprovou
+      por defeito da pergunta) e a primeira revisão de verdade às 16h05 (`isabela_revisao`; o resumo e as lições no
+      grupo do pós-venda, e se alguém confirmou com o *sim*). Em 25/12 e 01/01, que são sexta e feriado, nada roda.
+      Com uma semana de pouco uso (2 perguntas de verdade até 11/12), a revisão pode sair sem lição nenhuma, e isso é
+      o certo. Ficam para depois:
+      - o glossário não tem tela: termo novo ou mudado é linha em `isabela_glossario` (só service_role), e ele vence
+        em 11/03/2027 (`revisar_em`);
+      - erro que ninguém aponta no grupo não vira sinal da revisão: corrija a Isabela no grupo, em cima da mensagem
+        dela (armadilha 62);
+      - as fases 2 a 4 (obras, financeiro e comercial, e um dia o cliente) esperam decisão do Vitor, com as mesmas
+        peças: ferramentas de leitura, glossário, prova fixa e revisão.
 - [x] ~~**As outras funções de IA ainda usam o Haiku 4.5**~~ **Trocadas para o Haiku 5.5 em 11/12**
       (Vitor: *"pode fazer o teste do modelo novo nas outras funções e bora colocar isso para rodar"*;
       §4, "O modelo das funções de IA do dia a dia"). O que estava escrito aqui estava errado num ponto:
