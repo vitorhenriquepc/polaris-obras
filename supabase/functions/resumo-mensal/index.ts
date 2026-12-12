@@ -1,5 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { avisarEquipe } from './avisar_equipe.ts';
+import { avisarEquipe, semSegredo } from './avisar_equipe.ts';
 
 // Resumo do mês do cliente modelo (config.resumo_mensal_obras) e, desde 02/12, de todo
 // cliente do pós-venda com usina (config.resumo_mensal_todos = 1; Vitor: "pode estender
@@ -32,8 +32,9 @@ import { avisarEquipe } from './avisar_equipe.ts';
 // menos que venha {forcar_hora:true}. O disparo das 17h não pega este modelo
 // (regua_modelos.envio_proprio). {simular:true} não grava, não envia, não avisa.
 
+// 12/12: a resposta passa pela semSegredo (avisar_equipe.ts): o erro de rede da Z-API traz o token na URL
 function json(b: unknown, s = 200) {
-  return new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } });
+  return new Response(semSegredo(JSON.stringify(b)), { status: s, headers: { 'Content-Type': 'application/json' } });
 }
 
 const NOMES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto',

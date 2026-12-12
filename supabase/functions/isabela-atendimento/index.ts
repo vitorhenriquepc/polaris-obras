@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { avisarEquipe } from './avisar_equipe.ts';
+import { avisarEquipe, semSegredo } from './avisar_equipe.ts';
 
 // Isabela — escada de atendimento nos grupos de cliente (Vitor, 14/10).
 //
@@ -39,6 +39,16 @@ import { avisarEquipe } from './avisar_equipe.ts';
 //        11/12 (v15): a máscara de senha é a regra do banco (mascarar_credenciais). A de antes
 //          escondia só a palavra seguinte a "senha": em "A senha do Wi-Fi é: X" escondia o "do", e
 //          a senha ia para a IA (visto no replay, 4875).
+//        12/12 (v16; Vitor: "Sim"): a leitura que falha (a IA recusa, a API cai, a conversa não
+//          carrega) vira um episódio em atendimento_falha_ia. Falhando por mais de
+//          atendimento_falha_ia_min (45) minutos, a pós-venda recebe no grupo, no expediente, uma
+//          vez por episódio a cada 24 h, "Não consigo ler a conversa de um grupo" (armadilha 57: em
+//          08/12 o grupo do 4483 ficou sem leitura das 8h às 11h15, e ninguém soube). O episódio
+//          fecha quando a IA volta a ler o grupo ou quando a obra sai da lista (a equipe respondeu).
+//          No simulado nada grava e nada sai: a resposta traz falhas_ia, com o texto que iria.
+//          Só no simulado: { simular_falha_ia: [contratos], falha_min } força a falha nesses
+//          contratos e troca os 45 minutos, para ver o aviso antes de ele acontecer.
+//          E a resposta passa pela semSegredo (avisar_equipe.ts), como nas outras 17 funções.
 // Aprendizado: os casos corrigidos pela equipe (atendimento_exemplo) entram no
 // prompt como exemplo — o mesmo desenho do classificacoes_exemplo do webhook.
 //
@@ -59,8 +69,9 @@ const CORS = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
+// 12/12: a resposta passa pela semSegredo (avisar_equipe.ts): o erro de rede da Z-API traz o token na URL
 function json(b: unknown, s = 200) {
-  return new Response(JSON.stringify(b), { status: s, headers: { ...CORS, 'Content-Type': 'application/json' } });
+  return new Response(semSegredo(JSON.stringify(b)), { status: s, headers: { ...CORS, 'Content-Type': 'application/json' } });
 }
 
 // Brasília: UTC-3, sem horário de verão desde 2019
@@ -229,6 +240,8 @@ Deno.serve(async (req: Request) => {
       sugestao: C.atendimento_sugestao_ativa === '1',
       // a sugestão pede mais cuidado que a triagem: modelo próprio, se configurado
       modeloSugestao: C.atendimento_sugestao_modelo || C.ia_modelo || MODELO_PADRAO,
+      // 12/12: o aviso de "não consigo ler a conversa de um grupo" (atendimento_falha_ia)
+      falhaAviso: C.atendimento_falha_ia_aviso !== '0',
     };
 
     // teste de modelo no replay (11/12): a mesma pergunta, com a mesma conversa, a outros modelos
@@ -658,6 +671,39 @@ Responda APENAS com JSON:
     const naLista = new Set(((cands || []) as any[]).map((c) => c.obra_id));
     const resumo: any = { candidatos: (cands || []).length, fechadas: [], avisos: [], descartadas: [] };
 
+    // 12/12: a leitura que falha neste grupo (armadilha 57). O episódio fica em atendimento_falha_ia, e
+    // o aviso à pós-venda sai no expediente, quando a falha passa de atendimento_falha_ia_min minutos,
+    // uma vez por episódio a cada 24 h. Fecha quando a IA volta a ler o grupo ou a obra sai da lista.
+    const { data: fa } = await admin.from('atendimento_falha_ia').select('obra_id').is('voltou_em', null);
+    const falhaAberta = new Set(((fa || []) as any[]).map((f) => f.obra_id));
+    const saiuDaLista = [...falhaAberta].filter((o) => !naLista.has(o));
+    const voltaram: string[] = [];
+    const falhas: any[] = [];
+    const forcarFalha = simular && Array.isArray(body.simular_falha_ia) ? body.simular_falha_ia.map(String) : [];
+    async function falhaIA(c: any, erro: string) {
+      const item: any = { contrato: c.contrato, cliente: nomeCliente(c.cliente) };
+      const { data: f, error } = await admin.rpc('atendimento_falha_ia_registrar', {
+        p_obra: c.obra_id, p_grupo: c.grupo || null, p_erro: erro, p_simular: simular,
+        p_min: simular && body.falha_min != null ? Number(body.falha_min) : null,
+      });
+      if (error) return { ...item, erro_registro: error.message };
+      item.desde = f?.desde; item.minutos = f?.minutos; item.vezes = f?.vezes;
+      if (!f?.avisar) return item;
+      if (!P.falhaAviso) return { ...item, aviso: 'desligado' };
+      if (!expediente(T)) return { ...item, aviso: 'fora do expediente' };
+      if (!posvenda) return { ...item, aviso: 'ninguém na pós-venda' };
+      const texto = '⚠️ *Não consigo ler a conversa de um grupo*\n\n'
+        + `*${nomeCliente(c.cliente)}*${c.contrato ? ' (' + c.contrato + ')' : ''}: desde ${quando(new Date(f.desde), T)} `
+        + 'a IA não consegue ler a conversa, então não sei se tem cliente esperando resposta lá. '
+        + 'Confiram o grupo à mão.\n\n'
+        + 'Eu tento de novo a cada 15 minutos e sigo sozinha quando der certo.\n'
+        + `_Erro: ${erro.slice(0, 80)}_\n\n— Isabela ☀️`;
+      if (simular) return { ...item, aviso: 'simulado', texto };
+      const r = await avisarEquipe({ C, tipo: 'escada', texto, privado: com55(posvenda.telefone) });
+      if (r.ok) await admin.rpc('atendimento_falha_ia_avisada', { p_id: f.id });
+      return { ...item, aviso: r.ok ? 'enviado' : 'não saiu', canais: r.canais };
+    }
+
     // espera aberta que saiu da lista: alguém da equipe respondeu no grupo
     for (const e of abertos) {
       if (naLista.has(e.obra_id)) continue;
@@ -697,7 +743,18 @@ Responda APENAS com JSON:
         if (fds) st.fds_em = fds.fds_avisado_em;
       }
       let out: any;
-      try { out = await decidir(c, T, st); } catch (err) { resumo.avisos.push({ contrato: c.contrato, erro: String(err) }); continue; }
+      const n0 = chamadasIA;
+      try {
+        if (forcarFalha.includes(String(c.contrato))) throw new Error('teste: falha simulada da leitura');
+        out = await decidir(c, T, st);
+      } catch (err) {
+        const erro = semSegredo(err).slice(0, 200);
+        resumo.avisos.push({ contrato: c.contrato, erro });
+        // a leitura não chegou ao fim: conta como falha da IA neste grupo (o erro depois de ler é outra coisa)
+        if (chamadasIA === n0) falhas.push(await falhaIA(c, erro));
+        continue;
+      }
+      if (chamadasIA > n0 && falhaAberta.has(c.obra_id)) voltaram.push(c.obra_id);
       if (!out) continue;
       const feito = out.fechar ? null : await agir(c, T, st, out);
       const linha: any = {
@@ -718,6 +775,12 @@ Responda APENAS com JSON:
         else await admin.from('atendimento_espera').insert(linha);
       }
     }
+    if (!simular) {
+      if (voltaram.length) await admin.rpc('atendimento_falha_ia_voltou', { p_obras: voltaram, p_como: 'leu' });
+      if (saiuDaLista.length) await admin.rpc('atendimento_falha_ia_voltou', { p_obras: saiuDaLista, p_como: 'saiu_da_lista' });
+    }
+    if (falhas.length) resumo.falhas_ia = falhas;
+    if (voltaram.length || saiuDaLista.length) resumo.falhas_ia_fechadas = { leu: voltaram.length, saiu_da_lista: saiuDaLista.length };
     return json({ ok: true, simular, chamadas_ia: chamadasIA, ...resumo });
   } catch (err) {
     return json({ erro: 'Erro interno: ' + (err as Error).message }, 500);

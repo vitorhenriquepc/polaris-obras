@@ -1,5 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { avisarEquipe } from './avisar_equipe.ts';
+import { avisarEquipe, semSegredo } from './avisar_equipe.ts';
 
 // 11/12: o pedido diz que o número sozinho é a nota. Pensando pouco, o Haiku 5.5 lia "10" sozinho
 // como "mensagem isolada, sem contexto de nota" e mandava para a equipe conferir (10 de 16 respostas
@@ -23,8 +23,9 @@ tipo: "elogio" (satisfeito, sem ressalva) | "misto" (satisfeito mas com ressalva
 Responda APENAS com JSON, sem markdown:
 {"tem_nota":true/false,"nota":0-10 ou null,"tipo":"...","reclamacao":"..." ou null,"resumo":"até 8 palavras","confianca":0-10}`;
 
+// 12/12: a resposta passa pela semSegredo (avisar_equipe.ts): o erro de rede da Z-API traz o token na URL
 function json(b: unknown, s = 200) {
-  return new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } });
+  return new Response(semSegredo(JSON.stringify(b)), { status: s, headers: { 'Content-Type': 'application/json' } });
 }
 
 // 11/12: o modelo sai da config (ia_modelo), não do código. Os modelos da geração 5 (o Haiku

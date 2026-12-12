@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { avisarEquipe } from './avisar_equipe.ts';
+import { avisarEquipe, semSegredo } from './avisar_equipe.ts';
 
 // Lembrete de autoleitura.
 //
@@ -29,8 +29,9 @@ const CORS = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
+// 12/12: a resposta passa pela semSegredo (avisar_equipe.ts): o erro de rede da Z-API traz o token na URL
 function json(b: unknown, s = 200) {
-  return new Response(JSON.stringify(b), { status: s, headers: { ...CORS, 'Content-Type': 'application/json' } });
+  return new Response(semSegredo(JSON.stringify(b)), { status: s, headers: { ...CORS, 'Content-Type': 'application/json' } });
 }
 // O telefone do cliente é gravado sem o 55 (18999999999) e a Z-API precisa do
 // DDI. Os da equipe, que recebem todo dia, estão todos com 55; os de cliente,
