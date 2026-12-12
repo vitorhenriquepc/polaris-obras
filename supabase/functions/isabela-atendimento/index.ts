@@ -689,15 +689,17 @@ Responda APENAS com JSON:
       if (error) return { ...item, erro_registro: error.message };
       item.desde = f?.desde; item.minutos = f?.minutos; item.vezes = f?.vezes;
       if (!f?.avisar) return item;
-      if (!P.falhaAviso) return { ...item, aviso: 'desligado' };
-      if (!expediente(T)) return { ...item, aviso: 'fora do expediente' };
-      if (!posvenda) return { ...item, aviso: 'ninguém na pós-venda' };
       const texto = '⚠️ *Não consigo ler a conversa de um grupo*\n\n'
         + `*${nomeCliente(c.cliente)}*${c.contrato ? ' (' + c.contrato + ')' : ''}: desde ${quando(new Date(f.desde), T)} `
         + 'a IA não consegue ler a conversa, então não sei se tem cliente esperando resposta lá. '
         + 'Confiram o grupo à mão.\n\n'
         + 'Eu tento de novo a cada 15 minutos e sigo sozinha quando der certo.\n'
         + `_Erro: ${erro.slice(0, 80)}_\n\n— Isabela ☀️`;
+      // no simulado o texto volta sempre, para ser conferido a qualquer hora
+      const ver = simular ? { texto } : {};
+      if (!P.falhaAviso) return { ...item, aviso: 'desligado', ...ver };
+      if (!expediente(T)) return { ...item, aviso: 'fora do expediente', ...ver };
+      if (!posvenda) return { ...item, aviso: 'ninguém na pós-venda', ...ver };
       if (simular) return { ...item, aviso: 'simulado', texto };
       const r = await avisarEquipe({ C, tipo: 'escada', texto, privado: com55(posvenda.telefone) });
       if (r.ok) await admin.rpc('atendimento_falha_ia_avisada', { p_id: f.id });
