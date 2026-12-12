@@ -3290,6 +3290,7 @@ const AVISOS_POSVENDA=['Conferência do sistema, só com novidade (7h30, no grup
   'Aniversário de cliente (9h)',
   'Mensagem que não chegou ao grupo do cliente',
   'Cliente sem resposta há 2 horas úteis, com sugestão de resposta (1 hora se a obra não tem vendedor)',
+  'Grupo de cliente cuja conversa a IA não consegue ler há 45 minutos, para conferir à mão',
   'Indicação nova (junto com o vendedor) e indicação parada',
   '"Pediu para sair das mensagens?"',
   'Número desconhecido escreveu no privado da Isabela',
@@ -3302,7 +3303,7 @@ const AVISOS_ALERTAS=['Obras em andamento há 30 dias ou mais (8h, todo dia)',
   'A transcrição dos áudios parou'];
 return `<div id="eqResp" style="display:none;margin-top:14px;border-top:1px solid rgba(143,166,184,.25);padding-top:12px">
 <div style="font-weight:800;margin-bottom:4px">Quem recebe os avisos</div>
-<p style="color:var(--muted);font-size:12px;margin:0 0 10px">Os avisos vão para a pessoa do papel, não para um número fixo. Trocar aqui muda também quem entra nos grupos novos de cliente. Os quatro avisos fixos do dia (7h30, 8h, 10h40 e 11h) vão ao grupo do pós-venda, com menção a quem está no papel; o resto, no privado.</p>
+<p style="color:var(--muted);font-size:12px;margin:0 0 10px">Os avisos vão para a pessoa do papel, não para um número fixo. Trocar aqui muda também quem entra nos grupos novos de cliente. Os avisos da pós-venda vão ao grupo do pós-venda, com menção a quem está no papel; o de 1 hora sem resposta vai no privado do vendedor da obra. Os de alertas vão no privado.</p>
 <div class="grid2">
 <div class="fld"><label>Pós-venda</label><select id="r_posvenda" onchange="definirResp('posvenda',this.value)">${opts('resp_posvenda')}</select>
 ${lista(AVISOS_POSVENDA)}</div>

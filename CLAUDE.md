@@ -1403,10 +1403,19 @@ status 200, e 76 mensagens gravadas. Os dois avisos foram ao grupo em seguida
 fixo da pós-venda fica no privado. Nenhum dos dois aconteceu ainda, então o primeiro de cada um é
 a prova de que chega ao grupo. ⚠️ Duas diferenças pequenas: o envio só conta
 quando a Z-API devolve o id da mensagem (antes bastava o HTTP 2xx), e uma exceção no envio vira
-`ok: false`, não erro 500. ⚠️ Pendente: numa falha de rede, o erro guardado pelo helper
-(`String(e)`) pode trazer o começo da URL da Z-API, com o id da instância e parte do token, e ir
-parar no `net._http_response`. A correção é tirar a URL do erro no helper e copiar para as 17
-pastas.
+`ok: false`, não erro 500.
+
+**Desde 12/12 a resposta não leva mais o token da Z-API** (Vitor: *"Sim"*). Numa falha de rede, o
+erro do `fetch` traz a URL inteira da Z-API, com o id da instância e o token, e ia parar no
+`net._http_response`, onde a resposta de cada cron fica 6 horas. A `semSegredo()` do
+`avisar_equipe.ts` troca a URL da Z-API por `[Z-API]` e o valor das quatro chaves da Z-API por
+`***`. Ela limpa o erro do helper e a resposta inteira de cada uma das 18 funções que usam o helper
+(a `json()` de cada uma passa por ela), porque o erro de um envio direto, sem o helper, também volta
+na resposta. São 18 pastas com a mesma cópia (md5 6445ec01…; a 18ª é a `resumo-mensal`): mudou uma,
+copie para as outras. No teste, a versão de antes deixava 8 letras do token passarem, e a nova, nenhuma;
+o JSON da resposta continua válido e o aviso sai igual. Publicadas de 12h33 a 20h de 12/12, com o
+código publicado igual ao do repositório e 403 com token errado em todas. ⚠️ As funções que falam com
+a Z-API sem o helper ainda devolvem o erro cru (§10).
 
 **Uma automação de fora também fala com o cliente pelo número da Isabela** (achado em 03/12). Às 7h01, a
 Rosilei (4373) recebeu no WhatsApp pessoal duas mensagens que não saíram do nosso sistema:
@@ -1517,6 +1526,29 @@ mensagem de cliente depois das 18h; em 33 a equipe respondeu em até 2 h. **O pr
 às 20h45 de 10/12**, para o UNI AUTO POSTO, no privado da Isabela: o Júnior tinha perguntado *"Vc enviou
 para o BHY ?"* às 18h01, depois do lembrete de leitura das 18h, e ninguém respondeu. A cópia voltou do
 WhatsApp 11 s depois, com *"amanhã (sexta-feira, 11/12), a partir das 8h"*.
+
+**Desde 12/12, a leitura que falha avisa a pós-venda** (Vitor: *"Sim"*;
+`migrations/2026-12-12_escada_falha_da_ia.sql`, `isabela-atendimento` v16; armadilha 57). Quando a IA não
+consegue ler a conversa de um grupo (a API recusou, caiu ou não respondeu), a rodada continua tentando a
+cada 15 minutos, como antes, e agora guarda a falha num episódio de **`atendimento_falha_ia`** (um aberto
+por obra: desde quando, quantas vezes, o último erro, já sem o token). Falhando há
+`atendimento_falha_ia_min` (45) minutos, a pós-venda recebe no grupo, com menção (tipo `escada`):
+*"⚠️ Não consigo ler a conversa de um grupo"*, com o cliente, desde quando, que não dá para saber se há
+cliente esperando resposta lá, e o pedido de conferir o grupo à mão. Só no expediente e no máximo uma vez
+a cada 24 h por episódio. O episódio fecha sozinho quando a IA volta a ler o grupo (`voltou_como = 'leu'`)
+ou quando a obra sai da lista da escada, porque alguém respondeu (`saiu_da_lista`), e nada se apaga. O erro
+que acontece depois da leitura (gravar no banco, mandar um aviso) não conta como falha da IA. Desliga com
+`atendimento_falha_ia_aviso = 0`: o episódio continua sendo gravado. Para ver o aviso antes de ele
+acontecer, o modo simular aceita `{simular_falha_ia: [contratos], falha_min: 0}`: força a falha nesses
+contratos e devolve `falhas_ia` com o texto, sem gravar nem mandar nada.
+
+**Testado.** No banco, num bloco que terminava em erro (nada gravado), 10 casos: a 1ª e a 2ª falha não
+avisam; com 50 minutos avisa; já avisado não avisa de novo, e 25 h depois avisa; fechar por `leu` e por
+`saiu_da_lista`; no simulado nada se grava; a falha depois de fechar abre um episódio novo. A
+`isabela-atendimento` v16 foi ao ar às 19h59 de 12/12 e é igual ao repositório, lida de volta. A rodada das
+20h00 foi a primeira de verdade da v16: 22 candidatos e nenhum erro. A simulação das 20h02, com a falha
+forçada nos dois grupos com espera aberta (4865 e 5146), devolveu os dois avisos com o texto e *"fora do
+expediente"* (era sábado), e `atendimento_falha_ia` continuou vazia.
 
 ⚠️ **Até 15/10 o que saía pelo número da Isabela não era gravado** — nem as
 automáticas, nem o que alguém **digitava** no WhatsApp dela —, e resposta
@@ -2219,6 +2251,7 @@ Pedidos novos do mesmo dia (Vitor):
 | `atendimento_candidatos(agora, desde)` | grupos com mensagem de cliente sem resposta de **gente** da equipe; aceita um "agora" no passado para refazer a história (replay) |
 | `atendimento_ensinar(espera, feedback, obs)` · `atendimento_fechar(espera, como, obs)` | o que a equipe corrige vira exemplo da IA · fecha a espera na mão |
 | `atendimento_painel(dias)` | a aba Isabela do pós-venda: esperas abertas + fechadas nos últimos N dias, com cliente, vendedor, quem foi avisado e a correção já feita. Só leitura |
+| `atendimento_falha_ia_registrar(obra, grupo, erro, simular, min)` · `atendimento_falha_ia_avisada(id)` · `atendimento_falha_ia_voltou(obras, como)` | a leitura da IA que falhou num grupo vira um episódio em `atendimento_falha_ia`, um aberto por obra: registra a falha e diz se é hora de avisar a pós-venda (45 minutos falhando, um aviso a cada 24 h; no simulado não grava) · carimba o aviso · fecha o episódio quando a IA voltou a ler (`leu`) ou a obra saiu da lista da escada (`saiu_da_lista`). Só service_role (12/12) |
 | `posvenda_selo()` · `posvenda_hoje()` | o número do selo do Painel e da aba Hoje (aprovações + clientes esperando + indicações novas) · o selo + a lista das 8h, atrás de `is_autorizado()` |
 | `indicacao_descartar(id, motivo, reclassificar, simular)` | "não era indicação": guarda o status de antes, reclassifica o recado e ensina a IA — menos quando é cópia de uma indicação viva |
 | `indicacao_telefone(id, telefone)` | põe o telefone na indicação que a IA achou sem número; sem ele ela não anda no funil |
@@ -2398,6 +2431,7 @@ Prefira criar parâmetro a chumbar número no código.
 | `atendimento_noite_ativo` · `atendimento_noite_min` · `atendimento_noite_hora_fim` | **1** (desde 20h30 de 10/12) · 120 · 21 | o aviso da noite no meio da semana (§4): liga/desliga, os minutos sem resposta e até que hora ele sai |
 | `atendimento_noite_texto` | texto fixo | o aviso da noite; `{quando}` vira "amanhã (sexta-feira, 11/12)" ou, na sexta e na véspera de feriado, "na segunda-feira (15/12)" |
 | `atendimento_desde` | 2026-10-15T20:17:01Z | ao ligar, só olha mensagem depois disto |
+| `atendimento_falha_ia_aviso` · `atendimento_falha_ia_min` | **1** (desde 12/12) · 45 | o aviso à pós-venda quando a IA não consegue ler a conversa de um grupo (§4, a escada): liga/desliga (em 0, a falha continua gravada) e os minutos de falha até avisar |
 | `alerta_espera_ativo` | **0** (desde 15/10 17:17) | o "cliente esperando" antigo, substituído pela escada da Isabela |
 | `optout_ia_segura_dias` | 3 | quantos dias a régua espera depois de um recado que a IA leu como `sair`, enquanto a equipe não confirma (23/10) |
 | `entrega_conferir_ativo` | 1 | o aviso de mensagem que não voltou do grupo do cliente (`entrega-conferir`, armadilha 47) |
@@ -3560,9 +3594,10 @@ número. Os dois estão calibrados: o `perf_ratio` (0,78) e o `economia_por_kwh`
     meia letra) e `inteiro()` (tira a meia letra que vier de outro lugar) nas duas funções que
     cortam texto antes de mandar à IA: a `isabela-atendimento` (v9, 11h30) e o `mensagem-gerar`
     (v7, 16h01). O webhook e o `nps-resposta` mandam a mensagem inteira; os outros cortes deles
-    vão para aviso à equipe ou para o banco, não para a IA. ⚠️ Pendente (§10): erro da IA numa
-    rodada da escada ainda não chega a ninguém. **Texto que vai para a IA se corta por letra, não
-    por posição. E erro que só aparece na resposta do cron não chega a ninguém.**
+    vão para aviso à equipe ou para o banco, não para a IA. Desde 12/12 o erro da IA na escada
+    chega à pós-venda: falhando há 45 minutos, ela recebe no grupo *"Não consigo ler a conversa de um
+    grupo"* (§4, a escada). **Texto que vai para a IA se corta por letra, não por posição. E erro que
+    só aparece na resposta do cron não chega a ninguém.**
 
 58. **O kWh por kWp de cada dia é gravado na leitura e não acompanha a potência corrigida depois.**
     O `solarview-diario` grava `usina_dia.kwh_kwp` (kWh ÷ kWp) quando lê o dia, e a leitura diária
@@ -3650,6 +3685,17 @@ número. Os dois estão calibrados: o `perf_ratio` (0,78) e o `economia_por_kwh`
     v12; a aba Hoje desde 08h57 de 12/12, #95). No mesmo lugar, o `limit 15` vinha antes da ordem, que só valia no `json_agg` de fora: com 16 usinas,
     uma qualquer sumia e o aviso dizia 15. **Frase que mais de um lugar mostra mora no banco. E `limit` corta
     pela ordem do mesmo `select`, não pela de fora.**
+
+64. **No envio pelo MCP, o texto `\u` + 4 dígitos dentro do código pode virar o próprio caractere.** Em 12/12
+    a `solarview-vincular` v11 e v12 foram ao ar com os acentos soltos (U+0300 a U+036F) no lugar do texto
+    `\u0300-\u036f` da expressão que tira os acentos dos nomes. Funcionava igual, mas o código publicado já
+    não era o do repositório. A conferência do envio contra o disco (o que ficou registrado na sessão, arquivo
+    por arquivo) acusou a diferença nas duas, e a v13 levou o texto certo com `\\u005cu0300` no
+    JSON (o `\u005c` vira a barra, e sobra o texto `\u0300`). Os substitutos da escada (`\uD800` a
+    `\uDFFF`, da `inteiro()` e da `corta()`, armadilha 57) chegaram como texto com o `\\uD800` de sempre, e a
+    v16 da `isabela-atendimento` foi conferida lida de volta (`get_edge_function`). Em 12/12 só essas duas
+    funções tinham esse texto. **Depois de publicar, compare com o disco o que foi de fato enviado (ou o
+    código lido de volta), não o que se pretendia mandar.**
 
 ---
 
@@ -4727,8 +4773,8 @@ Conferido no banco em **22/09/2026**.
       `optout` e o `privado_desconhecido` foram ao grupo também (19 tipos). Na manhã de 08/12, três
       avisos foram ao grupo e nenhum caiu no privado: as pendências das 8h (58 itens), o vínculo das
       10h40 e a régua das 11h. A conferência das 7h30 não tinha novidade e não mandou nada. Os da
-      noite não dá para conferir, porque o `net._http_response` guarda só 6 horas. **Falta:** tirar
-      a URL da Z-API do erro do helper.
+      noite não dá para conferir, porque o `net._http_response` guarda só 6 horas. A URL da Z-API
+      saiu do erro do helper em 12/12 (§4, "Quem recebe o quê").
       O grupo "Polaris - Pós venda" foi
       criado pelo Vitor e já está em `config.posvenda_grupo_id`. Às 23h27 de 02/12 tinha 5
       pessoas: Lívia, Vitor (administrador), Ana Claudia, a Isabela e um número fora do
@@ -5064,10 +5110,18 @@ Conferido no banco em **22/09/2026**.
       conferência das 7h30 avisa cada feriado de dia útil 3 dias antes. Conferido em 07/12: os
       feriados ativos de dez/2026 a dez/2027 batem com o calendário nacional, o 09/07 de SP e a
       Páscoa de 2027 (28/03).
-- [ ] **Erro da IA na escada não avisa ninguém** (armadilha 57). Quando a IA recusa a leitura de
-      um grupo, a `isabela-atendimento` põe o erro só na resposta do cron e tenta de novo a cada
-      15 minutos, calada. Proposta: avisar a pós-venda uma vez por grupo e por dia (*"não consegui
-      ler a conversa do 4483; confiram no grupo"*), pelo `avisar_equipe.ts`. Decisão do Vitor.
+- [x] ~~**Erro da IA na escada não avisa ninguém**~~ (armadilha 57). **Avisa desde 12/12** (Vitor:
+      *"Sim"*; §4, a escada): a IA falhando há 45 minutos num grupo, a pós-venda recebe no grupo *"Não
+      consigo ler a conversa de um grupo"*, no expediente, uma vez a cada 24 h. Falta ver o primeiro de
+      verdade (`select * from atendimento_falha_ia`).
+- [ ] **As funções que falam com a Z-API sem o `avisar_equipe.ts` ainda devolvem o erro cru** (12/12).
+      Numa falha de rede, o erro do `fetch` traz a URL com o id da instância e o token da Z-API. As 18
+      funções com o helper limpam a resposta desde 12/12 (§4, "Quem recebe o quê"); outras 19 ainda
+      falam com a Z-API sem ele, e as que devolvem a mensagem do erro põem o token no `net._http_response`
+      (as chamadas pelo cron) ou, no `notificar-grupo`, na resposta que volta para a tela. Entre elas:
+      `notificar-grupo`, `foto-obra`, `lembrete-instalacao`, `cobranca-fotos`, `aprovacao-grupo`,
+      `isabela-grupo`, `alerta-prazos` e `plano-vencimento`. A correção é a mesma `semSegredo()` na resposta
+      de cada uma. Decisão do Vitor.
 
 Próximos módulos: garantia e nota fiscal · tela de indicação com o funil novo ·
 comercial (o mapa do Ploomes está a caminho; ver acima).
