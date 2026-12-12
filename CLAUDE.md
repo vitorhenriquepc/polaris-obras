@@ -1850,6 +1850,12 @@ de modelos (v4, 20h50) e passou a aprender com a equipe (v5 e v6, 21h; abaixo).
 - **O que faltou fica anotado**: quando falta uma ferramenta ou um dado no sistema para responder, ela
   registra em **`isabela_lacuna`** e diz que anotou. É a lista do que construir a seguir. Só grava a da
   resposta que valeu (o Haiku que diz que falta é refeito pelo Opus), e nunca na simulação.
+- **Corrigir o que saiu errado pelo número dela** (12/12, armadilha 62): a edge function `grupo-posvenda-postar`
+  (v1) manda um texto pronto no grupo do pós-venda, em cima de uma mensagem gravada em `grupo_posvenda_mensagens`,
+  sem IA, com o `cron_token` (`{token, texto, responder_a, simular}`). Só vai para esse grupo (vem da config,
+  nunca do corpo), tem até 3.000 letras, e devolve só o id e o status da Z-API. A cópia volta pelo webhook e fica
+  gravada, e o webhook não a manda para a Isabela nem para a aprovação. A primeira foi a correção das mensagens de
+  11/12, às 08h57 de 12/12 (Vitor: *"pode fazer isso sim"*), em cima da resposta das 16h24.
 - **Desliga** com `isabela_grupo_ativo = 0`: o grupo continua gravado e a aprovação segue igual.
 
 **Testado antes de ligar (10/12).** No banco, num bloco que terminava em erro de propósito (nada
@@ -2179,7 +2185,7 @@ Pedidos novos do mesmo dia (Vitor):
 | `conferir_saude()` | conferência geral das 7h30 |
 | `casar_recebimentos(simular)` | casa entrada do banco com parcela |
 | `indicacoes_resumo(obra)` | funil; só conta o que fechou |
-| `pendencias_posvenda()` | o que a Lívia recebe às 8h — **usina sem gerar** (com há quantos dias o cliente foi avisado), promotor sem avaliação no Google, brinde a entregar, sem NPS, sem aniversário; **com nome, não só número**. A chave `respostas` volta vazia desde 02/12 (§4, a lista "Respostas" saiu). Desde 11/12 o "avisado há N dias" (`avisado_ha`) conta também o último aviso de usina que a régua mandou desde o último dia com geração (o da IA e os três automáticos de internet), e cada usina traz `avisos_enviados`; antes valia só a marcação à mão da aba Usinas (armadilha 61). Desde a noite de 11/12 cada usina traz também `situacao`, a frase pronta do que ela é (*"sem comunicação · última geração há 18 dias"*, *"está no SolarView, mas a geração não chega"*, *"não existe no SolarView"*, *"parada há 7 dias"*), `solarview` (o status de agora) e `avisar_cliente` (false no "sem dado": é cadastro a conferir, não há o que avisar ao cliente). O aviso das 8h (`alerta-pendencias` v12) e a Isabela usam a frase; a aba Hoje, quando o `posvenda.html` novo for publicado (§10). A lista ordena antes de cortar, até 30 (armadilha 63) |
+| `pendencias_posvenda()` | o que a Lívia recebe às 8h — **usina sem gerar** (com há quantos dias o cliente foi avisado), promotor sem avaliação no Google, brinde a entregar, sem NPS, sem aniversário; **com nome, não só número**. A chave `respostas` volta vazia desde 02/12 (§4, a lista "Respostas" saiu). Desde 11/12 o "avisado há N dias" (`avisado_ha`) conta também o último aviso de usina que a régua mandou desde o último dia com geração (o da IA e os três automáticos de internet), e cada usina traz `avisos_enviados`; antes valia só a marcação à mão da aba Usinas (armadilha 61). Desde a noite de 11/12 cada usina traz também `situacao`, a frase pronta do que ela é (*"sem comunicação · última geração há 18 dias"*, *"está no SolarView, mas a geração não chega"*, *"não existe no SolarView"*, *"parada há 7 dias"*), `solarview` (o status de agora) e `avisar_cliente` (false no "sem dado": é cadastro a conferir, não há o que avisar ao cliente). O aviso das 8h (`alerta-pendencias` v12), a Isabela e a aba Hoje (desde 12/12, #95) usam a frase. A lista ordena antes de cortar, até 30 (armadilha 63) |
 | `regua_fila(limite)` | o que sai hoje às 17h |
 | `regua_resumo_dia()` | o que a Lívia recebe às 11h. Desde 03/12 o "sai hoje" segue a regra do disparo das 17h: pula bloqueio e quem não tem grupo, e para em `regua_por_dia`. Antes listava a fila inteira e dizia "15 saem" com 6 saindo |
 | `cron_registrar(job, request_id)` · `cron_vigiar(simular)` | anota cada chamada dos crons de horário fixo em `cron_chamada` · de 5 em 5 minutos refaz só a que nem saiu do banco (até 3 tentativas, até 45 min). Armadilha 55 |
@@ -3631,7 +3637,8 @@ número. Os dois estão calibrados: o `perf_ratio` (0,78) e o `economia_por_kwh`
     eu disse que ela tinha copiado a própria resposta das 16h24, e estava errado: o trecho errado daquela
     resposta fica depois dos 350 caracteres e não chega a ela. **Corrigir o dado não corrige a mensagem
     errada que já está no grupo: o modelo lê as duas. Quando uma mensagem errada fica no grupo, corrija no
-    grupo, em cima dela.**
+    grupo, em cima dela.** A correção das três de 11/12 foi ao grupo às 08h57 de 12/12, em cima da resposta das
+    16h24, pela `grupo-posvenda-postar` (§4, "Isabela no grupo do pós-venda").
 
 63. **Três lugares montavam a mesma frase com os mesmos campos, e os três erravam.** A lista das 8h de 11/12
     chamou de *"não existe no SolarView"* usinas que estão lá e só não mandam a geração (Luiz Carlos 4985, João
@@ -3640,7 +3647,7 @@ número. Os dois estão calibrados: o `perf_ratio` (0,78) e o `economia_por_kwh`
     olhava o `estado`, que já dizia "sem comunicação" e "sem dado". E o *"cliente ainda não avisado"* saía também
     no "sem dado", em que não há o que avisar ao cliente. Desde a noite de 11/12 a frase vem pronta do banco
     (`pendencias_posvenda.situacao`, `migrations/2026-12-11_lista_8h_usina_situacao.sql`; `alerta-pendencias`
-    v12). No mesmo lugar, o `limit 15` vinha antes da ordem, que só valia no `json_agg` de fora: com 16 usinas,
+    v12; a aba Hoje desde 08h57 de 12/12, #95). No mesmo lugar, o `limit 15` vinha antes da ordem, que só valia no `json_agg` de fora: com 16 usinas,
     uma qualquer sumia e o aviso dizia 15. **Frase que mais de um lugar mostra mora no banco. E `limit` corta
     pela ordem do mesmo `select`, não pela de fora.**
 
@@ -4972,8 +4979,9 @@ Conferido no banco em **22/09/2026**.
         de "automáticos" os 3 avisos da LUCINEI (foram da IA, aprovados pela equipe), e a explicação passou
         a dizer que o campo conta os dois tipos (`migrations/2026-12-11_isabela_pendencias_explica_avisos.sql`).
 
-      ⚠️ As duas mensagens erradas continuam no grupo. Perguntada de novo, em modo simulado, ela mesma
-      corrige (*"corrijo o que mandei às 16:21"*). Essa pergunta dupla (*"alguma usina com geração baixa? E
+      ~~As duas mensagens erradas continuam no grupo.~~ **Corrigidas no grupo às 08h57 de 12/12**, junto com
+      o aviso das 8h de 11/12, em cima da resposta das 16h24 (armadilha 62). Perguntada de novo, em modo
+      simulado, ela mesma corrigia (*"corrijo o que mandei às 16:21"*). Essa pergunta dupla (*"alguma usina com geração baixa? E
       quem a gente ainda não avisou?"*) foi refeita pelo Opus, porque o Haiku pôs um número sem origem, e
       levou 57 s e US$ 0,22. A de uma coisa só (*"a Lucinei e a Solange já foram avisadas?"*) saiu pelo
       Haiku, por US$ 0,002.
@@ -4995,12 +5003,13 @@ Conferido no banco em **22/09/2026**.
         dela (armadilha 62);
       - as fases 2 a 4 (obras, financeiro e comercial, e um dia o cliente) esperam decisão do Vitor, com as mesmas
         peças: ferramentas de leitura, glossário, prova fixa e revisão.
-- [ ] **Aba Hoje: publicar a frase nova das usinas** (11/12, armadilha 63). O banco e o aviso das 8h já dizem o
-      que cada usina é (*"sem comunicação · última geração há 18 dias"*, *"está no SolarView, mas a geração não
-      chega"*), e o `posvenda.html` do branch também, sem o *"cliente ainda não avisado"* no "sem dado". Ele vai
-      ao ar no próximo PR para a `main`. Até lá, a aba Hoje diz *"sem gerar há N dias"* para a usina sem internet
-      e *"nunca gerou"* para a que está no SolarView sem a geração. Testado no Node com as linhas reais e com o
-      formato antigo dos dados (sem os campos novos, sai o texto de antes); a sintaxe do arquivo passou.
+- [x] ~~**Aba Hoje: publicar a frase nova das usinas**~~ (11/12, armadilha 63). **No ar desde 08h57 de 12/12
+      (#95)**, num sábado, a pedido do Vitor (*"pode publicar ... ainda hoje e agora"*). A regra das 18h existe
+      para não deixar velha a aba de quem está trabalhando, e o painel, que tem a trava de aba velha, não mudou. A
+      aba Hoje diz o que cada usina é (*"sem comunicação · última geração há 18 dias"*, *"está no SolarView, mas a
+      geração não chega"*), sem o *"cliente ainda não avisado"* no "sem dado". O site serviu o `posvenda.html`
+      igual à `main`, byte a byte, às 08h57, e a sintaxe passou no arquivo publicado. Testado antes no Node com as
+      usinas reais de 12/12 e com o formato antigo dos dados (sem os campos novos, sai o texto de antes).
 - [x] ~~**As outras funções de IA ainda usam o Haiku 4.5**~~ **Trocadas para o Haiku 5.5 em 11/12**
       (Vitor: *"pode fazer o teste do modelo novo nas outras funções e bora colocar isso para rodar"*;
       §4, "O modelo das funções de IA do dia a dia"). O que estava escrito aqui estava errado num ponto:
