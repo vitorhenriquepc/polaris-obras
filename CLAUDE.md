@@ -1329,13 +1329,16 @@ não pelo nome nem pelo número:
 
 | coluna | quem é hoje | o que chega |
 |---|---|---|
-| `resp_posvenda` | Lívia de Paula | 18 tipos de aviso: conferência das 7h30, pendências das 8h, obras sem usina, régua das 11h, mensagens da IA para aprovar, resumo do mês, autoleitura, aniversário, usinas para olhar, mensagem que não chegou, cliente esperando há 2 h, indicação, "pediu para sair?", número desconhecido no privado, nota baixa, resposta da pesquisa para conferir (05/12), transcrição parada e tarifa |
+| `resp_posvenda` | Lívia de Paula | 19 tipos de aviso: conferência das 7h30, pendências das 8h, obras sem usina, régua das 11h, mensagens da IA para aprovar, resumo do mês, autoleitura, aniversário, usinas para olhar, mensagem que não chegou, cliente esperando há 2 h, conversa que a IA não consegue ler (12/12), indicação, "pediu para sair?", número desconhecido no privado, nota baixa, resposta da pesquisa para conferir (05/12), transcrição parada e tarifa |
 | `resp_alertas` | Vitor | obras há 30 dias ou mais (8h, todo dia), vencimento de plano, transcrição parada |
 
 `definir_responsavel(equipe, funcao)` troca a pessoa (`is_admin()`), e
 `get_responsavel_posvenda()` diz quem são os dois. A tela é **👥 Equipe ›
 Responsáveis**, no painel (02/12, item 11). Desde 05/12 ela mostra a lista inteira de cada papel
-(18 e 3); aviso novo entra lá (`AVISOS_POSVENDA` e `AVISOS_ALERTAS` no `painel.html`) e aqui.
+(18 e 3; 19 e 3 desde 12/12, com o aviso de leitura que falha da escada); aviso novo entra lá
+(`AVISOS_POSVENDA` e `AVISOS_ALERTAS` no `painel.html`) e aqui. A frase de cima dizia que só os quatro avisos
+fixos iam ao grupo e *"o resto, no privado"*; desde 12/12 diz que os da pós-venda vão ao grupo, o de 1 hora
+vai ao vendedor e os de alertas vão no privado.
 
 **Desde 02/12 os avisos seguem o papel** (item 11): a `alerta-prazos` lê
 `resp_alertas`, e a `transcrever-fila` (crédito da OpenAI) e a `criar-grupo` (quem
@@ -1413,9 +1416,11 @@ erro do `fetch` traz a URL inteira da Z-API, com o id da instância e o token, e
 (a `json()` de cada uma passa por ela), porque o erro de um envio direto, sem o helper, também volta
 na resposta. São 18 pastas com a mesma cópia (md5 6445ec01…; a 18ª é a `resumo-mensal`): mudou uma,
 copie para as outras. No teste, a versão de antes deixava 8 letras do token passarem, e a nova, nenhuma;
-o JSON da resposta continua válido e o aviso sai igual. Publicadas de 12h33 a 20h de 12/12, com o
-código publicado igual ao do repositório e 403 com token errado em todas. ⚠️ As funções que falam com
-a Z-API sem o helper ainda devolvem o erro cru (§10).
+o JSON da resposta continua válido e o aviso sai igual. Publicadas em 12/12, a primeira às 12h33 (a
+`alerta-pendencias` v13) e a última depois das 20h (o `webhook-whatsapp-v2` v18). Nas 18, o que foi enviado
+é igual ao repositório (a `isabela-atendimento` também lida de volta), a chamada com token errado leva 403,
+e os registros das chamadas seguintes já mostram a versão nova. O webhook passou no modo simular (achou a
+obra, não gravou nada). ⚠️ As funções que falam com a Z-API sem o helper ainda devolvem o erro cru (§10).
 
 **Uma automação de fora também fala com o cliente pelo número da Isabela** (achado em 03/12). Às 7h01, a
 Rosilei (4373) recebeu no WhatsApp pessoal duas mensagens que não saíram do nosso sistema:
