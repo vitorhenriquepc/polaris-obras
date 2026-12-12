@@ -1335,10 +1335,11 @@ não pelo nome nem pelo número:
 `definir_responsavel(equipe, funcao)` troca a pessoa (`is_admin()`), e
 `get_responsavel_posvenda()` diz quem são os dois. A tela é **👥 Equipe ›
 Responsáveis**, no painel (02/12, item 11). Desde 05/12 ela mostra a lista inteira de cada papel
-(18 e 3; 19 e 3 desde 12/12, com o aviso de leitura que falha da escada); aviso novo entra lá
+(18 e 3; 19 e 3 desde as 20h15 de 12/12, #96, com o aviso de leitura que falha da escada); aviso novo entra lá
 (`AVISOS_POSVENDA` e `AVISOS_ALERTAS` no `painel.html`) e aqui. A frase de cima dizia que só os quatro avisos
 fixos iam ao grupo e *"o resto, no privado"*; desde 12/12 diz que os da pós-venda vão ao grupo, o de 1 hora
-vai ao vendedor e os de alertas vão no privado.
+vai ao vendedor e os de alertas vão no privado. O site serviu o painel novo às 20h15, igual à `main`, com a sintaxe validada e o teste
+do Chromium (16 de 16) repetido contra o arquivo publicado.
 
 **Desde 02/12 os avisos seguem o papel** (item 11): a `alerta-prazos` lê
 `resp_alertas`, e a `transcrever-fila` (crédito da OpenAI) e a `criar-grupo` (quem
