@@ -67,16 +67,21 @@ Deno.serve(async (req: Request) => {
     let msg = `☀️ *Bom dia! Pendências do pós-venda*\n`;
 
     if (paradas.length) {
-      msg += `\n🛑 *${paradas.length} usina${paradas.length > 1 ? 's' : ''} sem gerar*\n`;
+      // 11/12: a lista tem usina parada, sem internet e sem dado; "sem gerar" só valia para a primeira.
+      msg += `\n🛑 *${paradas.length} usina${paradas.length > 1 ? 's' : ''} sem gerar ou sem comunicar*\n`;
       for (const u of paradas.slice(0, 6)) {
-        // `dias` nulo = nunca foi medida. Nao inventar "parada ha N dias" com a
-        // data de instalacao: essas usinas nao pararam, nunca existiram no
-        // SolarView (armadilha 5).
-        const quanto = u.nunca_gerou
+        // 11/12: a frase vem do banco (pendencias_posvenda.situacao), a mesma da aba Hoje e da Isabela:
+        // "sem comunicação · última geração há N dias", "está no SolarView, mas a geração não chega",
+        // "não existe no SolarView", "parada há N dias". Antes, a usina sem internet saía como
+        // "parada" e a que está no SolarView sem mandar a geração, como "não existe no SolarView".
+        // Sem a frase (banco antigo), vale a conta de antes: `dias` nulo = nunca foi medida (armadilha 5).
+        const quanto = u.situacao || (u.nunca_gerou
           ? (u.estado === 'sem dado' ? 'não existe no SolarView' : 'nunca gerou')
-          : `parada há ${u.dias} dia${u.dias === 1 ? '' : 's'}`;
+          : `parada há ${u.dias} dia${u.dias === 1 ? '' : 's'}`);
         msg += `• ${u.cliente}${tag(u.contrato)} — ${u.usina} ${String(u.kwp).replace('.', ',')} kWp · ${quanto}`;
-        msg += u.avisado_ha == null
+        // "sem dado" é cadastro a conferir, não usina do cliente: não há o que avisar a ele.
+        if (u.avisar_cliente === false) msg += `\n`;
+        else msg += u.avisado_ha == null
           ? ` · _cliente ainda não avisado_\n`
           : ` · avisado há ${u.avisado_ha} dia${u.avisado_ha === 1 ? '' : 's'}\n`;
       }

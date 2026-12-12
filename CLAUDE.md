@@ -2179,7 +2179,7 @@ Pedidos novos do mesmo dia (Vitor):
 | `conferir_saude()` | conferência geral das 7h30 |
 | `casar_recebimentos(simular)` | casa entrada do banco com parcela |
 | `indicacoes_resumo(obra)` | funil; só conta o que fechou |
-| `pendencias_posvenda()` | o que a Lívia recebe às 8h — **usina sem gerar** (com há quantos dias o cliente foi avisado), promotor sem avaliação no Google, brinde a entregar, sem NPS, sem aniversário; **com nome, não só número**. A chave `respostas` volta vazia desde 02/12 (§4, a lista "Respostas" saiu). Desde 11/12 o "avisado há N dias" (`avisado_ha`) conta também o último aviso de usina que a régua mandou desde o último dia com geração (o da IA e os três automáticos de internet), e cada usina traz `avisos_enviados`; antes valia só a marcação à mão da aba Usinas (armadilha 61) |
+| `pendencias_posvenda()` | o que a Lívia recebe às 8h — **usina sem gerar** (com há quantos dias o cliente foi avisado), promotor sem avaliação no Google, brinde a entregar, sem NPS, sem aniversário; **com nome, não só número**. A chave `respostas` volta vazia desde 02/12 (§4, a lista "Respostas" saiu). Desde 11/12 o "avisado há N dias" (`avisado_ha`) conta também o último aviso de usina que a régua mandou desde o último dia com geração (o da IA e os três automáticos de internet), e cada usina traz `avisos_enviados`; antes valia só a marcação à mão da aba Usinas (armadilha 61). Desde a noite de 11/12 cada usina traz também `situacao`, a frase pronta do que ela é (*"sem comunicação · última geração há 18 dias"*, *"está no SolarView, mas a geração não chega"*, *"não existe no SolarView"*, *"parada há 7 dias"*), `solarview` (o status de agora) e `avisar_cliente` (false no "sem dado": é cadastro a conferir, não há o que avisar ao cliente). O aviso das 8h (`alerta-pendencias` v12) e a Isabela usam a frase; a aba Hoje, quando o `posvenda.html` novo for publicado (§10). A lista ordena antes de cortar, até 30 (armadilha 63) |
 | `regua_fila(limite)` | o que sai hoje às 17h |
 | `regua_resumo_dia()` | o que a Lívia recebe às 11h. Desde 03/12 o "sai hoje" segue a regra do disparo das 17h: pula bloqueio e quem não tem grupo, e para em `regua_por_dia`. Antes listava a fila inteira e dizia "15 saem" com 6 saindo |
 | `cron_registrar(job, request_id)` · `cron_vigiar(simular)` | anota cada chamada dos crons de horário fixo em `cron_chamada` · de 5 em 5 minutos refaz só a que nem saiu do banco (até 3 tentativas, até 45 min). Armadilha 55 |
@@ -3633,6 +3633,17 @@ número. Os dois estão calibrados: o `perf_ratio` (0,78) e o `economia_por_kwh`
     errada que já está no grupo: o modelo lê as duas. Quando uma mensagem errada fica no grupo, corrija no
     grupo, em cima dela.**
 
+63. **Três lugares montavam a mesma frase com os mesmos campos, e os três erravam.** A lista das 8h de 11/12
+    chamou de *"não existe no SolarView"* usinas que estão lá e só não mandam a geração (Luiz Carlos 4985, João
+    Batista 4631 e o barracão da Igreja 4810), e de *"parada há 182 dias"* a LUCINEI, que está sem internet. O
+    aviso das 8h, a aba Hoje e a Isabela liam `nunca_gerou` e `dias`, e cada um escrevia o seu texto. Nenhum
+    olhava o `estado`, que já dizia "sem comunicação" e "sem dado". E o *"cliente ainda não avisado"* saía também
+    no "sem dado", em que não há o que avisar ao cliente. Desde a noite de 11/12 a frase vem pronta do banco
+    (`pendencias_posvenda.situacao`, `migrations/2026-12-11_lista_8h_usina_situacao.sql`; `alerta-pendencias`
+    v12). No mesmo lugar, o `limit 15` vinha antes da ordem, que só valia no `json_agg` de fora: com 16 usinas,
+    uma qualquer sumia e o aviso dizia 15. **Frase que mais de um lugar mostra mora no banco. E `limit` corta
+    pela ordem do mesmo `select`, não pela de fora.**
+
 ---
 
 ## 10. Estado e pendências
@@ -4984,6 +4995,12 @@ Conferido no banco em **22/09/2026**.
         dela (armadilha 62);
       - as fases 2 a 4 (obras, financeiro e comercial, e um dia o cliente) esperam decisão do Vitor, com as mesmas
         peças: ferramentas de leitura, glossário, prova fixa e revisão.
+- [ ] **Aba Hoje: publicar a frase nova das usinas** (11/12, armadilha 63). O banco e o aviso das 8h já dizem o
+      que cada usina é (*"sem comunicação · última geração há 18 dias"*, *"está no SolarView, mas a geração não
+      chega"*), e o `posvenda.html` do branch também, sem o *"cliente ainda não avisado"* no "sem dado". Ele vai
+      ao ar no próximo PR para a `main`. Até lá, a aba Hoje diz *"sem gerar há N dias"* para a usina sem internet
+      e *"nunca gerou"* para a que está no SolarView sem a geração. Testado no Node com as linhas reais e com o
+      formato antigo dos dados (sem os campos novos, sai o texto de antes); a sintaxe do arquivo passou.
 - [x] ~~**As outras funções de IA ainda usam o Haiku 4.5**~~ **Trocadas para o Haiku 5.5 em 11/12**
       (Vitor: *"pode fazer o teste do modelo novo nas outras funções e bora colocar isso para rodar"*;
       §4, "O modelo das funções de IA do dia a dia"). O que estava escrito aqui estava errado num ponto:
