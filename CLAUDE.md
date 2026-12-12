@@ -449,10 +449,15 @@ pega isso.
 
 | coluna | o que guarda |
 |---|---|
-| `papel` | `propria` · `expansao` · `herdada` (instalou outra empresa) |
+| `papel` | `propria` · `expansao` · `herdada` (instalou outra empresa) · `anterior` (a Polaris instalou numa venda que não está no sistema; desde 10/12) |
 | `medicao` | `inversor_proprio` · `compartilhado` (aí `kwp_parte` é obrigatório) |
 | `principal` | uma só por obra, garantido por índice único parcial |
 | `entrou_em` / `saiu_em` | vigência |
+
+Obra entregue que não deve ter usina no monitoramento leva o porquê em **`obras.sem_monitoramento`**
+(10/12, a ALINE 4975: expansão de um sistema que a Polaris não instalou). Ela sai do aviso das 10h40
+(`solarview-vincular` v10, que ainda a conta nas palavras comuns do nome) e da conferência das 7h30
+("obra finalizada sem usina"). Nula é o normal.
 
 ### Chuva, geração baixa e o card de aprovação
 ⚠️ **A chuva já entra na conta — o que faltava era mostrar.** `queda_geracao`
@@ -523,7 +528,63 @@ inversor guardou a geração e mandou depois. Hoje:
 queda: o JOAO JOSE (4321, desde 20/10) e o Vitor Gianelli (4077, desde 27/10)
 tiveram o aviso recusado em 23/10 e 28/10, e a regra não escreve outro enquanto a
 queda durar. Eles seguem no aviso das 8h, em *"usinas sem gerar"*; avisar o
-cliente agora é à mão, no grupo.
+cliente agora é à mão, no grupo. **Desde 07/12 isso vale só para a usina parada:**
+o aviso de internet é automático e conta só o que foi enviado (abaixo).
+
+### Usina sem internet: três avisos automáticos, um por semana
+Decisão do Vitor em 07/12 (*"vamos criar uma regra de 3 avisos uma por semana bem amigável
+para o cliente colocar no wifi ou solicitar ajuda para nós; na 3ª avisamos caso o sistema
+dele acontecer algum alerta ou erro não vamos saber... de forma automatizada sem precisar
+ficar aprovando toda hora"*; `migrations/2026-12-07_usina_reconexao_3_avisos.sql`). É
+**exceção à regra 3.5**, como o aviso de fim de semana da Isabela: texto fixo e chave própria
+(`usina_reconexao_ativa`). Até então a IA escrevia um aviso de internet por queda, e ele
+esperava aprovação: das 49 escritas até 04/11, 29 foram recusadas à mão.
+
+- **`usina_reconexao_fila(simular)`** roda nos dias úteis às 10h25 (cron `usina-reconexao`,
+  com a trava de feriado). Pega a usina que o SolarView diz `datalogger offline` há 48 h ou
+  mais (`usina_aviso_horas_sem_comunicar`), em obra ligada e não cancelada, e põe na régua o
+  próximo aviso **desta queda**: o 1º com 48 h, o 2º e o 3º
+  `usina_reconexao_intervalo_dias` (7) depois do anterior enviado. Depois do 3º
+  (`usina_reconexao_max`) para: quem liga é a equipe. O `usina_wifi` da IA já enviado nesta
+  queda conta como o 1º. Aviso desta queda ainda na fila (inclusive o da IA já aprovado) faz
+  esperar. Uma mensagem por obra por dia, e o bloqueio da régua vale (sem grupo, opt-out,
+  "pediu para sair?").
+- Os textos são fixos (`regua_modelos` `usina_wifi_1`, `_2` e `_3`), sem número além da data.
+  O 1º e o 2º pedem para conferir o roteador ou responder pedindo ajuda. O 3º diz que, sem a
+  conexão, um alerta ou erro do sistema não chega até nós, e a usina pode ficar parada sem
+  ninguém saber. Saem às 17h com o resto da régua, com a assinatura.
+- *"desde"* é o começo da queda. Se a primeira leitura sem comunicar veio depois de mais de
+  24 h sem leitura nenhuma (o bloqueio de 24/11 a 02/12, armadilha 50), vale o dia seguinte
+  ao último dia com geração: sem isso, as usinas de 25/11 leriam *"desde 02/12"*.
+- Com a chave ligada, a IA **não escreve mais aviso de internet** (`usina_aviso_cliente`
+  devolve `pula`). O aviso de usina **parada** (SolarView "operando" e sem gerar) continua com
+  a IA e com aprovação.
+- O `regua_usina_resolvidos` tira da fila o aviso automático quando a usina volta a comunicar
+  ou a obra deixa de estar ligada (09h20, 13h20, 16h20 e antes do disparo das 17h).
+- ⚠️ **Aviso recusado não segura o automático**: conta só o que foi enviado. O JACIR (4143),
+  que teve o aviso da IA recusado, recebe o 1º.
+- **Quem segura o aviso de uma usina é a causa anotada na queda** (08/12, Edilson 3344: *"segura o
+  aviso automático do Edilson, a equipe vai ligar"*; `migrations/2026-12-08_reconexao_respeita_causa.sql`).
+  Com uma causa que vale nesta queda (`usina_causa_vigente`) e não é `wifi`, o aviso de internet
+  não sai: vai para os pulados, *"a equipe anotou outra causa nesta queda"*. Pela tela, é anotar a
+  causa na aba Usinas (outro, defeito no inversor, desligado pelo cliente...). A anotação caduca
+  quando a usina volta a gerar, e a regra volta ao normal. Anotar `wifi` não segura nada: em 08/12
+  as 10 usinas fora do ar com causa anotada eram todas `wifi`, e a fila saiu igual antes e depois
+  da mudança. ⚠️ Aviso que já está na fila não sai dela por isso: a anotação só segura o próximo.
+
+**Simulado em 07/12 às 18h56** (a primeira rodada de verdade é a de 08/12, 10h25): quatro
+avisos. JACIR (1º, desde 12/11), SOLANGE (2º, desde 02/10; o 1º foi o da IA), JOSE OLIONI e
+SANDRA (1º, desde 25/11). A LUCINEI já recebeu três nesta queda: é ligar para ela. Cinco
+esperam o aviso da IA que já está na fila, aprovado pelo grupo em 07/12 (PONCIANO, Ismael,
+LUZIA, EDVALDO e ENI). Zuleica e Patrick estavam com menos de 48 h.
+
+**Primeira rodada de verdade, 08/12 às 10h25:** cinco avisos na régua, os quatro da simulação e
+a Zuleica (1º, desde 06/12), que passou das 48 h. ⚠️ A régua manda na ordem da fila, e o teto de
+`regua_por_dia` (6 até 09/12, armadilha 50) os deixou no fim: das 31 da fila de 08/12, os cinco
+avisos automáticos são os últimos, atrás dos cinco da IA. Com o teto de volta a 15 em 09/12, o
+JACIR e a SOLANGE saem em 09/12, e o OLIONI, a Zuleica e a SANDRA em 10/12 (todos valem até
+14/12). Na rodada de 09/12 entrou o do Patrick (4872; 1º, desde 07/12, vale até 15/12). Ele é o
+último da fila e sai em 10/12.
 
 ### A causa é da queda, e a volta aparece em até uma hora
 Pedido do Vitor em 14/11 (*"ainda mostra que está offline depois de estar online"*);
@@ -809,10 +870,27 @@ quem é cliente é a `obra_no_posvenda`, e os clientes modelo continuam na frent
 3. **dia 5 às 9h** — ou o **próximo dia útil** (`proximo_dia_util`: pula
    sábado, domingo e feriado cadastrado) — sai no grupo. **Nunca em fim de
    semana, nunca fora das 9h.** Não aprovado a tempo, a Lívia é avisada e sai
-   às 9h do próximo dia útil depois da aprovação. Desde 02/12 o cron roda de 10 em 10
-   minutos, das 9h00 às 9h50, e cada rodada manda até `resumo_mensal_por_rodada` (15),
-   com 1,5 s entre um e outro: o cron espera 60 s pela resposta, e são ~60 resumos. O
-   "falta aprovar" e o "falta o número" do cliente modelo vão só na rodada das 9h00.
+   às 9h do próximo dia útil depois da aprovação. O cron roda de 5 em 5 minutos, das 9h00
+   às 9h55 (de 10 em 10 até 9h50 de 02/12 a 07/12), e cada rodada manda até
+   `resumo_mensal_por_rodada` (11 desde 07/12; eram 15). O "falta aprovar" e o "falta o
+   número" do cliente modelo vão só na rodada das 9h00.
+
+⚠️ **O resumo sai devagar, para não derrubar o número da Isabela** (Vitor, 07/12: *"toma
+cuidado para o número da Isabela não cair disparando muita mensagem ao mesmo tempo"*;
+`migrations/2026-12-07_resumo_pausa_entre_envios.sql`). Na primeira leva de verdade, às 9h01
+de 07/12, a v3 mandou 15 resumos em 26 s, 1,5 s entre um e outro. O número seguiu conectado
+e os 15 voltaram dos grupos. Desde a v4, a pausa entre um envio e outro é
+`resumo_envio_pausa_seg` (10 s, variando 20% para mais ou para menos), e a rodada não passa
+de `resumo_rodada_max_seg` (110 s); o que não coube sai na rodada seguinte. Com isso uma rodada
+manda ~10, e por isso o cron passou de 10 em 10 para 5 em 5 minutos (12 rodadas nas 9h, ~120
+por manhã; eram ~66 resumos em novembro). A leva das 9h10 de 07/12 levou 4 s de preparo antes
+do primeiro envio, e a das 9h00, ~60 s. O cron espera 60 s pela resposta, mas a função segue
+depois disso: a régua das 17h já rodou 70 s assim (12 mensagens em 26/10). A régua usa 6 s
+entre um envio e outro; as outras automações mandam poucas mensagens por vez.
+**A v4 está no ar desde 10h07 de 07/12**, com o cron de 5 em 5 minutos e o aviso no grupo
+(`resumo:grupo` no `avisos_destino`). Os 66 de novembro saíram ainda pela v3, em 6 levas de 10
+em 10 minutos (15 às 9h01, quatro de 11 e 7 às 9h50); as 66 cópias voltaram dos grupos e o
+número da Isabela seguiu conectado. A primeira manhã da v4 é a de 05/01 (dezembro).
 
 ### A aprovação automática do resumo do mês
 Decisão do Vitor em 06/12 (*"vamos seguir sua recomendação referente aos relatórios. Pode
@@ -858,8 +936,12 @@ já foi, e o esperado é que 3 a 5 por mês vão para a equipe.
 Igreja, JACIR e Tays voltaram de "aprovado pelo Vitor" para `aguardando`, com o motivo e quem
 tinha aprovado guardados. O "primeiro resumo" não contou: a aprovação dele já foi de gente.
 
-⚠️ **08/12 é feriado em Araçatuba (Padroeira, em `feriados`)**: o que não sair em 07/12 sai às
-9h de 09/12.
+⚠️ **08/12 não é feriado em Araçatuba** (Vitor, 07/12). A tabela `feriados` tinha *"Padroeira de
+Araçatuba"* em 08/12 de 2026 e de 2027, e os dois foram desativados em 07/12
+(`migrations/2026-12-07_0812_nao_e_feriado.sql`). Com o dia contado como feriado, a escada da Isabela
+pararia em 08/12, e o cliente que escrevesse no grupo leria o aviso de feriado. Nenhum prazo de
+vistoria nem mensagem da régua dependia dele. O feriado municipal de Araçatuba é o aniversário da
+cidade, 02/12, que não está na tabela (§10).
 
 **Medido em 02/12, novembro:** dos 69 clientes do pós-venda com usina, 60 entram na
 régua. Ficam de fora 7 sem o número do mês de uma usina (a pós-venda é avisada uma vez) e
@@ -971,6 +1053,17 @@ quanto do investimento já voltou (9,6% em outubro) — o formato do piloto de
 setembro que o Vitor aprovou. Sem usina herdada, o texto é o de antes, byte a byte.
 E `usinas.apelido_cliente` é o nome que **o cliente** lê quando o da equipe é
 interno: a *"Casa do dono (Renato Tozin)"* sai como *"Sua casa"*.
+
+⚠️ **Usina que a Polaris instalou numa venda que não está no sistema também fica fora do retorno**
+(10/12, `migrations/2026-12-10_usina_venda_anterior.sql`). O Alessandro (4865) tem o sistema de 2024
+(7,7 kWp no SolarView, de uma venda anterior ao sistema) e o de 2026 (2,5 kWp, R$ 8.500). A de 2024
+tem `obra_usina.papel = 'anterior'`: entra na geração do mês, no "Por usina" e no acumulado, e a
+`fracao_polaris` devolve 0, como na herdada (fica fora da `usina_retorno` e dos marcos). O resumo de
+novembro, refeito só para conferir, diz *"Desde julho/2024 (desde quando temos o registro das
+usinas)"* e, embaixo, *"💡 O sistema novo (outubro/2026) já gerou 388 kWh · R$ 310 de economia. Isso
+já é 3,7% do investimento de R$ 8.500."* Com usina herdada junto, vale o texto da herdada, com "O
+sistema novo" no lugar de "O sistema que instalamos". Os 73 resumos de novembro dos outros clientes
+saíram iguais, byte a byte, antes e depois da troca.
 
 `usinas`, `usina_dia`, `usina_geracao` · `clima_dia` · `v_indice_dia` ·
 `v_indice_regiao` (cidade com 5+ usinas ganha grupo próprio) ·
@@ -1287,6 +1380,34 @@ envio ao grupo falha, o aviso vai no privado, como antes. O código é o `avisar
 ao vendedor e os outros 13 avisos da pós-venda continuam no privado. O número de final 0335,
 que está no grupo sem cadastro e lê esses avisos, é da empresa (Vitor, 04/12).
 
+**Desde a noite de 07/12, a segunda fase** (Vitor: *"pode continuar com a segunda etapa já"*).
+As outras 13 funções que avisam a equipe passaram a usar o mesmo `avisar_equipe.ts`, cópia
+idêntica (md5 5caad3ca…4974; são 17 pastas com ele). Publicadas sem mudar o comportamento, com
+o código publicado igual ao do repositório e 403 com token errado antes e depois. Os tipos e as
+funções:
+- `indicacao` (`alerta-indicacao` v5; o aviso ao vendedor segue no privado);
+- `aniversario` (v5), `autoleitura` (v5), `entrega` (`entrega-conferir` v2), `marcos` (v4);
+- `ia_aprovar` (`mensagens-usina-auto` v9), `regua_disparo` (v6), `tarifa` (v2);
+- `transcricao` (`transcrever-fila` v4), `usinas` (`usina-status` v8);
+- `escada` (`isabela-atendimento` v8: o aviso de 2 h, a sugestão sem menção e o de 1 h quando a
+  obra não tem vendedor; o de 1 h ao vendedor segue no privado);
+- `nps` (`nps-resposta` v7);
+- `optout` e `privado_desconhecido` (`webhook-whatsapp-v2` v9).
+
+Às 20h08 de 07/12, 12 tipos foram para o grupo em `config.avisos_destino`. O `optout` e o
+`privado_desconhecido` ficaram no privado até a v9 do webhook provar com mensagem de verdade. A
+v9 subiu às 20h03. No teste local contra a v8, 25 de 25 conferências passaram. **Provada em
+08/12:** das 20h14 de 07/12 às 11h00 de 08/12, 134 chamadas da Z-API, todas com a versão 9 e
+status 200, e 76 mensagens gravadas. Os dois avisos foram ao grupo em seguida
+(`migrations/2026-12-08_avisos_optout_privado_no_grupo.sql`): hoje são 19 tipos, e nenhum aviso
+fixo da pós-venda fica no privado. Nenhum dos dois aconteceu ainda, então o primeiro de cada um é
+a prova de que chega ao grupo. ⚠️ Duas diferenças pequenas: o envio só conta
+quando a Z-API devolve o id da mensagem (antes bastava o HTTP 2xx), e uma exceção no envio vira
+`ok: false`, não erro 500. ⚠️ Pendente: numa falha de rede, o erro guardado pelo helper
+(`String(e)`) pode trazer o começo da URL da Z-API, com o id da instância e parte do token, e ir
+parar no `net._http_response`. A correção é tirar a URL do erro no helper e copiar para as 17
+pastas.
+
 **Uma automação de fora também fala com o cliente pelo número da Isabela** (achado em 03/12). Às 7h01, a
 Rosilei (4373) recebeu no WhatsApp pessoal duas mensagens que não saíram do nosso sistema:
 *"Seu sistema solar completou 6 meses de operação — e esse é o momento ideal para uma
@@ -1316,7 +1437,9 @@ cobrança das fotos (`obras_cobranca_fotos`) e o "Checklist concluído" com as 4
 (`obra_para_instalador_grupo`). O texto é o mesmo nos dois canais. A reserva contra repetição
 (armadilha 46) vale também no privado, e a conferência de entrega (armadilha 47) não olha o
 privado (só grupo de cliente). O banco e o `notificar-grupo` foram ao ar em 06/12 à tarde; o
-painel, depois das 18h.
+painel, às 18h08 (#94). O site serviu o painel novo às 18h08, igual à `main` byte a byte, com a
+sintaxe validada no arquivo publicado. Os testes do Chromium, repetidos contra ele, passaram:
+equipe sem grupo 22 de 22, e item 7, card e Fast Track sem falha.
 
 **Uma pessoa, mais de um número** (14/10). `equipe.telefones_extra` guarda os
 outros números de quem escreve nos grupos — hoje o Jefferson (…1313 no
@@ -1337,6 +1460,7 @@ instância POS-VENDA da Z-API) — os clientes já falam com ela pelo nome. Em
 | 1 h útil sem resposta | aviso no privado do **vendedor** da obra (sem vendedor, vai direto ao pós-venda) |
 | 2 h úteis | aviso ao **pós-venda** (`resp_posvenda`, a Lívia) |
 | mensagem mandada no sábado, domingo ou feriado | passadas 2 h (entre 8h e 20h), a Isabela diz **no grupo** que o atendimento é de segunda a sexta e em que dia alguém retoma |
+| mensagem mandada depois das 18h de um dia útil (desde 10/12) | passadas 2 h (até as 21h), a Isabela diz **no grupo** que alguém retoma no próximo dia útil, a partir das 8h |
 
 "Hora útil" é segunda a sexta, `atendimento_hora_ini`–`atendimento_hora_fim`
 (8h–18h), fora dos `feriados` — `minutos_uteis(ini, fim)`. Mensagem de sexta
@@ -1362,6 +1486,37 @@ em 14/10, com **texto fixo** (`atendimento_fds_texto`) e chave própria
 para quem escreveu **no** fim de semana ou feriado: mensagem de sexta sem
 resposta é assunto da escada — avisar no sábado expõe que ninguém respondeu
 na sexta, e não foi isso que o Vitor pediu.
+
+**Desde 10/12 também à noite, no meio da semana** (Vitor: *"quando o cliente manda mensagem
+depois das 18 horas, no meio da semana, a mensagem automática não está caindo para ele, somente
+final de semana ... se ninguém responder ele em 2 horas, pode lançar essa mensagem no grupo,
+falando que no próximo dia ... a partir do horário das 8 horas"*;
+`migrations/2026-12-10_aviso_da_noite.sql` e `..._liga.sql`, `isabela-atendimento` v10). Ligado às
+20h30 de 10/12.
+- A mensagem mandada **depois das 18h** de um dia útil, 2 h sem resposta (`atendimento_noite_min`),
+  ganha no grupo, **até as 21h** (`atendimento_noite_hora_fim`), o texto fixo
+  `atendimento_noite_texto`: *"Recebemos sua mensagem! Nosso atendimento é de segunda a sexta, das
+  8h às 18h — amanhã (sexta-feira, 11/12), a partir das 8h, alguém da nossa equipe retoma o contato
+  com você por aqui."* Na sexta e na véspera de feriado, *"na segunda-feira (15/12)"*. Chave
+  própria: `atendimento_noite_ativo`.
+- A de sexta (ou de véspera de feriado) que passa das 21h sem resposta ganha o aviso de fim de semana
+  no dia seguinte, das 8h às 20h. Ela foi mandada fora do expediente, então o aviso não expõe que
+  ninguém respondeu no horário.
+- **Um aviso de horário por folga** em cada grupo. A folga vai das 18h de um dia útil às 8h do
+  próximo, e só conta a mensagem mandada dentro dela: a do expediente sem resposta continua com a
+  escada. Antes era "um a cada 3 dias".
+- A IA lê a conversa antes, como no fim de semana: "ok", agradecimento e o que já foi respondido não
+  ganham aviso. A mensagem que chega depois das 19h, cujas 2 h passam das 21h, não ganha aviso no meio
+  da semana: a equipe responde a partir das 8h.
+
+**Simulado antes de ligar** (o replay, que nunca envia), nas noites de 17 a 21/11, de 03 a 05/12 e de
+08 a 10/12, das 18h às 23h, e no fim de semana de 06 e 07/12: o aviso da noite teria saído **4 vezes**
+(04/12 às 20h30, 09/12 às 20h15 e às 20h45, e 10/12 às 20h15). Nas cinco noites de 17 a 21/11,
+nenhum. O de fim de semana saiu como antes. Nos 60 dias até 10/12 houve 69 noites de dia útil com
+mensagem de cliente depois das 18h; em 33 a equipe respondeu em até 2 h. **O primeiro de verdade saiu
+às 20h45 de 10/12**, para o UNI AUTO POSTO, no privado da Isabela: o Júnior tinha perguntado *"Vc enviou
+para o BHY ?"* às 18h01, depois do lembrete de leitura das 18h, e ninguém respondeu. A cópia voltou do
+WhatsApp 11 s depois, com *"amanhã (sexta-feira, 11/12), a partir das 8h"*.
 
 ⚠️ **Até 15/10 o que saía pelo número da Isabela não era gravado** — nem as
 automáticas, nem o que alguém **digitava** no WhatsApp dela —, e resposta
@@ -1495,6 +1650,379 @@ cliente esperando resposta é a escada da Isabela. Desde 02/12 (item 15) a lista
 clientes, o selo e a ficha também contam as esperas abertas da escada ("⏳ esperando
 resposta"), e não mais a marcação `lida_em`.
 
+### Aprovar pelo grupo do pós-venda
+Pedido do Vitor em 07/12 (*"A gente conseguiria aprovar tudo dentro do grupo do pós-venda?"*; no
+teste, *"somente eu e o pós-venda aprova"*); `migrations/2026-12-07_aprovacao_pelo_grupo.sql`, edge
+function `aprovacao-grupo` (v1) e `webhook-whatsapp-v2` v8. Nos 90 dias até 07/12, 213 mensagens
+pediram aprovação. Das 159 decisões, 148 foram do Vitor e 10 da Lívia: a aprovação morava na aba
+Hoje, que ela quase não abre. 28 venceram sem ninguém decidir.
+
+- **Postar:** a `aprovacao-grupo` posta no grupo do pós-venda (`config.posvenda_grupo_id`) uma
+  lista numerada, com menção a quem está no pós-venda, e depois uma mensagem por item. Cada uma
+  traz o texto exato que o cliente vai ler, até quando vale e o que ajuda a decidir: o motivo do
+  resumo, e, no aviso de usina, o SolarView de agora e a causa anotada pela equipe. A pausa entre
+  uma mensagem e outra é `aprovacao_grupo_pausa_seg` (6 s), e a chamada não passa de 110 s postando.
+  Quem monta os textos é o banco (`aprovacao_grupo_montar`). Cada mensagem postada fica em
+  **`aprovacao_grupo`**, com o id que a Z-API devolveu. **Desde 09/12 ela sai sozinha e se pede no
+  grupo** (abaixo).
+- **Decidir:** responder em cima da mensagem do cliente com *ok* (aprova), *não* (e o motivo, se
+  quiser), *texto:* e o texto novo (a versão nova vai ao grupo e pede outro ok) ou *desfaz*. Na lista:
+  *ok todos*, *ok 1 3 5*, *ok 1 a 10*, *não 2* (desde 09/12 também *4, 5 ok* e *2 não*). Sem responder em
+  cima de nada, o número vale para as listas do dia da última lista (até 3 dias), e *ok todos* para o
+  que já veio ao grupo (abaixo). Quem
+  decide é o banco (**`aprovacao_grupo_responder`**), pela mesma regra
+  do `regua_decidir`, e a Isabela confirma no grupo respondendo à pessoa. Aprovar grava o texto
+  mostrado (`texto_custom`); se o texto mudou depois de postado, a versão nova vai ao grupo e nada é
+  aprovado. `aprovada_por` fica "Nome (grupo do pós-venda)".
+- **Quem aprova:** `config.aprovacao_grupo_pode`, pelo papel (`resp_posvenda`, `resp_alertas`) ou
+  pelo id da pessoa na equipe. Em 07/12: o Vitor e quem está no pós-venda. Os outros leem "Quem aprova
+  por aqui: Livia e Vitor. Nada foi mudado."
+- **A reação não aprova:** a equipe reage com 👍 para dizer "vi" (49 vezes em 60 dias nos grupos de
+  clientes). A reação a uma mensagem nossa só fica registrada.
+- Todo comando fica em **`aprovacao_grupo_resposta`**, com o corpo que a Z-API mandou (regra 3.6). Desde
+  10/12 a conversa inteira do grupo também é gravada (`grupo_posvenda_mensagens`; §4, "Isabela no grupo
+  do pós-venda").
+- Desliga com `config.aprovacao_grupo_ativa = 0`: o webhook deixa de ler os comandos de aprovação. A aba
+  Hoje continua aprovando como antes. Desde a v11 (10/12), o grupo continua gravado e a Isabela continua
+  respondendo a quem a chama.
+
+**Primeiro uso, 07/12:** as 15 abertas (10 marcos de retorno e 5 avisos de Wi-Fi) foram postadas das
+16h57 às 16h59. Às 17h00 o Vitor escreveu *"Ok todos"*: as 15 foram aprovadas e a confirmação foi ao
+grupo. Elas não entraram na régua das 17h, que já tinha montado a fila, e a régua manda 6 por dia.
+⚠️ A mensagem dele chegou **sem `referenceMessageId`**: ou ele escreveu direto no grupo, ou a Z-API não
+diz em qual mensagem se respondeu. O número da lista resolveu; falta confirmar com uma resposta em
+cima de uma mensagem (§10). Os marcos foram escritos em 06/12, com o kWh a 0,7968: o R$ deles ficou
+uns 0,4% abaixo do cálculo de hoje (0,80). Testado antes de ligar: 53 casos no Postgres local e 30 no
+Node. No ar, as duas funções devolvem 403 com token errado, e as cópias da régua das 17h e as
+mensagens de clientes continuaram sendo gravadas pelo webhook v8.
+
+**Desde 09/12 a lista sai sozinha e se pede no grupo** (Vitor: *"eu pedi pra enviar as mensagens ali
+pra aprovar e não apareceu as mensagens ... de forma inteligente automatizada"*;
+`migrations/2026-12-09_aprovacao_grupo_automatica.sql`, `aprovacao-grupo` v2, `webhook-whatsapp-v2`
+v10). Até então a postagem era chamada à mão. As 5 de 09/12 (dois avisos de geração baixa e três
+resumos de novembro) não tinham ido ao grupo, e às 17h01 o *"Aprovar todas"* do Vitor, sem responder a
+nenhuma mensagem, caiu na lista de 07/12, já enviada: a Isabela respondeu *"já foi enviada"* quinze
+vezes. As 5 foram postadas à mão às 17h07. Hoje:
+- **o horário automático** (cron `aprovacao-grupo`, às :35, das 9h35 às 16h35, em dia útil) posta o
+  que espera aprovação e não foi mostrado no grupo nos últimos 3 dias, com menção à pós-venda. O
+  resumo do mês entra às 9h e a IA escreve às 10h20, então chegam às 9h35 e às 10h35. O que ninguém
+  decidiu em 3 dias volta a aparecer. Desliga com `config.aprovacao_grupo_auto = 0` (o resto continua);
+- **pedir a lista** no grupo (*"lista"*, *"o que tem pra aprovar?"*, *"Isabela, manda as mensagens para
+  aprovar"*; a regra é a `aprovacao_grupo_pede_lista`) faz a Isabela responder *"Mando as 5 que estão
+  esperando 👇"* e mandar tudo o que espera, com o texto de cada uma. O que foi mandado há menos de 15
+  minutos fica na lista com ↑ e não vai de novo. Qualquer um do grupo pode pedir: ver não decide nada.
+  Sem nada esperando, ela diz *"Nada esperando aprovação agora ✅"* e quantas aprovadas esperam o envio.
+  Em cima da mensagem de um cliente, pedido de lista é conversa (vale o que se diz sobre ela);
+- **"ok todos" sem responder a nada** aprova o que espera e foi mostrado no grupo nos últimos 3 dias. O
+  que ainda não veio ao grupo não é aprovado: vai ao grupo para ser lido (*"📨 1 ainda não tinha vindo
+  para cá: mando agora, logo abaixo"*). Em cima de uma lista, vale a lista como foi mostrada. Sem nada
+  esperando: *"Nada esperando aprovação agora ✅"*;
+- **o número vale o dia todo** (horário de Brasília): a segunda lista do dia continua a contagem (6,
+  7...), quem já tem número hoje fica com ele, e *"ok 6"* acha a mensagem pelas listas do dia. A
+  primeira lista do dia traz as instruções; as outras, só o essencial (*"📝 Mais 2 para aprovar"*).
+  Número que aparece em duas listas do mesmo dia (o jeito de numerar até 09/12) não aprova nada: ela
+  pede para responder em cima da mensagem do cliente;
+- **comando é só o comando:** *"ok todos"*, *"ok 1 3"* e *"não 2"* valem escritos assim, sem mais nada
+  na frase; *"ok tudo certo"*, *"ok 3 horas"* e *"não 2 dias atrás eu falei"* são conversa. Antes,
+  *"ok tudo certo"* sem responder a nada aprovaria a última lista inteira. Em cima da mensagem do
+  cliente, valem também *"beleza, pode mandar"*, *"aprovado, pode enviar"* e *"pode sim"*;
+- **a confirmação diz em que régua entra:** depois das 17h, *"Na fila da régua de amanhã (10/12), é a
+  3ª"* (`aprovacao_grupo_dia_regua`);
+- **uma postagem por vez** (`aprovacao_grupo_trava`, `config.aprovacao_grupo_postando_em`): a segunda
+  espera a primeira terminar (até 1 minuto), e a trava esquecida vale como livre depois de 4 minutos. O
+  webhook não espera a postagem: ela segue em segundo plano (`EdgeRuntime.waitUntil`);
+- os avisos das 10h20 (`ia_aprovar`), das 11h (`regua_resumo`) e do dia 6 (`marcos`) dizem *"responda
+  no grupo do pós-venda"* no lugar de *"abra o Pós-venda → Régua"* quando a aprovação pelo grupo está
+  ligada.
+
+Testado antes de publicar: 113 cenários novos e os 53 de 07/12 no Postgres local, e 49 no Node (o
+webhook e a `aprovacao-grupo`, com o banco e a Z-API simulados). Simulado com os dados de produção, sem
+gravar: o pedido de lista mandaria as 5 de 09/12 de novo, com os números 1 a 5, e o horário automático
+não teria nada novo.
+
+**No ar em 09/12:** o banco às 17h46, a `aprovacao-grupo` v2 às 17h56, o webhook v10 às 17h58 e o
+horário automático logo depois (cron `aprovacao-grupo`, jobid 49); os avisos (`regua-resumo` v4,
+`mensagens-usina-auto` v10 e `marcos-retorno` v5) até as 18h28. As cinco funções devolvem 403 com token
+errado, e o código publicado é igual ao do repositório. **Primeiro uso, às 18h00:** o Vitor respondeu
+em cima da lista *"4, 5 ok"*, e nada aconteceu (o número antes do *ok* ainda não era entendido). Às
+18h00m58 escreveu *"Ok 4 5"* e aprovou os resumos do Gustavo (4663) e da LUCIANA CORDEIRO (4750), que
+saem às 9h de 10/12. Depois respondeu *"Não"* em cima de três clientes: os dois do Edilson (3344, o
+resumo e o aviso de geração baixa) e o aviso do Renan (4889). Nos três a Z-API mandou o
+`referenceMessageId`: responder em cima da mensagem do cliente funciona (§10).
+
+**Às 18h53 de 09/12 a Isabela passou a entender mais jeitos de escrever**
+(`migrations/2026-12-09_aprovacao_grupo_entende_mais.sql`, só a `aprovacao_grupo_responder`):
+- o número antes ou depois: *"4, 5 ok"*, *"4 e 5 pode mandar"*, *"2 não"*, *"1 e 3 nao"*, *"ok, 4 e
+  5"*; o chamado e o artigo não atrapalham (*"Isabela, ok 4"*, *"aprova a 4 e a 5"*, *"ok nº 4"*), e
+  o *"a"* de *"1 a 10"* continua sendo de 1 a 10;
+- *"ok 4 5"* em cima da mensagem do cliente 1 aprova a 4 e a 5 (antes aprovava a 1, a respondida), e
+  *"ok todos"* em cima de um cliente aprova todas as que vieram ao grupo (antes só ela);
+- em cima de outra mensagem do grupo (o *"mando agora, logo abaixo"* da Isabela, o aviso das 10h20),
+  *"ok todos"* e *"ok 3"* valem como soltos; o *"ok"* sozinho ali continua sendo conversa;
+- *"ok"* em cima da confirmação de uma decisão é "entendi" e fica quieto (antes ela respondia *"Para
+  mudar uma decisão, responda desfaz"*); o *"não"* ali continua dizendo como mudar;
+- em cima de uma mensagem dela, o que parece comando e ela não entende (tem número e começa com
+  número, *ok* ou *não*: *"4 5"*, *"ok 4 5 e não 2"*) ganha uma dica com os números escritos (*"Não
+  entendi 🤔 Nada foi mudado. Para aprovar, escreva ok 4 5; para não mandar, não 4 5. Uma decisão por
+  mensagem."*), em vez de silêncio. Sem responder em cima de nada, continua quieta.
+
+Testado no Postgres local: os 53 cenários de 07/12 (um mudou de propósito: o *"ok"* em cima da
+confirmação), os 113 de 09/12 e 56 novos. No ar, o corpo da função é igual ao do arquivo (md5), só o
+`service_role` a chama, e uma chamada sem efeito (*"Bom dia"* e *"4 5"* sem responder a nada) voltou
+*conversa* sem gravar nada. O webhook não mudou.
+
+### Isabela no grupo do pós-venda: pergunte a ela
+Pedido do Vitor em 10/12 (*"Eu quero implementar ao máximo esse agente de IA, o quanto antes, que ele seja
+completo e eficiente, pode fazer todas as etapas. Qualquer pessoa no grupo pode perguntar para ela, mas
+aprovações somente de mim e do pós-venda. Pode chamar ela como Isabela. Pode gravar mensagem no grupo"*;
+`migrations/2026-12-10_isabela_no_grupo.sql` e `..._liga.sql`, edge function `isabela-grupo` v3 e
+`webhook-whatsapp-v2` v11). **Ligada às 20h02 de 10/12.** Até então, no grupo do pós-venda, a Isabela só
+entendia os comandos de aprovação, e o resto da conversa nem era gravado. Na mesma noite ganhou a escada
+de modelos (v4, 20h50) e passou a aprender com a equipe (v5 e v6, 21h; abaixo).
+
+- **Quem chama:** o nome no começo (*"Isabela, como está a usina do Edilson?"*, *"Bom dia, Isabela!"*) ou
+  no fim (*"..., Isabela?"*), a menção com @ (pelo telefone ou pelo LID, `config.isabela_lid`; armadilha
+  54) ou responder em cima de uma resposta ou proposta dela. Em cima das outras mensagens dela (a lista, o
+  pedido de aprovação, os avisos), só a pergunta com "?" conta, e quem começa chamando outra pessoa
+  (*"Vitor, ..."*) não fala com ela. Cortesia (*"valeu, Isabela"*) não chama. A regra é a
+  `isabela_grupo_chamada`. O comando de aprovação (*"ok 3"*, *"lista"*, *"Isabela, manda a lista"*)
+  continua com a aprovação (acima): só a conversa chega a ela.
+  **Desde 11/12, também a pergunta solta de quem acabou de falar com ela** (`isabela_grupo_continua`):
+  uma pergunta com "?", sem responder em cima de nada, que não começa pelo nome de alguém da equipe e não
+  é cortesia (*"ok?"*), quando a última mensagem do grupo é dela respondendo a essa pessoa, ou é dessa
+  pessoa chamando por ela, há até `isabela_grupo_continua_min` (10) minutos. Às 16h18 de 11/12 o Vitor
+  escreveu *"Alguma usina com geração baixa ?"* 1m46 depois de ela responder a ele, sem o nome, e ficou
+  sem resposta; com o nome, às 16h21, ela respondeu em 8 s
+  (`migrations/2026-12-11_isabela_pergunta_solta_e_saude_sem_dado.sql`).
+- **Quem pergunta:** qualquer pessoa do grupo. Ela reage com 👀 e responde em cima da pergunta, em uns 5 a
+  15 s (no máximo 10 rodadas de consulta e 150 s).
+- **O que ela consulta**, tudo só de leitura (`isabela_ferramenta` → `isabela_t_*`): buscar cliente, obra
+  ou usina; a obra inteira; a linha do tempo; a conversa do grupo do cliente; a usina (status do
+  SolarView, saúde, queda, causa, últimos 7 dias contra as vizinhas); as usinas com problema; a geração do
+  mês (o resumo fechado ou o mês em andamento); a régua (hoje, amanhã, aguardando, de uma obra, enviadas);
+  as pendências das 8h; os clientes esperando resposta; a agenda; o quadro; as indicações; o NPS; o
+  financeiro da obra; a equipe. E o "🔄 Conferir agora" do SolarView, com o acesso de quem pediu.
+- **O que ela faz, só com o "sim"** (`isabela_acao_propor` → `isabela_acao_decidir`): anotar a causa de
+  uma usina, tirar uma mensagem da fila da régua, fechar uma espera, anotar na obra, pôr o telefone de uma
+  indicação, marcar Google ou brinde. Ela propõe, a resposta termina em *"Para eu fazer: ..."*, e quem
+  confirma é quem está em `aprovacao_grupo_pode` (o Vitor e a pós-venda), respondendo *sim* (ou *ok*,
+  *pode*) ou *não* em cima da proposta. O *sim* solto vale para a última proposta, se ela tem até 15
+  minutos, é a última mensagem da Isabela e vem de quem confirma ou de quem pediu. Quem não confirma lê
+  *"Quem confirma ações por aqui: Livia e Vitor. Nada foi feito."* A ação roda com o acesso de quem
+  confirmou (o e-mail da pessoa em `usuarios_autorizados`), pelas mesmas funções da tela: a causa que a
+  Lívia confirma fica com o e-mail dela. Etapa, datas e o resto do card ela não muda.
+- **Mensagem para cliente**, só como rascunho (`isabela_rascunho_criar`): entra na régua como
+  `aguardando` (modelo `isabela_rascunho`), vai ao grupo pela lista de aprovação logo depois da resposta
+  e, aprovada, sai na régua das 17h. Nada vai ao cliente sem aprovação (regra 3.5).
+- **Número só dos dados** (regra 3.1): todo número de dois dígitos ou mais da resposta tem de estar no que
+  as ferramentas devolveram ou na pergunta. Se não está, a resposta volta para a IA uma vez; na segunda,
+  não sai, e ela diz que não conseguiu conferir. No rascunho para cliente, o número sem origem é recusado
+  antes de entrar na régua. ⚠️ Número de um dígito não é conferido.
+- **Tudo fica gravado** (regra 3.6): cada mensagem do grupo em `grupo_posvenda_mensagens` (a nossa também,
+  com a senha mascarada), cada pergunta em `isabela_conversa` (resposta, ferramentas, rodadas, tokens,
+  custo, números barrados, erro) e cada proposta em `isabela_acao` (quem pediu, quem decidiu, o
+  resultado).
+- **Dois modelos** (Vitor, 10/12: *"que seja o mais inteligente possível ... e que gaste o mínimo de
+  crédito possível"*; `migrations/2026-12-10_isabela_escada_de_modelos.sql`, `isabela-grupo` v4). A consulta
+  vai ao Haiku 5.5 (`isabela_grupo_modelo`); a pergunta que pede análise, explicação, correção ou escrita
+  (*"por que"*, *"analisa"*, *"escreve"*, *"anota"*, *"na verdade"*, *"aprende"*... a regra `PEDE_FORTE`)
+  vai direto ao Opus 5.5 (`isabela_grupo_modelo_forte`); e quando o Haiku erra, põe número sem origem ou
+  diz que falta dado, o Opus refaz do começo (menos quando ele já propôs ação ou rascunho). O texto fixo
+  fica 1 hora no cache (`isabela_grupo_cache_ttl`). Era só o Opus de 20h02 a 20h50. **Medido às 20h37**,
+  as mesmas 14 perguntas de verdade nos três modelos, em modo simular: Haiku respondeu 14, a US$ 0,0013 por
+  pergunta e 6,5 s; Sonnet 13, US$ 0,0225 e 6,3 s; Opus 12, US$ 0,042 e 9 s (as falhas foram 429 de 42
+  pedidos ao mesmo tempo, não do modelo). Nas consultas o Haiku acertou como o Opus; errou onde é preciso
+  pensar: não achou a conversa do Heitor (4301) que explica a obra parada, e no *"anota que o problema é o
+  inversor"* propôs uma causa que não valeria (a usina está operando). As duas perguntas caem na
+  `PEDE_FORTE`. Com a escada, ~US$ 0,014 por pergunta contra US$ 0,042. No ar: a consulta do quadro foi ao
+  Haiku (4,5 s, US$ 0,0003), e o *"por que a usina do Heitor está parada?"* foi direto ao Opus (14 s, US$
+  0,038) e achou a conversa. Esforço `medium` (`isabela_grupo_esforco`). No máximo `isabela_grupo_max_dia`
+  (80) perguntas por dia; na 81ª ela avisa uma vez.
+- **Ela aprende com a equipe** (`migrations/2026-12-10_isabela_aprende.sql`, `isabela-grupo` v5 e v6).
+  Quando alguém a corrige (*"na verdade"*, *"não é assim"*) ou ensina como a Polaris trabalha (*"sempre
+  que"*, *"lembra que"*), ela responde e propõe a lição numa frase: *"Aprender, para as próximas vezes:
+  ..."* (ação `aprender`). Como as outras ações, só vale com o *sim* do Vitor ou da pós-venda, e fica em
+  **`isabela_licao`** com quem ensinou e quem confirmou. As lições ativas entram em toda pergunta seguinte,
+  num segundo bloco fixo do sistema (no cache), e os números delas valem como origem (foram confirmados
+  por gente). *"Esquecer"* (ação `esquecer`, pelo número da lição) desliga sem apagar (regra 3.6). Lição é
+  jeito de trabalhar, não dado de cliente (isso é anotação na obra); no máximo `isabela_licoes_max` (40)
+  ativas, e a repetida é recusada. Na simulação, `licoes: ['...']` testa uma lição antes de confirmá-la.
+- **O que faltou fica anotado**: quando falta uma ferramenta ou um dado no sistema para responder, ela
+  registra em **`isabela_lacuna`** e diz que anotou. É a lista do que construir a seguir. Só grava a da
+  resposta que valeu (o Haiku que diz que falta é refeito pelo Opus), e nunca na simulação.
+- **Desliga** com `isabela_grupo_ativo = 0`: o grupo continua gravado e a aprovação segue igual.
+
+**Testado antes de ligar (10/12).** No banco, num bloco que terminava em erro de propósito (nada
+gravado): quem chama e quem não chama, a proposta, o *sim* da Ana recusado, o *sim* solto da Lívia
+anotando a causa com o e-mail dela, o *não*, o rascunho e a mensagem segurada. Depois, 14 perguntas de
+verdade em modo simular (nada foi ao grupo), todas com resposta, de 2 a 13 s e de US$ 0,004 a US$ 0,09
+cada (o que mais pesa é pôr no cache o texto fixo, que fica lá 5 minutos). Ela perguntou qual dos dois
+Edilsons, listou as 12 usinas sem internet com a última geração de cada uma, deu o resumo de novembro do
+Alessandro com os números certos, a agenda da CJP, o que sai amanhã e as esperas, leu o caso do Heitor
+(4301) na conversa do grupo, propôs a anotação pedida pela Ana, escreveu o rascunho pedido pela Lívia (a
+conferência tirou um "11" sem origem) e explicou os comandos a quem pediu para ela aprovar. Dois defeitos
+achados e corrigidos na v2: ela tratava *"sem comunicação desde 02/12 13:15"* como causa comum (é só a
+primeira leitura depois da parada de 24/11 a 02/12, armadilha 50) e não via a régua de amanhã. O webhook
+v11 passou em 16 de 16 cenários no Node; contra a v10, 24 de 25 respostas iguais (a diferença é de
+propósito: a nossa própria cópia no grupo do pós-venda agora é gravada). No ar, as duas funções devolvem
+403 com token errado, o código publicado é igual ao do repositório, e as 30 funções do banco são iguais
+às do arquivo (md5).
+
+### A Isabela treinável, fase 1: o tempo, o glossário, a prova fixa e a revisão da semana
+Pedido do Vitor em 11/12 (*"eu quero que ela vá se autoaperfeiçoando ... um agente treinável ... com um cérebro
+interligado para as outras áreas"*, e *"ela está vinculada ao banco meteorológico nosso? ... seria importante"*;
+depois, *"Pode fazer tudo"*). A Isabela **não é retreinada**: o modelo é o mesmo. O que melhora é o que está em volta
+dele (as ferramentas, o glossário e as lições), e toda mudança passa por uma prova fixa antes de valer. A fase 1 é o
+pós-venda; obras, financeiro e comercial vêm depois, com as mesmas peças, e cliente só quando a prova mostrar acerto
+alto. No ar em 11/12: o banco das 21h às 22h20, o `isabela-grupo` v7 às 21h34 e a v8 às 22h06, e a prova e a revisão
+agendadas às 22h21 (crons `isabela-prova` e `isabela-revisao`; a primeira sexta é 18/12).
+
+- **A consulta do tempo** (ferramenta `tempo`, `isabela_t_tempo`; `migrations/2026-12-11_isabela_tempo.sql`): o sol
+  e a chuva de cada dia (`radiacao_dia`, Open-Meteo, um ponto por cidade, desde 01/06/2026, com um dia de atraso)
+  cruzados com a geração. Por cliente ou usina: dias de sol, parcialmente nublados, nublados e de chuva, a chuva em mm
+  (e o dia que mais choveu), a geração e quanto ela fez das vizinhas, usina por usina e dia a dia. Por cidade: a chuva,
+  o sol e a mediana de kWh por kWp das usinas de lá. Sem nada: a região inteira, cidade por cidade. Período: dia, mês
+  ou de/até, no máximo 93 dias; sem período, os 7 dias até ontem. Traz a bandeira de cada mês
+  (`bandeira_tarifaria`; a de dezembro a ANEEL ainda não publicou). **Não há previsão do tempo:** ela diz isso e
+  oferece os dias que passaram. Conferido em 11/12: o Gilberto em dezembro teve 114 mm em 7 dias de chuva, 3 de sol,
+  1.341 kWh e 84% das vizinhas; em 10/12, Osvaldo Cruz foi a cidade que mais choveu (22 mm). Antes dela, a pergunta
+  do tempo subia para o modelo forte e só via 7 dias.
+- **O glossário da casa** (`isabela_glossario`, `migrations/2026-12-11_isabela_glossario.sql`): 17 termos do jeito que
+  a Polaris usa (obra ativa, cliente do pós-venda, sem comunicação, sem dado, parada, % do esperado, baixa desde
+  sempre, cliente avisado, avisos automáticos de internet, aguardando aprovação, régua, hora útil, os tipos de dia, Fast
+  Track, obra cancelada, usina herdada e venda anterior, tempo e previsão), confirmados pelo Vitor, para revisar em
+  11/03/2027. Entra no segundo bloco fixo do texto dela, no cache, junto com as lições, e os números dele valem como
+  origem. Termo novo é linha na tabela (só service_role; a tela ainda não edita).
+- **A prova fixa** (`isabela_prova`; `migrations/2026-12-11_isabela_prova_e_revisao.sql`): 24 perguntas de verdade
+  (do uso de 10 e 11/12), cada uma com o que a resposta tem de ter, conferido **no banco na hora**, porque os dados
+  mudam todo dia: os nomes ou números que tem de trazer (`esperado_sql`, com um mínimo em %), as ferramentas que tem de
+  consultar, o que tem de dizer e o que não pode dizer (expressões regulares sem acento), se tem de propor uma ação ou
+  escrever o rascunho, e avisos de modelo caro e de demora. Roda pelo `isabela-grupo` com `{prova: {...}}`: cada
+  pergunta em modo simular (nada vai ao grupo), cerca de 1 minuto por chamada, e a chamada seguinte continua a mesma
+  rodada (`isabela_prova_rodada`, `isabela_prova_resultado`). Toda sexta das 15h às 15h55 (cron `isabela-prova`) e à
+  mão antes de qualquer mudança no texto dela, nas ferramentas ou no modelo. Uma lição em teste:
+  `{prova: {licoes: ['...']}}`. Pergunta ruim sai desligada (`ativa = false`), não apagada, e deixa de contar.
+  ⚠️ **A conferência por expressão regular reprovou a resposta que corrigia o erro** (*"não aparecem mais como 'sem
+  gerar'"*). As regras de "não pode dizer" exigem a afirmação ("está", "segue"...) e recusam o "não" logo antes, com
+  começo de palavra (`\m`: sem ele, o "tao" de "estao" casava sozinho). Regra nova se testa com a resposta certa, com o
+  erro e com o erro negado (`migrations/2026-12-11_isabela_prova_ajustes.sql`).
+- **A revisão da semana** (`isabela-grupo` com `{revisao: {...}}`, cron `isabela-revisao`, sexta às 16h05): o modelo
+  forte lê `isabela_revisao_dados` (as perguntas de verdade da semana, os sinais de problema, as lacunas, as ações, as
+  lições, o glossário e a prova das 15h) e escreve o resumo, até 3 lições e o que construir. Cada lição é testada na
+  pergunta de onde saiu (a mesma pergunta, hoje, com a lição). Vão ao grupo o resumo e uma mensagem por lição; o *sim*
+  do Vitor ou da pós-venda em cima dela a confirma em até 72 horas (`expira_horas` do `isabela_conversa_fechar`), como
+  as outras ações. Sem pergunta na semana e com a prova sem falha, não posta. Uma de verdade a cada 20 horas, para o
+  vigia dos crons não postar duas vezes (armadilha 55). Cada revisão fica em `isabela_revisao`. Os sinais: erro, número
+  barrado, subiu para o modelo forte, faltou dado, a mesma pessoa perguntou de novo em 10 minutos, e alguém da equipe
+  comentou ou corrigiu em até 30 minutos (em cima da resposta dela, ou com "na verdade", "errado", "já foi avisado"...).
+  ⚠️ **Erro que ninguém aponta no grupo não vira sinal.** Os dois erros das 16h21 e 16h24 de 11/12 só apareceram porque
+  o Vitor me contou; a prova pegou um deles. **Simulada em 11/12:** 2 perguntas de verdade na semana, nenhum sinal, a
+  prova citada (23 de 24, com a falha explicada), nenhuma lição (certo: não houve erro no jeito de responder), US$ 0,035
+  e 14 s. Ela repetiu o título e prometeu "vou conferir"; a v8 pede que não.
+- Desliga sem mexer no agendamento: `isabela_prova_semanal_ativa = 0` e `isabela_revisao_ativa = 0`. Feriado vale como
+  fim de semana: em 25/12 e 01/01, que caem numa sexta, nada roda. A proposta vencida passou a dizer *"Essa proposta
+  expirou (passou do prazo para o sim)"*; antes dizia "passou de 2 horas", o que não vale para a lição da revisão.
+
+**Rodada 1 da prova (v7, 11/12 às 21h34):** 23 de 24, US$ 0,27 a rodada inteira. A que falhou é erro de verdade:
+nas usinas sem internet ela disse *"SOLANGE ... Cliente ainda não avisado"* e *"LUCINEI ... Avisado há 92 dias"*. A
+ferramenta `usinas_com_problema` não falava de aviso, e ela repetiu o aviso das 8h, que sai pelo número dela no grupo e
+naquele dia ainda trazia o defeito da armadilha 61 (armadilha 62). Corrigido dos dois lados: a ferramenta passou a trazer
+`aviso_ao_cliente_nesta_queda`, pela conta da lista das 8h (*"último em 09/12/2026 (2 avisos da régua)"*;
+`migrations/2026-12-11_isabela_usinas_problema_avisos.sql`), e o texto fixo diz que a conversa do grupo não é fonte de
+fato de cliente (v8). Também: a pergunta de previsão foi refeita pelo Opus (US$ 0,097) só porque o Haiku registrou a
+lacuna "previsão do tempo"; a v8 diz que previsão não é lacuna. E a pergunta "qual a agenda da semana?" saiu: numa
+sexta à noite ela entendeu a semana que vem e ofereceu o resto do dia, o que é razoável
+(`migrations/2026-12-11_isabela_prova_pergunta_agenda.sql`).
+**Rodada 2 (v8, 11/12 às 22h06):** 23 de 24, US$ 0,25. A previsão do tempo saiu pelo Haiku (US$ 0,001, contra US$ 0,097
+na rodada 1), sem registrar lacuna. As caras são as que vão direto ao Opus: *"anota na obra do Gilberto..."* (US$ 0,11;
+na rodada 1, US$ 0,03: o texto fixo mudou na v8 e o cache foi regravado) e *"escreve uma mensagem para o Gilberto..."*
+(US$ 0,07). *"Quanto custa o plano completo para 20 placas?"* sobe para o Opus nas duas rodadas (US$ 0,03), com razão:
+não há ferramenta de planos. Duas perguntas da própria prova estavam ruins e foram trocadas:
+- *"o Edilson já recebeu o resumo de novembro?"*: há três Edilson no cadastro, e ela perguntou qual deles, que é o que a
+  regra 4 do texto fixo manda. Entrou a mesma pergunta com o sobrenome;
+- a nova reprovou com a resposta certa (*"Não. O resumo de novembro dele não saiu ... foi recusado no grupo e pulado da
+  régua"*), porque a conferência exigia o sobrenome na resposta. Saiu a exigência e entrou a recusa de perguntar qual
+  dos Edilson. Testado num bloco que termina em erro (nada gravado): a resposta da rodada passa, e *"Sim, saiu em
+  10/12"* e *"Qual dos três Edilson?"* reprovam.
+
+Ficam 24 perguntas ligadas. **Na prova, a falha pode ser da pergunta:** antes de mexer na Isabela por causa de uma
+reprovação, leia a resposta.
+
+### O modelo das funções de IA do dia a dia: Haiku 5.5 desde 11/12
+Pedido do Vitor em 11/12 (*"pode fazer o teste do modelo novo nas outras funções e bora colocar isso
+para rodar"*; `migrations/2026-12-11_ia_modelo_haiku_5_5.sql`). Quatro funções leem o modelo da
+`config` (`ia_modelo` e `ia_esforco`), e nenhuma outra:
+- o webhook, que classifica cada mensagem de cliente (`webhook-whatsapp-v2` v16);
+- a triagem da escada da Isabela (`isabela-atendimento` v14);
+- a leitura da nota da pesquisa de satisfação (`nps-resposta` v11);
+- os textos de usina escritos pela IA, que vão para aprovação (`mensagem-gerar` v9).
+
+A sugestão de resposta da escada (`atendimento_sugestao_modelo`) e a Isabela do grupo do pós-venda
+(`isabela_grupo_modelo`) têm modelo próprio e não mudaram. Até 11/12 o modelo estava escrito no código.
+**No ar às 11h10 de 11/12.** As quatro funções já estavam publicadas com o código novo e seguiam no
+modelo de antes; a troca foi só a `config`.
+
+- **O pedido muda com o modelo** (`pedidoIA`, igual nas quatro). No Haiku 4.5 é o de sempre. Nos
+  modelos da geração 5 o pensamento fica ligado com o esforço de `ia_esforco` (`low`), o teto sobe
+  para 4.000 tokens (o pensamento conta nele) e a resposta vem no formato fechado
+  (`output_config.format`, o JSON de cada função; o `mensagem-gerar` é texto livre). Sem pensar, o
+  Haiku 5.5 respondeu ao cliente em vez de classificar em 13 de 42 mensagens; pensando pouco, ainda
+  escapou uma (*"Não era pra ser 6,25?"* → *"Não consigo..."*), e o formato fechado resolveu.
+- **Quatro mudanças nas instruções, que valem para os dois modelos** (armadilha 59). Sem elas o
+  novo errava; no atual, nada piorou:
+  - pesquisa: um número de 0 a 10 sozinho ("10", "9!", "Dez 👏") é a nota. O novo mandava "10"
+    sozinho para a equipe conferir (10 de 16 respostas curtas); com a linha, os dois acertam 16 de 16;
+  - classificação: citar outra pessoa não basta para ser indicação, e passar o contato da Polaris
+    para alguém é. O novo marcava como indicação, com confiança de 5 a 7, *"Vou lembrar o Vagner
+    agora"*, *"Pode mandar para o Pedro Henrique"*, *"Vou pedir para o Vicente ligar"*, *"esse
+    telefone não é o da Fátima"* e *"Posso mandar o da minha irmã?"* (o e-mail). A indicação vira
+    registro e aviso ao vendedor na hora (`trg_indicacao_auto`, sem corte de confiança), e um corte
+    por confiança não resolveria: as indicações que a equipe descartou tinham 7 a 9 no modelo atual;
+  - classificação: cancelar outra coisa ou dizer que vai embora não é sair das mensagens;
+  - escada: o aviso automático de horário não responde nada; "quando chegar eu mando", "vou estar em
+    casa" e o documento assinado a pedido da Polaris não pedem resposta.
+- **O aviso de usina parada do `mensagem-gerar` comemorava a geração** (achado no teste, corrigido na
+  v9). A instrução era a do resumo do mês, com kWh e economia, e os 6 avisos de parada escritos pela
+  IA diziam coisas como *"nos últimos 30 dias sua usina gerou 455 kWh e te economizou R$ 362"*. Nenhum
+  saiu, porque todos passam pela aprovação. Hoje a parada tem instrução própria e não leva número de
+  geração.
+- **Os modos de teste não gravam nem enviam nada:**
+  - o webhook com `?teste_ia=1` e `{textos, modelo, esforco, paralelo}`;
+  - o `nps-resposta` com `{teste_ia: true, textos, ...}`;
+  - a escada no replay, com `replay.comparar: [{modelo, esforco}]` e `sem_sugestao: true`;
+  - o `mensagem-gerar` com `so_gerar` e `modelo`.
+
+  Cada um manda poucos pedidos por vez (`paralelo`, padrão 3), tenta de novo no limite da API (429 e
+  529) e para aos 110 s.
+
+**Medido em 11/12, com mensagens de verdade e as instruções novas** (nada gravado nem enviado):
+
+| teste | Haiku 4.5 | Haiku 5.5 |
+|---|---|---|
+| classificação, 24 mensagens de teste | 21 certas | 21 certas |
+| classificação, 260 mensagens reais (12/09 a 11/12): igual à etiqueta que o 4.5 deu na hora | 196 | 203 |
+| indicações: 4 reais e 4 de teste | 6 certas, nenhuma falsa | 6 certas, nenhuma falsa |
+| indicação ou saída falsa nas outras 1.386 mensagens reais | não rodado; no ar, de 16/10 a 11/12: 4 saídas falsas, com confiança de 7 a 9, e 1 indicação falsa | 1 indicação e 1 saída, as duas falsas e com confiança baixa (6 e 3): *"Ele pode assinar com o gov?"* e *"Se quiser posso reiniciar"* |
+| pesquisa: 130 respostas reais e de teste | 128 iguais às de antes da linha nova | mesma decisão do 4.5 em 128; nas 2 diferentes, avisou a equipe da dúvida das telhas e não mandou conferir "Vopo6" |
+| escada: 100 leituras em 8 dias refeitos (03 a 10/12) | pediu resposta em 22 | pediu resposta em 37 |
+| textos de usina: 3 marcos, 2 quedas e 2 paradas | bons, números certos | bons, números certos; escreveu "usinha" uma vez |
+| resposta fora do formato | 1 (*"Ok."* na pesquisa, com a instrução antiga) | nenhuma desde o formato fechado |
+| tempo médio por mensagem | ~1,0 s | ~1,2 s |
+| custo por mensagem classificada | US$ 0,0012 | US$ 0,0002 |
+
+⚠️ **A escada avisa mais com o modelo novo.** Nas 11 conversas em que só ele pediria resposta, 4 eram
+cliente esperando de verdade: o documento que a cliente do 4312 mandou no sábado, a conta de luz que a
+Polaris pediu para o comparativo (4483) e a primeira conta para analisar a compensação (4916), e a
+pergunta *"Que é isso que você tá mandando pra mim?"* do 4791, sem resposta havia 5 dias. Outras 4 não
+precisavam (*"estarei em casa à tarde"*, documento assinado a pedido da Polaris), e 3 são discutíveis.
+O atual, no replay, chegou a tomar o aviso automático de fim de semana como resposta. Na prática, é
+cerca de 1 aviso a mais por dia útil para o vendedor ou a pós-venda, e o "Não precisava" da aba Hoje
+ensina a IA (`atendimento_exemplo`).
+
+O dinheiro não é o motivo da troca: as quatro funções gastam menos de US$ 1 por mês com qualquer dos
+dois modelos. Para voltar ao modelo de antes: `update config set valor = 'claude-haiku-4-5-20251001'
+where chave = 'ia_modelo'`.
+
 ### Indicações
 `indicacoes` — nova → contatada → visita → fechada/perdida, e **descartada**
 ("não era indicação", desde 15/10).
@@ -1561,7 +2089,8 @@ Decisão do Vitor em 02/12 (*"pode fazer todas as melhorias maiores"*: os itens 
 - **Senha escondida (9).** `mascarar_credenciais(texto)` troca só o valor ("Senha:
   ***", e o login da mesma mensagem). O gatilho roda no insert e no update (a
   transcrição do áudio chega depois). 12 mensagens antigas corrigidas e anotadas em
-  `mensagem_mascarada`.
+  `mensagem_mascarada`. Em 11/12 a regra passou a achar a senha também em *"A senha do
+  Wi-Fi é: X"* (§5, `mascarar_credenciais`).
 - **A Isabela sugere a resposta (10).** Junto do aviso ao vendedor ou à pós-venda vai
   uma segunda mensagem com a sugestão, para a pessoa conferir e mandar ela mesma. Nada
   vai ao cliente (regra 3.5). A sugestão só pode usar `atendimento_fatos(obra)` e a
@@ -1650,7 +2179,7 @@ Pedidos novos do mesmo dia (Vitor):
 | `conferir_saude()` | conferência geral das 7h30 |
 | `casar_recebimentos(simular)` | casa entrada do banco com parcela |
 | `indicacoes_resumo(obra)` | funil; só conta o que fechou |
-| `pendencias_posvenda()` | o que a Lívia recebe às 8h — **usina sem gerar** (com há quantos dias o cliente foi avisado), promotor sem avaliação no Google, brinde a entregar, sem NPS, sem aniversário; **com nome, não só número**. A chave `respostas` volta vazia desde 02/12 (§4, a lista "Respostas" saiu) |
+| `pendencias_posvenda()` | o que a Lívia recebe às 8h — **usina sem gerar** (com há quantos dias o cliente foi avisado), promotor sem avaliação no Google, brinde a entregar, sem NPS, sem aniversário; **com nome, não só número**. A chave `respostas` volta vazia desde 02/12 (§4, a lista "Respostas" saiu). Desde 11/12 o "avisado há N dias" (`avisado_ha`) conta também o último aviso de usina que a régua mandou desde o último dia com geração (o da IA e os três automáticos de internet), e cada usina traz `avisos_enviados`; antes valia só a marcação à mão da aba Usinas (armadilha 61). Desde a noite de 11/12 cada usina traz também `situacao`, a frase pronta do que ela é (*"sem comunicação · última geração há 18 dias"*, *"está no SolarView, mas a geração não chega"*, *"não existe no SolarView"*, *"parada há 7 dias"*), `solarview` (o status de agora) e `avisar_cliente` (false no "sem dado": é cadastro a conferir, não há o que avisar ao cliente). O aviso das 8h (`alerta-pendencias` v12) e a Isabela usam a frase; a aba Hoje, quando o `posvenda.html` novo for publicado (§10). A lista ordena antes de cortar, até 30 (armadilha 63) |
 | `regua_fila(limite)` | o que sai hoje às 17h |
 | `regua_resumo_dia()` | o que a Lívia recebe às 11h. Desde 03/12 o "sai hoje" segue a regra do disparo das 17h: pula bloqueio e quem não tem grupo, e para em `regua_por_dia`. Antes listava a fila inteira e dizia "15 saem" com 6 saindo |
 | `cron_registrar(job, request_id)` · `cron_vigiar(simular)` | anota cada chamada dos crons de horário fixo em `cron_chamada` · de 5 em 5 minutos refaz só a que nem saiu do banco (até 3 tentativas, até 45 min). Armadilha 55 |
@@ -1696,8 +2225,9 @@ Pedidos novos do mesmo dia (Vitor):
 | `quadro_tempos()` | **o quadro na ordem da data**: desde quando cada obra está na etapa de agora (a última entrada no `etapas_historico`) e, por trilha e etapa, o tempo em que 85% das obras saíram da coluna nos últimos 180 dias — é o limite do cartão parado (vermelho). Sem as entradas cadastradas depois (meia-noite UTC) e sem passagem de menos de 1 hora; coluna com menos de 8 medidas não tem limite. Só leitura, `is_autorizado()` |
 | `get_agenda(token)` | a agenda das equipes (`instalador.html?agenda=…`, **sem login** — o anon tem de alcançar, armadilha 26): obras da equipe, ou de todas no link geral. **Só o link geral** devolve também `vistorias` — as abertas da trilha padrão, para aparecerem no dia do prazo (29/10) |
 | `usina_causa_vigente(usina)` | **a causa anotada à mão vale só para a queda em que foi feita** (14/11): deixa de valer quando a usina volta a gerar depois da anotação ou, no Wi-Fi, quando o SolarView volta a dizer "operando" (se não dizia na anotação). Devolve `vigente`, `resolvida_em`, `resolvida_como` e se o "cliente avisado" é desta queda. Quem mostra causa ou "avisado" passa por ela; o `salvar_causa` guarda a anterior em `usina_causa_hist` |
-| `usina_aviso_cliente(usina, obra)` · `usina_queda_atual(usina)` | **o aviso de usina para o cliente** (05/11): obra não ligada não recebe; internet só com 48 h seguidas sem o SolarView falar com o inversor; um por queda/parada. Devolve `tipo` (wifi/parada) ou `pula` com o motivo · a queda em curso (desde, horas) e as quedas em 14 dias. Só leitura |
+| `usina_aviso_cliente(usina, obra)` · `usina_queda_atual(usina)` | **o aviso de usina para o cliente** (05/11): obra não ligada não recebe; internet só com 48 h seguidas sem o SolarView falar com o inversor; um por queda/parada. Devolve `tipo` (wifi/parada) ou `pula` com o motivo · a queda em curso (desde, horas) e as quedas em 14 dias. Só leitura. Desde 07/12, com `usina_reconexao_ativa = 1`, a internet devolve `pula`: quem avisa é a `usina_reconexao_fila` |
 | `regua_usina_resolvidos(simular)` | tira da régua o aviso de internet/parada que já não vale (usina voltou, obra não ligada, queda que já teve aviso) — `pulado` com o motivo. Cron `regua-usina-voltou` e `regua_expirar`. Só service_role |
+| `usina_reconexao_fila(simular)` | **os três avisos automáticos de usina sem internet** (07/12): o 1º com 48 h sem comunicar, o 2º e o 3º com 7 dias entre um e outro, sem aprovação; depois do 3º, a equipe liga. Pula a usina com causa anotada nesta queda que não seja Wi-Fi (08/12). Simula por padrão e devolve `itens` (com o texto) e `pulados` (com o motivo). Cron `usina-reconexao`, 10h25 em dia útil. Só service_role |
 | `entrega_conferir(simular)` · `entrega_avisada(ids)` | **a mensagem chegou ao grupo?** Confere o que saiu nas últimas 24 h para grupo de cliente (painel, régua, relatório, pesquisa) contra a cópia que volta pelo webhook (`Sistema/Polaris`); o que não voltou em 10 min vira aviso à pós-venda, um por grupo a cada 6 h (`entrega_conferida`). Só service_role — armadilha 47 |
 | `definir_responsavel(equipe, funcao)` | troca a pessoa de um dos dois papéis; só admin |
 | `equipe_destino(equipe)` | para onde vai o aviso da equipe de campo: o grupo dela; sem grupo, o telefone com 55 (só equipe ativa); nulo se nenhum. Os três crons e o `notificar-grupo` (`{equipe_id}`) perguntam a ela. Só service_role (06/12) |
@@ -1718,17 +2248,31 @@ Pedidos novos do mesmo dia (Vitor):
 | `resumo_mensal_regra(obra, mes, resumo, saude, saude_ant, contato)` | **a regra da aprovação automática do resumo** (06/12): devolve `decisao` (`automatico`, `equipe`, `nao_envia`), os `motivos`, o desempenho ponderado, os dias sem dado, se é o primeiro, se tem número do app, a `atencao` (70–85%) e a `visita` sugerida. Só avalia, não grava |
 | `resumo_mensal_conferir_envio(ids, simular)` | na hora do envio, refaz e reavalia o que **a regra** aprovou: segue automático, sai com o texto refeito; mudou de lado, volta para `aguardando`. Grava em `resumo_avaliacao`. Só service_role |
 | `proximo_dia_util(data)` | o primeiro dia útil em `data` ou depois — pula sábado, domingo e `feriados` (o `dia_util_ate` anda para trás e não olha feriado) |
+| `hoje_e_dia_util()` | hoje (Brasília) é de segunda a sexta e não é feriado ativo em `feriados`. Os 10 agendamentos de dia útil terminam em `where public.hoje_e_dia_util()`: no feriado o comando nem chama a função (07/12) |
 | `obras_cobranca_fotos()` | quem a `cobranca-fotos` (8h, seg–sáb) cobra no grupo da equipe: obra **com data de instalação** já passada, faltando foto obrigatória, no máximo 2 avisos. Vale na execução (6–7; 2–3 na manutenção) e, desde 16/10, por **30 dias depois da ativação** (`cobranca_fotos_dias_pos_ativacao`) — a TANAKA foi ativada com 0 de 11 fotos e a cobrança tinha parado |
 | `trava_datas_obra()` (gatilho `trg_datas_obra`) | recusa em `obras` data antes de 2020 ou a mais de 3 anos de hoje nos campos digitados (fechamento, instalação, término, conclusão, vistoria, trava). Só confere o campo que **mudou**. Mensagem: *"Data impossível em data de instalação: 01/01/0001. Confira o ano."* |
-| `usinas_saude()` · `usina_saude(usina)` | **a saúde da usina** (só equipe). Por dia: descarta dia nublado **no lugar da usina** (`radiacao_dia`, Open-Meteo), compara com a **mediana das outras usinas naquele dia** e devolve `nivel` + `estado` + `projeto` + uma `frase` pronta. Sem comunicação é eixo próprio (`sem_sinal`), nunca "atenção"; <70% é "geração muito abaixo do esperado"; "crítico" só comunicando e sem gerar em dia de sol. **Não usa `fator_local`** de propósito. Lê `plano_visita.corrige_geracao` e `usinas.patamar_desde` para o antes × depois da correção |
+| `usinas_saude()` · `usina_saude(usina)` | **a saúde da usina** (só equipe). Por dia: descarta dia nublado **no lugar da usina** (`radiacao_dia`, Open-Meteo), compara com a **mediana das outras usinas naquele dia** e devolve `nivel` + `estado` + `projeto` + uma `frase` pronta. Sem comunicação é eixo próprio (`sem_sinal`), nunca "atenção"; <70% é "geração muito abaixo do esperado"; "crítico" só comunicando e sem gerar em dia de sol. **Não usa `fator_local`** de propósito. Lê `plano_visita.corrige_geracao` e `usinas.patamar_desde` para o antes × depois da correção. Desde 11/12, usina sem leitura nenhuma é "sem dado" mesmo com o SolarView dizendo "operando", e dia de sol sem leitura depois da última geração também ("sem medição"): "sem gerar" só com dia medido em zero (armadilha 61) |
 | `usina_conferir_agora()` | o "🔄 Conferir agora" da aba Usinas: pede o "voltou?" ao `usina-status` (só registra a volta e o dado de hoje, nunca queda nova nem alerta). Uma vez a cada 5 minutos; o token do cron não sai do banco (02/12) |
 | `usina_quedas(dias)` | as quedas de comunicação de cada usina, montadas das leituras do SolarView: quantas, a mediana até voltar, a mais longa, se está em curso. Não conta a queda que começa num dia de `desliga_dias_semana` (02/12) |
 | `obra_por_fone(fone)` · `contato_privado_registrar(...)` | a obra de quem escreveu no privado da Isabela, pelo telefone (com ou sem o 9) · o número desconhecido que escreveu no privado, um registro por número (02/12) |
 | `atendimento_fatos(obra)` · `atendimento_respostas_parecidas(texto, obra, limite)` | o que a sugestão de resposta pode afirmar (etapa, prazo, datas, relatório, link, usinas) · como a equipe respondeu perguntas parecidas em outros grupos (180 dias). Só service_role (02/12) |
-| `mascarar_credenciais(texto)` | esconde só o valor da senha (e o login da mesma mensagem), sem apagar a conversa; o gatilho `mascara_credencial` usa no insert e no update (02/12) |
+| `mascarar_credenciais(texto)` | esconde só o valor da senha (e o login da mesma mensagem), sem apagar a conversa; o gatilho `mascara_credencial` usa no insert e no update (02/12). Desde 11/12 pula o que vem entre "senha" e o valor (até 4 palavras: *"do Wi-Fi"*, *"da CPFL"*, *"nova"*, *"padrão"*) e aceita *"é"*, *"era"*, *"fica"*, *"a seguinte"* e *"abaixo"* como separador. Esconde o valor que vem depois de ":" ou "=", o que tem cara de senha (4 letras ou mais, com número, símbolo ou maiúscula no meio) e, no Wi-Fi, o que vem depois de "é" e não é palavra comum ("a mesma", "errada"). O `webhook-whatsapp-v2` e a `isabela-atendimento` têm a mesma regra em JavaScript (`mascara`): mudou uma, mude as três |
 | `obra_no_posvenda(obra)` | quem é cliente do pós-venda: chegou na última etapa da trilha, não foi cancelada, não é a obra da visita do plano, e a manutenção só conta se o cliente não tiver outra obra ativa (02/12) |
 | `cliente_da_obra_achar(nome, telefone)` · `obra_cliente_auto()` (gatilho `trg_obra_cliente_auto`) · `clientes_criar_das_obras(simular)` | **toda obra ganha cliente** (02/12): junta a um cadastro que já existe só com o mesmo telefone (`fone_nucleo`) **e** uma palavra do nome em comum (`nomes_tem_palavra_comum`); senão cria com os dados da obra. O gatilho age na obra sem `cliente_id` ao inserir ou salvar e nunca derruba a gravação; a rotina faz as que já existem, uma a uma, e simula por padrão. Só service_role |
+| `aprovacao_grupo_montar(modo, itens)` · `aprovacao_grupo_registrar(tipo, msg, ids, lote, ordem, texto)` | o que postar no grupo do pós-venda para aprovação: `novas` (o horário automático: o que não foi mostrado no grupo em 3 dias), `todas` (o pedido de lista; o que foi mandado há menos de 15 minutos fica com ↑) ou `itens` (a versão nova de um texto ajustado); a lista com o número do dia e uma mensagem por item · guarda o id da Z-API de cada mensagem postada (com o mesmo texto, a anterior não vira "versão antiga"). A `aprovacao_grupo_preparar(itens)` de 07/12 chama a montar. Só service_role (07/12; 09/12) |
+| `aprovacao_grupo_responder(corpo)` | lê a resposta no grupo do pós-venda (ok, não, texto:, desfaz, ok todos, ok 1 a 10 e, desde 09/12, o pedido de lista e o número antes do comando: "4, 5 ok", "2 não"; em cima da mensagem dela, o que não entende ganha uma dica), confere quem respondeu (`aprovacao_grupo_pode`) e decide pela regra do `regua_decidir`; devolve a confirmação para a Isabela e, quando é para mandar a lista, `postar` (`todas` ou `novas`). Só service_role (07/12) |
+| `aprovacao_grupo_pede_lista(texto)` · `aprovacao_grupo_trava(pegar)` | a mensagem pede a lista? (*"lista"*, *"o que tem pra aprovar?"*; *"Lívia, você aprovou?"* e *"manda o boleto"* não) · uma postagem por vez no grupo do pós-venda (solta com `false`; esquecida, vale como livre em 4 minutos). Só service_role (09/12) |
 | `nps_avisa_nota_baixa()` (gatilho `trg_nps_nota_baixa`) | nota abaixo de 9 pelo formulário avisa a pós-venda no privado, pelo `nps-resposta` (`{avisar_nps}`); de novo só se a nota ou o comentário mudarem. Uma falha do aviso nunca derruba a resposta do cliente (02/12) |
+| `isabela_grupo_chamada(texto, ref)` · `grupo_posvenda_gravar(p)` | a mensagem chamou a Isabela? (o nome no começo ou no fim, a menção com @, ou em cima de uma resposta ou proposta dela) · grava cada mensagem do grupo do pós-venda e diz o caminho dela: `acao` (o *sim*/*não* a uma proposta), `repetida` ou `normal` (segue para a aprovação e, se chamou, para a Isabela). Só service_role (10/12) |
+| `isabela_grupo_continua(texto, ref, fone)` | a pergunta solta de quem acabou de falar com a Isabela também é para ela: "?", sem responder em cima de nada, sem começar pelo nome de alguém da equipe, sem ser cortesia, e a última mensagem do grupo é dela respondendo a essa pessoa (ou dessa pessoa chamando por ela) há até `isabela_grupo_continua_min` (10) minutos. O `grupo_posvenda_gravar` pergunta a ela quando a `isabela_grupo_chamada` diz não. Só service_role (11/12) |
+| `isabela_ferramenta(nome, args, fone)` | a porta das consultas da Isabela no grupo (`isabela_t_*`, só leitura); o "Conferir agora" roda com o acesso de quem pediu. Só service_role (10/12) |
+| `isabela_acao_propor(conversa, tipo, args, fone, simular)` · `isabela_acao_decidir(proposta, decisao, fone, msg)` | a ação que a Isabela propõe, com a descrição que vai ao grupo · o *sim* ou o *não*: confere quem confirma (`aprovacao_grupo_pode`) e executa com o acesso dessa pessoa, pelas funções da tela. Desde a v5, também `aprender` e `esquecer` uma lição (`isabela_licao`). Só service_role (10/12) |
+| `isabela_lacuna_registrar(conversa, texto, simular)` | o que faltou para a Isabela responder (uma ferramenta ou um dado que o sistema não tem), em `isabela_lacuna`; na simulação não grava. Só service_role (10/12) |
+| `isabela_rascunho_criar(conversa, obra, texto, fone, simular)` | o rascunho de mensagem para o cliente, na régua como `aguardando` (modelo `isabela_rascunho`). Só service_role (10/12) |
+| `isabela_conversa_abrir(p)` · `isabela_conversa_fechar(p)` | abre a pergunta (trava de repetida, teto do dia e o contexto: quem pergunta, a mensagem respondida, a conversa recente do grupo, as propostas abertas) · guarda a resposta, as ferramentas, os tokens e o custo. Desde 11/12 aceita `expira_horas` (padrão 2, a lição da revisão vale 72). Só service_role (10/12) |
+| `isabela_t_tempo(a)` · `isabela_sem_acento(texto)` | a consulta do tempo da Isabela (ferramenta `tempo`): sol, chuva e geração por cliente, usina, cidade ou região, num período de até 93 dias, com a bandeira; sem previsão · o texto sem acento e em minúsculas, para comparar nomes. Só service_role (11/12) |
+| `isabela_prova_iniciar(p)` · `isabela_prova_semanal()` · `isabela_prova_pendentes(rodada, ids)` · `isabela_prova_registrar(p)` · `isabela_prova_fechar(rodada)` · `isabela_prova_resumo(rodada)` | a prova fixa da Isabela: abre a rodada (a de sexta continua a do dia), lista o que falta com o telefone de quem pergunta, confere cada resposta no banco na hora (o esperado, as regras, as ferramentas, a ação, o rascunho) e fecha com o resumo; só as perguntas ligadas contam. Só service_role (11/12) |
+| `isabela_revisao_dados(de, ate)` · `isabela_revisao_licao_abrir(texto)` | a semana da Isabela para a revisão: as perguntas de verdade, os sinais de problema (com o que a equipe escreveu depois), as lacunas, as ações, as lições, o glossário e a última prova · a conversa de cada lição proposta, para o *sim* em cima dela confirmar só ela. Só service_role (11/12) |
 
 ---
 
@@ -1740,7 +2284,7 @@ Pedidos novos do mesmo dia (Vitor):
 10h40 vincula usina nova · 11h resumo da régua (seg–sex) ·
 14h30 geração parcial (seg/qua/sex) · 17h dispara a régua (seg–sex) ·
 **07h10 sol e chuva de cada usina + bandeira da ANEEL** (`radiacao-diaria`, todo dia) ·
-**09h resumo do mês, de todos os clientes desde 02/12** (`resumo-mensal`, seg–sex, de 10 em 10 minutos até 9h50: enfileira a partir do dia 2, envia o aprovado no dia 5 ou no próximo dia útil, em levas de 15) ·
+**09h resumo do mês, de todos os clientes desde 02/12** (`resumo-mensal`, seg–sex, de 5 em 5 minutos até 9h55 desde 07/12: enfileira a partir do dia 2, envia o aprovado no dia 5 ou no próximo dia útil, em levas de até 11, 10 s entre um e outro) ·
 **9h aviso de autoleitura no dia · 18h aviso da véspera** (seg–sex) ·
 9h aviso de vencimento de plano, D-30 e D-7, **na régua para aprovar** (seg–sex; desde 02/12 sai às 17h, depois de aprovado) ·
 **10h pesquisa de satisfação (NPS), seg–sex** (`nps-envio-v2-diario`; era todo dia até 02/12) ·
@@ -1748,8 +2292,12 @@ Pedidos novos do mesmo dia (Vitor):
 **09h20/13h20/16h20 tira da régua o aviso de usina que voltou** (`regua-usina-voltou`, todo dia; §4, "Usina sem internet") ·
 **de hora em hora, das 8h45 às 18h45: o "voltou?" do SolarView** (`usina-status-volta`, todo dia; só registra a volta, sem alerta; §4, "A causa é da queda") ·
 **a cada 5 min: o vigia dos crons** (`cron-vigia`, SQL puro; refaz a chamada que nem saiu do banco, armadilha 55) ·
+**10h25 avisos automáticos de usina sem internet** (`usina-reconexao`, dia útil; sai às 17h com a régua; §4, "Usina sem internet: três avisos") ·
+**às :35, das 9h35 às 16h35: a lista de aprovação no grupo do pós-venda** (`aprovacao-grupo`, dia útil; só o que ainda não foi mostrado no grupo; §4, "Aprovar pelo grupo do pós-venda") ·
 dia 2 fechamento · dia 5 resumo mensal da IA (desligado desde 02/12) · dia 6 marcos · dia 10 lembrete de
-tarifa · domingo 11h30 limpa órfãos
+tarifa · domingo 11h30 limpa órfãos ·
+**a qualquer hora, quando alguém a chama: a Isabela responde no grupo do pós-venda** (`isabela-grupo`, pelo webhook; §4, "Isabela no grupo do pós-venda") ·
+**sexta, das 15h às 15h55: a prova fixa da Isabela; sexta às 16h05: a revisão da semana no grupo do pós-venda** (`isabela-prova` e `isabela-revisao`, dia útil; §4, "A Isabela treinável")
 
 Desde 03/12 a conferência das 7h30, as pendências das 8h, o aviso das 10h40 e a régua das 11h
 vão ao **grupo do pós-venda**, com menção à Lívia (`config.avisos_destino`, §4 "Quem recebe o
@@ -1757,6 +2305,21 @@ quê"). Os 27 crons de horário fixo chamam pelo `cron_registrar` (armadilha 55)
 o tempo limite padrão de 5 s passaram a 30 s.
 
 **Fim de semana: vigilância roda, mensagem para cliente não.** Decisão do Vitor.
+
+**Feriado vale como fim de semana** (Vitor, 07/12: *"segure o feriado como final de semana,
+confira as datas para não acontecer esse erro novamente"*;
+`migrations/2026-12-07_feriado_como_fim_de_semana.sql`). Os 10 agendamentos de dia útil
+terminam em `where public.hoje_e_dia_util()`: as pendências das 8h, a régua das 11h e das 17h,
+a pesquisa de satisfação, o lembrete do brinde, a autoleitura do dia e da véspera, o
+vencimento de plano, as mensagens de usina da IA e os avisos automáticos de internet. No
+feriado o comando nem chama a função, e o vigia dos crons (armadilha 55) não vê chamada
+nenhuma, então não refaz nem acusa. O resumo do mês já pulava feriado (`proximo_dia_util`). A
+vigilância (geração, status, clima, escada da Isabela) e o que depende de um evento (o
+aniversário, o lembrete da véspera da instalação, o convite do Google logo depois da nota)
+seguem todo dia, como antes. Para uma data errada não passar calada (o 08/12 estava como
+feriado e não é), a conferência das 7h30 lista o feriado de dia útil dos próximos 3 dias, com
+quantos dias faltam. ⚠️ A trava só conhece a tabela `feriados`: o 02/12, aniversário de
+Araçatuba, não está lá (§10).
 
 ⚠️ **NPS e convite do Google só saem depois da ATIVAÇÃO**, nunca depois da
 vistoria. Na trilha padrão a etapa 7 é "Vistoria e Conexão" e a 8 é "Sistema
@@ -1785,7 +2348,7 @@ Prefira criar parâmetro a chumbar número no código.
 
 | Chave | Valor | O que faz |
 |---|---|---|
-| `economia_por_kwh` | **0,7968** | única fonte de economia. ⚠️ **PROVISÓRIO** — derivado de 0,73 × 1,0915 (reajuste CPFL de 22/04/2026), não de conta de luz. `tarifa_status()` devolve `provisorio: true`. Trocar assim que houver uma conta pós-abril: `select calibrar_tarifa(<valor>, '<de quem>')` |
+| `economia_por_kwh` | **0,80** (desde 07/12) | única fonte de economia. Calibrado com conta real **considerando o Fio B**: o kWh consumido na hora economiza R$ 0,9653 e o compensado R$ 0,7309 (em 2026 a compensação paga 60% do Fio B, Lei 14.300), com 30% de consumo na hora (§10). `tarifa_status()` devolve `provisorio: false`. O Fio B sobe: com a tarifa de hoje, ~0,779 em 2027 e ~0,756 em 2028, e o `tarifa-lembrete` cobra em fevereiro. Recalibrar: `select calibrar_tarifa(<valor>, '<de onde>')`. Era 0,7968, provisório (0,73 × 1,0915), de 12/09 a 07/12 |
 | `conciliacao_automatica` | 1 | liga o casamento extrato ↔ parcela |
 | `conciliacao_tolerancia` | 1,00 | diferença aceita em reais |
 | `conciliacao_dias_max` | **30** | distância entre vencimento e data do banco. Era 90 até 16/09 — e os 18 casamentos feitos nunca usaram um dia sequer de folga, então 90 só permitia um pagamento de setembro alcançar a parcela de dezembro |
@@ -1813,7 +2376,8 @@ Prefira criar parâmetro a chumbar número no código.
 | `resumo_mensal_ativo` | 1 | liga o `resumo-mensal` (9h) |
 | `resumo_mensal_obras` | obras do Gilberto, do UNI AUTO POSTO (Júnior Bassetto) e da academia ATA (Renato, 4563, desde 04/11) | **quem é cliente modelo** — ids de obra separados por vírgula. Quem está aqui sai do resumo da IA |
 | `resumo_mensal_todos` | **1** (desde 02/12) | o resumo do mês vale para todo cliente do pós-venda com usina, além dos clientes modelo |
-| `resumo_mensal_por_rodada` | 15 | quantos resumos o `resumo-mensal` manda por rodada (o cron espera 60 s; roda de 10 em 10 minutos nas 9h) |
+| `resumo_mensal_por_rodada` | **11** (desde 07/12; era 15) | quantos resumos o `resumo-mensal` manda por rodada (roda de 5 em 5 minutos nas 9h) |
+| `resumo_envio_pausa_seg` · `resumo_rodada_max_seg` | 10 · 110 | a pausa entre um resumo e outro (varia 20% para mais ou para menos) e o tempo máximo de uma rodada; o que não cabe sai na seguinte. Era 1,5 s fixo até 07/12 (§4, "O resumo sai devagar") |
 | `resumo_auto_ativo` | **1** (desde 06/12) | a aprovação automática do resumo do mês (`resumo_mensal_regra`). Em 0, tudo volta a esperar a equipe, e a avaliação continua |
 | `resumo_auto_min_pct` · `resumo_auto_max_pct` · `resumo_auto_atencao_pct` · `resumo_auto_dias_sem_dado` | 70 · 130 · 85 · 15 | os limites da regra: sai sozinho de 70% a 130% do esperado e até 15 dias sem dado; abaixo de 85% vai na lista "vale olhar" e conta para a visita. Ajustar depois de 2 ou 3 meses |
 | `pilula_mensal_ativa` | **0** (desde 02/12) | o resumo do mês escrito pela IA (`mensagens-usina-auto`, dia 5). Desligado: o resumo para todos tomou o lugar |
@@ -1825,6 +2389,8 @@ Prefira criar parâmetro a chumbar número no código.
 | `atendimento_hora_ini` · `atendimento_hora_fim` | 8 · 18 | o horário que conta como "hora útil" |
 | `atendimento_fds_min` · `atendimento_fds_hora_ini` · `atendimento_fds_hora_fim` | 120 · 8 · 20 | espera e janela do aviso de fim de semana |
 | `atendimento_fds_texto` | texto fixo | o que a Isabela diz no grupo; `{quando}` vira "na segunda-feira (DD/MM)" |
+| `atendimento_noite_ativo` · `atendimento_noite_min` · `atendimento_noite_hora_fim` | **1** (desde 20h30 de 10/12) · 120 · 21 | o aviso da noite no meio da semana (§4): liga/desliga, os minutos sem resposta e até que hora ele sai |
+| `atendimento_noite_texto` | texto fixo | o aviso da noite; `{quando}` vira "amanhã (sexta-feira, 11/12)" ou, na sexta e na véspera de feriado, "na segunda-feira (15/12)" |
 | `atendimento_desde` | 2026-10-15T20:17:01Z | ao ligar, só olha mensagem depois disto |
 | `alerta_espera_ativo` | **0** (desde 15/10 17:17) | o "cliente esperando" antigo, substituído pela escada da Isabela |
 | `optout_ia_segura_dias` | 3 | quantos dias a régua espera depois de um recado que a IA leu como `sair`, enquanto a equipe não confirma (23/10) |
@@ -1833,16 +2399,26 @@ Prefira criar parâmetro a chumbar número no código.
 | `entrega_desde` | 2026-10-30T21:06:19Z, na migração | o que saiu antes disto não é conferido |
 | `quadro_parado_pct` · `quadro_parado_janela_dias` · `quadro_parado_min_obras` | 85 · 180 · 8 | o cartão parado do quadro: passou do tempo em que esse tanto das obras saiu da coluna, medido nesses dias, em coluna com pelo menos essas medidas (`quadro_tempos`) |
 | `quadro_execucao_folga_dias` | 1 | dias depois do fim da instalação até o cartão da Execução ficar vermelho (o dia seguinte é do relatório) |
-| `usina_aviso_horas_sem_comunicar` | 48 | horas seguidas sem o SolarView falar com o inversor até a IA escrever o aviso de internet ao cliente (`usina_aviso_cliente`, 05/11) |
+| `usina_aviso_horas_sem_comunicar` | 48 | horas seguidas sem o SolarView falar com o inversor até sair o 1º aviso de internet ao cliente (desde 07/12, o automático da `usina_reconexao_fila`; antes, o da IA pela `usina_aviso_cliente`, 05/11) |
+| `usina_reconexao_ativa` · `usina_reconexao_intervalo_dias` · `usina_reconexao_max` | **1** (desde 07/12) · 7 · 3 | os avisos automáticos de usina sem internet (§4): liga/desliga (em 0, o aviso de internet volta a ser da IA, com aprovação), os dias entre um aviso e o seguinte, e quantos avisos por queda antes de a equipe ligar |
 | `usina_instavel_quedas_14d` | 3 | quedas em 14 dias para a usina entrar em "📶 conexão instável" no aviso das 8h de segunda e na aba Hoje (a que começa num dia de `desliga_dias_semana` não conta) |
 | `usina_volta_hora_ini` · `usina_volta_hora_fim` | 8 · 19 | a janela do "voltou?" do `usina-status` (cron `usina-status-volta`, às :45). Fora dela ele não faz nada |
 | `usina_status_conferido_em` | carimbo | a última vez que o status do SolarView foi conferido (leitura completa ou "voltou?"); a aba Usinas mostra e fica laranja depois de 3 h no meio do dia |
 | `usina_conferir_pedido_em` | carimbo | o último "Conferir agora" pedido pela tela; segura o segundo pedido por 2 minutos (02/12) |
 | `privado_ativo` · `privado_desconhecido_aviso` · `privado_aviso_max_dia` | 1 · 1 · 10 | o webhook lê o privado da Isabela · avisa a pós-venda de número desconhecido · no máximo esse tanto de avisos por dia (02/12) |
 | `atendimento_sugestao_ativa` · `atendimento_sugestao_modelo` | 1 · o maior modelo | a sugestão de resposta junto do aviso da escada; o modelo é separado do `ia_modelo` da triagem (02/12) |
+| `ia_modelo` · `ia_esforco` | **`claude-haiku-5-5`** (desde 11/12; era `claude-haiku-4-5-20251001`, escrito no código) · `low` | o modelo das quatro funções de IA do dia a dia (classificação, triagem da escada, nota da pesquisa e textos de usina; §4, "O modelo das funções de IA do dia a dia") · quanto ele pensa nos modelos da geração 5 (`low`, `medium`...; `sem_pensar` só para teste: sem pensar, o Haiku 5.5 responde ao cliente em vez de classificar). Para voltar: `ia_modelo` = `claude-haiku-4-5-20251001` (o esforço não pesa nele) |
 | `posvenda_grupo_id` | o grupo "Polaris - Pós venda" | o grupo interno da pós-venda (02/12). A Isabela está nele. É para onde vão os avisos que `avisos_destino` manda ao grupo |
-| `avisos_destino` | `conferencia:grupo,pendencias:grupo,vinculo:grupo,regua_resumo:grupo` (desde 03/12) | para onde vai cada aviso fixo da equipe: `grupo` (com menção), `privado` ou `ambos`. Tipo fora da lista vai no privado; grupo que falha cai no privado (`avisar_equipe.ts`) |
+| `avisos_destino` | `conferencia`, `pendencias`, `vinculo` e `regua_resumo` desde 03/12; `resumo` (resumo do mês) desde a manhã de 07/12; `indicacao`, `aniversario`, `autoleitura`, `entrega`, `marcos`, `ia_aprovar`, `regua_disparo`, `tarifa`, `transcricao`, `usinas`, `escada` e `nps` desde a noite de 07/12; `optout` e `privado_desconhecido` desde 08/12 — todos `grupo` (19 tipos) | para onde vai cada aviso fixo da equipe: `grupo` (com menção), `privado` ou `ambos`. Tipo fora da lista vai no privado; grupo que falha cai no privado (`avisar_equipe.ts`) |
+| `aprovacao_grupo_ativa` · `aprovacao_grupo_pode` · `aprovacao_grupo_pausa_seg` | **1** (desde 07/12) · `resp_posvenda` e o id do Vitor · 6 | a aprovação pelo grupo do pós-venda: liga/desliga (em 0, o grupo volta a ser "grupo interno" no webhook) · quem aprova, pelo papel ou pelo id na equipe · a pausa entre as mensagens postadas (§4) |
+| `aprovacao_grupo_auto` · `aprovacao_grupo_postando_em` | **1** (desde 09/12) · carimbo | a lista automática das :35 (cron `aprovacao-grupo`; em 0, só o pedido de lista e o "ok todos" postam) · a trava de uma postagem por vez (vazia quando livre) |
 | `cron_vigia_ativo` · `cron_vigia_tentativas` · `cron_vigia_janela_min` | 1 · 3 · 45 | o vigia dos crons (armadilha 55): liga/desliga, tentativas no total, e até quantos minutos depois da primeira ele ainda refaz. Desligar o vigia não desliga os crons |
+| `isabela_grupo_ativo` · `isabela_grupo_gravar` | **1** (desde 20h02 de 10/12) · 1 | a Isabela responde no grupo do pós-venda a quem a chama · o grupo é gravado inteiro (`grupo_posvenda_mensagens`). Desligar a primeira não desliga a gravação nem a aprovação pelo grupo (§4) |
+| `isabela_grupo_modelo` · `isabela_grupo_modelo_forte` · `isabela_grupo_esforco` · `isabela_grupo_max_dia` | **`claude-haiku-5-5`** (desde 20h50 de 10/12; era `claude-opus-5-5`) · `claude-opus-5-5` · `medium` · 80 | a escada de modelos da Isabela no grupo (§4): o de base responde a consulta; o forte, a análise e a escrita, e refaz o que o de base errar. Sem o forte, é um modelo só · o esforço · perguntas por dia |
+| `isabela_grupo_cache_ttl` · `isabela_licoes_max` | `1h` · 40 | quanto tempo o texto fixo (e as lições) fica no cache: `1h` ou `5m` · quantas lições ativas a Isabela guarda; passou disso, ela pede para esquecer uma |
+| `isabela_fone` · `isabela_lid` | o número da Isabela · o LID dela, gravado pela própria `isabela-grupo` (`{descobrir_lid: true}`) | para reconhecer a menção com @ no grupo (armadilha 54) |
+| `isabela_prova_semanal_ativa` · `isabela_revisao_ativa` | **1** · **1** (desde 11/12) | a prova fixa de sexta às 15h e a revisão da semana às 16h05 (§4, "A Isabela treinável"). Em 0, o agendamento roda e não faz nada |
+| `isabela_grupo_continua_min` | 10 (desde 11/12) | por quantos minutos depois de falar com a Isabela a pergunta solta da mesma pessoa ainda é para ela (`isabela_grupo_continua`). Em 0, só o nome, o @ e a resposta em cima de uma mensagem dela a chamam |
 
 ⚠️ A `config` tem RLS: a tela só enxerga `agenda_token`, `grupo_fixos`,
 `iptu_envio_ativo` e `provisao_posvenda_desde`. Chave nova que a tela
@@ -1860,7 +2436,7 @@ function.
 | Chave | Valor | Onde é lida |
 |---|---|---|
 | `regua_ativa` | 1 | `regua-disparo` — **a trava dos 17h**; default `'0'`, some a chave e não envia |
-| `regua_por_dia` | 15 (**6** de 02/12 a 09/12, para a fila represada pelo bloqueio sair aos poucos — armadilha 50) | `regua-disparo` — teto de envios por dia |
+| `regua_por_dia` | **15** (voltou em 09/12; foi **6** de 02/12 a 09/12, para a fila represada pelo bloqueio sair aos poucos — armadilha 50) | `regua-disparo` — teto de envios por dia |
 | `usina_hora_ini` / `usina_hora_fim` | 9 / 17 | `usina-status` — janela de leitura |
 | `usina_hora_min_alerta` | 12 | `usina-status` — não avisa antes disso (inversor acordando) |
 | `usina_limite_geral` | 0,5 | `usina-status` — se mais que isso está ruim, cala: é pane geral, não usina |
@@ -1876,7 +2452,7 @@ function.
 
 ⚠️ `hsp` e `perf_ratio` entram no **mesmo cálculo de economia que o cliente
 lê**, junto com `economia_por_kwh`. Calibrar uma sem as outras desloca o
-número. O `perf_ratio` já está calibrado (0,78); o `economia_por_kwh` não.
+número. Os dois estão calibrados: o `perf_ratio` (0,78) e o `economia_por_kwh` (0,80, desde 07/12).
 
 `campos_obrigatorios` define o que trava o salvamento — é `update`, não código.
 
@@ -2936,6 +3512,27 @@ número. O `perf_ratio` já está calibrado (0,78); o `economia_por_kwh` não.
     chamada à parte. **Quando um aviso "não saiu", olhe o `net._http_response` antes do
     `cron.job_run_details`.**
 
+    ⚠️ **O vigia refez uma chamada que tinha chegado: a régua de 08/12 rodou duas vezes.** Às
+    17h00 o `regua-disparo` chegou à função, que rodou 45,8 s e mandou 6 mensagens (log da edge
+    function: 200 às 20:00:48 UTC, pg_net). O pg_net desistiu em 30 s e anotou *"DNS time:
+    30000.97 ms, TCP/SSL handshake time: 0 ms, HTTP Request/Response time: 0 ms"*, a mesma
+    assinatura do DNS parado de 03/12. O vigia leu "HTTP zero" como "nem saiu" e refez às 17h05:
+    mais 6 mensagens. Ninguém recebeu mensagem repetida (cada uma é marcada como enviada), mas o
+    teto do dia dobrou. A `radiacao-diaria` foi refeita do mesmo jeito em 06/12 e 07/12, sem
+    estrago (só regrava o mesmo dado). Quando a chamada estoura o tempo limite numa conexão nova,
+    o pg_net pode anotar o tempo todo como DNS, tenha ela chegado ou não; pela assinatura não dá
+    para separar. A correção é esperar mais do que o Supabase espera pela função: sem resposta
+    em 150 s, ela leva 504 ("Request idle timeout", docs de limites). Com 160 s, a chamada que
+    chegou sempre volta com resposta, e o vigia não refaz resposta. Está em
+    `migrations/2026-12-09_cron_tempo_limite_160s.sql` (18 crons, só o número muda, simulado). Em
+    09/12 o `cron.alter_job` foi recusado pela permissão da sessão, e a régua rodou duas vezes de
+    novo: 15 mensagens às 17h00 e 6 às 17h05, a fila inteira no mesmo dia. Ninguém recebeu mensagem
+    repetida, mas dois clientes receberam duas mensagens diferentes no mesmo dia (4319: o marco e o
+    d180; 4599: o 1º aviso de Wi-Fi e o d75). **Aplicada em 10/12 às 17h51** (Vitor: *"pode
+    aumentar de 30 para 160 segundos"*): 19 crons vigiados esperam 160 s, e os outros 9, de 180 a
+    600 s. Em 10/12 a régua rodou uma vez só. **Tempo limite de cron menor que o tempo da função
+    não é economia: é dúvida sobre se a chamada chegou.**
+
 56. **Em jsonb, `lista || objeto || objeto` não junta os dois objetos: põe dois itens na
     lista.** O `||` vai da esquerda para a direita, e lista com objeto acrescenta o objeto como
     item. Em 06/12 a `resumo_mensal_enfileirar` fazia `itens := itens || jsonb_build_object(...)
@@ -2943,6 +3540,109 @@ número. O `perf_ratio` já está calibrado (0,78); o `economia_por_kwh` não.
     (na simulação de outubro: 53 itens vazios). Pego pela simulação, antes de qualquer
     gravação. O certo é `itens || (objeto || objeto)`. **Simule e conte os itens que a função
     devolve, não só a decisão de cada um.**
+
+57. **`.slice()` corta em UTF-16, e um emoji partido ao meio faz a IA recusar o pedido
+    inteiro.** No JavaScript um emoji ocupa duas posições. A `isabela-atendimento` manda à IA o
+    começo de cada mensagem da conversa (`.slice(0, 160)` no texto da régua, `.slice(0, 300)` nas
+    outras), e o resumo do mês de 07/12 no grupo do 4483 tinha um emoji bem na posição 160.
+    Sobrou meia letra, o `JSON.stringify` a escreveu sozinha (`\ud83c`), e a API respondeu
+    **400** em toda rodada: o grupo ficou sem leitura pelo menos das 8h às 11h15 de 08/12. Dos 66
+    resumos de novembro, 3 tinham um emoji na posição do corte. Nada avisou ninguém: o erro ia só
+    na resposta do cron (*"IA respondeu 400"*, em `avisos[].erro`), que ninguém lê (armadilha 18).
+    Desta vez não se perdeu nada: na primeira rodada depois da correção (11h30 de 08/12) a IA leu
+    a conversa e viu que era agradecimento. Corrigido em 08/12 com `corta()` (corta sem deixar
+    meia letra) e `inteiro()` (tira a meia letra que vier de outro lugar) nas duas funções que
+    cortam texto antes de mandar à IA: a `isabela-atendimento` (v9, 11h30) e o `mensagem-gerar`
+    (v7, 16h01). O webhook e o `nps-resposta` mandam a mensagem inteira; os outros cortes deles
+    vão para aviso à equipe ou para o banco, não para a IA. ⚠️ Pendente (§10): erro da IA numa
+    rodada da escada ainda não chega a ninguém. **Texto que vai para a IA se corta por letra, não
+    por posição. E erro que só aparece na resposta do cron não chega a ninguém.**
+
+58. **O kWh por kWp de cada dia é gravado na leitura e não acompanha a potência corrigida depois.**
+    O `solarview-diario` grava `usina_dia.kwh_kwp` (kWh ÷ kWp) quando lê o dia, e a leitura diária
+    só refaz os últimos 35 dias. Esse número entra na mediana das vizinhas (`v_indice_dia`,
+    `v_indice_regiao`), no desempenho da ficha (`obra_geracao_total`, `get_geracao`), na
+    `usina_dias`, na `usina_estado` e nos dias anormais. A tela não tem o problema: a `usina_editar`
+    refaz o `kwh_kwp` quando a potência muda. Mudar `usinas.potencia_kwp` direto no banco tem:
+    - em 07/12, a potência das duas da Tays (açougue 20 → 29,25 kWp, rancho 38,5 → 40,95) mudou por
+      migração, e os dias até 01/11 seguiram com a potência velha: 703 dias, o açougue com o kWh por
+      kWp 46% acima do certo. Refeito em 10/12 (`migrations/2026-12-10_tays_kwh_kwp_refeito.sql`,
+      simulado antes): o total da obra não mudou (82.172 kWh) e o desempenho foi de 81% para 82%;
+    - em 10/12, as quatro potências confirmadas pelo Vitor (Edilson, Alessandro e as duas da Igreja)
+      foram refeitas no mesmo dia (`..._potencias_edilson_alessandro_igreja.sql`, parte 2).
+
+    Depois disso, nenhum dia de nenhuma usina tinha o `kwh_kwp` diferente de kWh ÷ potência. A
+    saúde (`usinas_saude_calc`) não sofre com isso: ela divide pela potência na hora. **Depois de
+    mudar a potência de uma usina pelo banco, refaça o `kwh_kwp` dos dias dela.**
+
+59. **Modelo novo não é só trocar o nome: ele lê as mesmas instruções de outro jeito.** Em 11/12,
+    com as instruções de antes, o Haiku 5.5 errou em três pontos em que o Haiku 4.5 acertava, e
+    nenhum deles era erro de formato:
+    - sem pensar, respondeu ao cliente em vez de classificar (13 de 42 mensagens: *"De nada!
+      ..."*);
+    - pensando pouco, leu "10" sozinho, na pesquisa de satisfação, como *"mensagem isolada, sem
+      contexto de nota"* (10 de 16 respostas curtas), quando 4 das 9 notas do WhatsApp desde
+      setembro foram só "10";
+    - chamou de indicação quem só cita outra pessoa (*"Vou lembrar o Vagner agora"*), e indicação
+      vira registro e aviso ao vendedor.
+
+    O conserto foi na instrução, testada de novo nos dois modelos (§4, "O modelo das funções de IA
+    do dia a dia"). As instruções novas valem para os dois e não pioraram o atual. **Antes de trocar o
+    modelo de uma função, rode o modo de teste dela com mensagens de verdade nos dois modelos e
+    compare o que dispara (indicação, saída, nota, aviso à equipe), não a etiqueta.** E rode uma
+    parte por vez: nove testes ao mesmo tempo esbarraram no limite da API, e o resultado não valeu.
+
+60. **A mesma regex não custa o mesmo no banco e no JavaScript.** O Postgres não volta atrás para
+    procurar; o JavaScript volta. Em 11/12, testando a máscara nova de senha com textos longos, o
+    e-mail `[\w.+-]+@[\w-]+\.[\w.]+`, que está nas funções desde antes, levou ~4 s numa sequência de
+    65 mil hífens sem @: a busca recomeçava em cada posição e andava até o fim. No banco, a
+    `mascarar_credenciais` leva 14 ms com o mesmo texto. Com o limite de um e-mail de verdade (até
+    64 letras antes do @), o JavaScript caiu para 7 ms. Uma mensagem assim travaria o webhook só naquela chamada, mas ninguém
+    saberia por quê. E no `LIKE` a barra invertida escapa a letra seguinte: conferir com
+    `like '%\m%'` se a função nova estava no ar deu falso, e ela estava (conferido pelo md5 da função).
+    **Regex nova em função que lê texto de cliente se testa também com texto longo. E o código no
+    banco se confere pelo md5, não pelo `LIKE`.**
+
+61. **Quando uma automação passa a fazer o que era marcado à mão, a marca não fica sabendo.** O
+    "cliente avisado" da lista das 8h, da aba Hoje e da Isabela (`pendencias_posvenda`, `avisado_ha`)
+    vinha só da marcação à mão da aba Usinas (`usinas.cliente_avisado_em`). Em 07/12 os avisos de
+    internet ficaram automáticos (§4), e nenhum deles marcava nada: em 11/12, oito clientes avisados em
+    09/12 apareciam como *"cliente ainda não avisado"*, e a Isabela disse isso no grupo do pós-venda
+    sobre a SOLANGE (4390) e o JACIR (4143). Na mesma resposta, as duas usinas de Birigui (4985 e
+    4631), que nunca mandaram um dia de leitura, saíram como *"comunicando, mas sem gerar ... confira o
+    inversor"*: a `usinas_saude_calc` só dava "sem dado" quando também faltava o status do SolarView
+    (armadilha 5 de novo: não medir não é não gerar). A `usina_estado` já dizia certo. Corrigido em
+    11/12 (§5, `pendencias_posvenda` e `usinas_saude`). **Quando um evento passa a acontecer por um
+    caminho novo, procure quem lê o caminho antigo para dizer que ele aconteceu. E a Isabela repete o
+    que as ferramentas dizem: o erro dela quase sempre começa no dado, não no modelo.**
+
+62. **O que sai pelo número da Isabela no grupo volta para ela como contexto, e o erro se repete.** O aviso
+    das 8h de 11/12 (*"Bom dia! Pendências do pós-venda"*, que sai pelo número dela no grupo) disse *"avisado
+    há 92 dias"* da LUCINEI e *"cliente ainda não avisado"* da SOLANGE, do JACIR, da ENI, da SANDRA e do
+    Ismael, que tinham sido avisados pela régua em 09/12: era o defeito da armadilha 61, corrigido às 16h28.
+    Às 16h24 ela disse o mesmo respondendo à Lívia, porque leu a lista das 8h (`pendencias`) antes da
+    correção. Às 21h34, na prova fixa e com a lista já certa, repetiu *"SOLANGE ... Cliente ainda não
+    avisado"* e *"LUCINEI ... Avisado há 92 dias"*: a ferramenta que ela usou não falava de aviso, e a
+    mensagem das 8h estava na conversa recente do grupo, que entra junto com toda pergunta (as últimas 25
+    mensagens de 48 horas; as dela, só os primeiros 350 caracteres). A conferência dos números não pegou,
+    porque o "92" estava na conversa, e número que está na conversa vale como origem. Corrigido em 11/12: o
+    texto fixo diz que a conversa do grupo serve para entender a pergunta e não é fonte de fato de cliente,
+    e a ferramenta `usinas_com_problema` passou a trazer os avisos (§4, "A Isabela treinável"). ⚠️ Primeiro
+    eu disse que ela tinha copiado a própria resposta das 16h24, e estava errado: o trecho errado daquela
+    resposta fica depois dos 350 caracteres e não chega a ela. **Corrigir o dado não corrige a mensagem
+    errada que já está no grupo: o modelo lê as duas. Quando uma mensagem errada fica no grupo, corrija no
+    grupo, em cima dela.**
+
+63. **Três lugares montavam a mesma frase com os mesmos campos, e os três erravam.** A lista das 8h de 11/12
+    chamou de *"não existe no SolarView"* usinas que estão lá e só não mandam a geração (Luiz Carlos 4985, João
+    Batista 4631 e o barracão da Igreja 4810), e de *"parada há 182 dias"* a LUCINEI, que está sem internet. O
+    aviso das 8h, a aba Hoje e a Isabela liam `nunca_gerou` e `dias`, e cada um escrevia o seu texto. Nenhum
+    olhava o `estado`, que já dizia "sem comunicação" e "sem dado". E o *"cliente ainda não avisado"* saía também
+    no "sem dado", em que não há o que avisar ao cliente. Desde a noite de 11/12 a frase vem pronta do banco
+    (`pendencias_posvenda.situacao`, `migrations/2026-12-11_lista_8h_usina_situacao.sql`; `alerta-pendencias`
+    v12). No mesmo lugar, o `limit 15` vinha antes da ordem, que só valia no `json_agg` de fora: com 16 usinas,
+    uma qualquer sumia e o aviso dizia 15. **Frase que mais de um lugar mostra mora no banco. E `limit` corta
+    pela ordem do mesmo `select`, não pela de fora.**
 
 ---
 
@@ -3028,7 +3728,14 @@ Conferido no banco em **22/09/2026**.
       é parcial e a digitação manual ainda precisa existir.
       **E é o que trava os indicadores:** 34 das 52 obras fecharam antes de
       03/08, e por isso a execução × faturamento só vale para 3 delas.
-- [ ] **Calibrar `economia_por_kwh` com uma conta de luz de verdade.** Está em
+- [x] **Calibrar `economia_por_kwh` com uma conta de luz de verdade.** **Calibrado em 0,80 em
+      07/12**, depois que os 66 resumos de novembro saíram, sem objeção do Vitor à recomendação
+      abaixo (`migrations/2026-12-07_tarifa_calibrada_fio_b.sql`, o mesmo que o
+      `calibrar_tarifa()`, que pede administrador). `tarifa_status()` diz `provisorio: false`.
+      ⚠️ Toda economia é kWh × o valor de hoje, inclusive a dos meses passados: o acumulado e o
+      retorno do investimento (na ficha, no resumo e no `usina_retorno`) subiram 0,4% de uma
+      vez, e a comparação com o mês anterior não muda (os dois meses com o mesmo valor).
+      O que estava escrito: Está em
       0,7968 desde 12/09, mas é **provisório**: saiu de 0,73 × 1,0915, e não de
       uma conta. Basta uma conta pós-abril de qualquer cliente — total em R$
       dividido pelo total em kWh — e um `calibrar_tarifa()`. O
@@ -3071,15 +3778,32 @@ Conferido no banco em **22/09/2026**.
       fosse campo vazio — **30 das 57 obras sem km são de Araçatuba**, e havia
       **zero** obras gravadas com km = 0. Corrigido em 22/09 nas três camadas.
       Agora dá para fechar essas 30 escrevendo `0`, o que é a resposta certa.
+      **Feito em 07/12** (Vitor: *"obras sem km pode considerar Araçatuba"*;
+      `migrations/2026-12-07_ajustes_tays_4975_km.sql`): as de Araçatuba e as sem cidade
+      ficaram com 0 km. De 128 obras não canceladas, 58 têm 0 km e **24 seguem sem km**:
+      21 de outras cidades (Sabino, Promissão, Birigui, Bilac, Guarulhos...), onde zero
+      seria errado, e 3 de Araçatuba (4420, 4483 e 4563) que não aceitam gravação sem o
+      vendedor (`trava_campos_obra`; são os cards incompletos do item abaixo).
+      ⚠️ **Errei ao contar obra sem cidade como de Araçatuba.** Quatro eram de outra cidade,
+      pela usina ou pelo endereço, e ficaram com 0 km. **Corrigido em 08/12** (Vitor: *"pode
+      considerar o km de araçatuba para essas cidades"*), com a cidade e a distância de Araçatuba
+      até ela: 4205 José Bonifácio 110 km (OSRM, por estrada, centro a centro; nenhuma obra de lá
+      tinha km), 4274 Coroados 27,3, 4659 ENI Bilac 26 (o da obra na mesma rua) e a manutenção do
+      Pastor Reginaldo, Birigui 20. O 4985, de Birigui, estava com 1 km e foi para 20. O 4631
+      ganhou a cidade (já tinha 20 km). Outras 9 sem cidade seguem com 0 km, e o endereço delas
+      não diz a cidade (8 manutenções e a Zuleica, 4618).
 - [ ] 4 cards incompletos: 4420, 4483, 4563, 4808 (a 4349, do Fernando, foi
       fechada em 26/09: vendedor Vitor, network, 0 km)
-- [ ] Confirmar se as parcelas de ~30% são entrada de financiamento
-- [ ] **EDVALDO MARCIO GONCALVES (4657): a 3ª e a 4ª parcela vencem no mesmo
+- [x] ~~Confirmar se as parcelas de ~30% são entrada de financiamento~~ **Desconsiderar** (Vitor,
+      10/12: "pode desconsiderar").
+- [x] **EDVALDO MARCIO GONCALVES (4657): a 3ª e a 4ª parcela vencem no mesmo
       dia (15/11), as duas de R$ 1.500,00.** Cheira a erro de cadastro — e é
       o caso que faz a conciliação automática recusar o casamento. Enquanto
       não for corrigido, o pagamento dele cai na fila manual. A 5ª parcela
       (R$ 6.000, venc 01/09) também está marcada como recebida sem nenhum
       movimento no extrato; a obra fechou em 27/07, antes do extrato começar.
+      **Vitor, 10/12: "pode desconsiderar".** Fica como está; o pagamento dele, se vier, cai na
+      fila manual.
 - [x] ~~Quatro automações mensais nunca rodaram uma única vez.~~
       **Provadas em 22/09**, todas com resposta 200 e as quatro chaves de
       `config` ligadas (`pilula_mensal_ativa`, `marco_ativo`,
@@ -3225,7 +3949,11 @@ Conferido no banco em **22/09/2026**.
       com 20 kWp, 91% com 29,25. Consequência conhecida: quando sair da
       observação, a saúde vai mostrar o açougue **acima de 100%**, e o "antes"
       aparece como 59% (seria ~40% com 29,25). A decisão é do Vitor; o número
-      alternativo está aqui caso um dia se confirme a contagem de módulos. **Academia sistema antigo** → mesma nota do
+      alternativo está aqui caso um dia se confirme a contagem de módulos.
+      **Mudou em 07/12** (Vitor: *"ela tem 2 usinas, está certo a contagem"*): vale a contagem
+      de módulos, **açougue 29,25 kWp e rancho 40,95 kWp**
+      (`migrations/2026-12-07_ajustes_tays_4975_km.sql`). A saúde do açougue foi para 94%
+      (*"Antes da correção: 40%"*) e a do rancho, 85%. **Academia sistema antigo** → mesma nota do
       novo ("prédio realizando sombreamento") e fator `ajustado à mão`.
       **Faltam: Luiz P. Barreto** (73%, único que a saúde marca "conferir
       cadastro") e **Gilberto Av. Brasília** (~70% nos 90 dias antes; hoje
@@ -3279,7 +4007,7 @@ Conferido no banco em **22/09/2026**.
       `valor_projeto` do Gilberto gravado em 29/09 (R$ 103.000 — virou
       receita de maio no DRE pelo `trg_dre_from_obra`). A economia usa a
       tarifa **provisória** (0,7968).
-- [ ] **Resumo do mês para todos: ver a primeira leva** (no ar em 02/12, §4). **Entraram
+- [x] **Resumo do mês para todos: ver a primeira leva** (no ar em 02/12, §4). **Entraram
       64** resumos de novembro às 9h de 03/12, como na simulação (eram 60 até as quatro
       usinas da armadilha 53 voltarem a ser lidas), 11 com dias sem internet, para sair às
       9h de 07/12. Ficam fora o UNI AUTO POSTO (número da fazenda), LUCINEI e SOLANGE
@@ -3307,11 +4035,49 @@ Conferido no banco em **22/09/2026**.
       JACIR (18 dias sem dado) e Tays (o açougue com 137% do esperado) voltaram para
       `aguardando`; ficam 61 aprovados e 5 esperando (esses três, o Júnior e o THALES). A minha
       leitura: segurar a Igreja até conferir o sistema; os outros quatro podem ser aprovados.
-      Sem aprovação, saem às 9h de 09/12 (08/12 é feriado).
+      Sem aprovação, sairiam às 9h do dia útil seguinte.
+      **07/12:** às 8h30 os 61 aprovados batiam byte a byte com o `resumo_mensal_obra`. O Vitor
+      aprovou pelo chat JACIR, Tays, Júnior e THALES (8h37). A Igreja também, com um aviso
+      (*"não pegou o ciclo completo de geração, por isso foi baixa"*): entrou logo abaixo da
+      geração *"📌 Novembro ainda não foi um mês completo: os números acima são de 12/11 a 30/11
+      (19 dias)..."* (8h38). ⚠️ O mês incompleto explica o total, não o dia: de 12/11 a 30/11 ela
+      fez de 41% a 49% do que as vizinhas de Araçatuba fazem por kWp, **todo dia**. Se nada
+      mudar, dezembro sai na mesma faixa e a regra a segura de novo. Falta conferir se a quadra
+      e o espaço Comunhão estão os dois no monitoramento (item próprio, abaixo). Os 66 saíram
+      de 9h01 a 9h50, e as 66 cópias voltaram dos grupos.
       ⚠️ **Tays, açougue a 137%:** a potência cadastrada é a do SolarView (20 kWp, decisão do
       Vitor em 28/09), e a contagem de módulos dá 29,25 kWp. Os números do texto (kWh e R$)
       estão certos; o que sai do lugar é o "esperado". Enquanto a potência não for corrigida,
       a regra manda o resumo dela para a equipe todo mês (acima de 130%).
+      **Corrigida em 07/12** (29,25 e 40,95 kWp, item "Conferir cadastro das usinas baixas"): o
+      resumo de dezembro dela deve sair pela regra.
+- [ ] **IGREJA BATISTA VIDEIRA (4810): conferir o monitoramento** (07/12). De 12/11 a 30/11 ela
+      fez de 41% a 49% do que as vizinhas de Araçatuba fazem por kWp, todo dia, com sol ou
+      nublado (18,6 kWp, 30 módulos). Conferir se a quadra e o espaço Comunhão estão os dois no
+      SolarView, ou se parte do sistema não funciona. Sem mudança, o resumo de dezembro dela vai
+      para a equipe (abaixo de 70%).
+      **Achado em 07/12:** são duas unidades no SolarView, e só uma está ligada. A ligada é a
+      *"Igreja Batista Nacional - matriz 4810"* (986528, instalada 19/10), com os 18,6 kWp da
+      obra inteira. A outra, *"IGREJA BATISTA NACIONAL VIDEIRA 4810"* (1007026, instalada
+      03/11), não está em usina nenhuma aqui: o vinculador não procura de novo obra que já tem
+      usina (armadilha 53). Isso explica os ~45%. Falta o Vitor dizer como os 18,6 kWp (30
+      módulos) se dividem entre as duas; aí a obra ganha uma segunda usina, ligada à 1007026, e
+      a primeira fica com a parte dela.
+      **Vitor, 10/12: "uma na igreja central e outra num barracão ao lado."** A 1007026 virou a
+      segunda usina da obra às 16h36 (`migrations/2026-12-10_igreja_dois_sistemas.sql`). A matriz
+      ficou "Igreja central" e a VIDEIRA, "Barracão" (leitura minha, perguntada ao Vitor), com 15
+      módulos em cada, 9,3 kWp + 9,3 kWp. A divisão é provisória: são dois inversores de 10 kW. Com
+      9,3 kWp, a Igreja central fica em 84% do esperado. ⚠️ O SolarView não devolve nenhum dia do
+      barracão (0 dias e 0 meses lidos em 10/12), como as duas de Birigui. Falta conferir lá a
+      ligação da VIDEIRA com o FusionSolar (a nota da usina diz isso). Sem o número do barracão, o
+      resumo de dezembro da Igreja espera, e a pós-venda é avisada em janeiro. Dá para lançar o mês
+      pelo app (`usina_geracao_manual`).
+      **Vitor, 10/12: *"um prédio tem 12 placas e o outro prédio tem 16 placas"*** (620 W: 7,44 e 9,92
+      kWp; gravado às 17h52, `migrations/2026-12-10_potencias_edilson_alessandro_igreja.sql`). Qual
+      prédio tem 12 ele não disse: a Igreja central (a única com dado) gera como um sistema saudável
+      de 12 placas, 104% do esperado com 7,44 kWp contra 79% com 9,92, e ficou com as 12; o barracão,
+      com as 16. Falta o Vitor confirmar qual é qual, e as placas: são 28, e o card da obra diz 30
+      (18,6 kWp). A potência da obra não foi mexida, porque é o projeto vendido.
 - [x] **Saúde da usina: no ar desde 28/09** (PR #39). Arquivo publicado baixado,
       idêntico ao repositório, sintaxe validada e o teste do Chromium repetido
       contra ele: 9 de 9. O Vitor aprovou em
@@ -3528,11 +4294,10 @@ Conferido no banco em **22/09/2026**.
       *"Posto Araçatuba 4745 | 4829"* — o **4829 é o contrato das 10 placas a mais
       do mesmo posto**, sem obra no sistema — e a potência que vale é a da obra,
       **22,32 kWp** (Vitor), não os 25 kWp do SolarView.
-- [ ] **LUCIANA CORDEIRO (4750) está no SolarView e não liga sozinha.** A usina
-      *"Luciana Cordeiro de  Andrade"* (981891, instalada 09/10) está em
-      **Araçatuba** no SolarView, e a obra em **Lins**: a trava de cidade do
-      vinculador (armadilha 27) segura. Se for ela, é pôr "4750" no nome da usina
-      no SolarView que o vinculador liga na rodada das 10h40.
+- [x] ~~**LUCIANA CORDEIRO (4750) está no SolarView e não liga sozinha.**~~ **Ligada à mão em
+      08/12** (item das 22 obras sem usina, abaixo): a geração começa em 09/10, a conclusão da
+      obra. A usina *"Luciana Cordeiro de  Andrade"* (981891) está em Araçatuba no SolarView, e a
+      obra em Lins: a trava de cidade do vinculador (armadilha 27) segurava.
 - [x] **Decidido em 02/12 (Vitor): o RENATO (4582) e o JOAO RILLO (4220) ficam fora das
       mensagens** ("não estamos fazendo acompanhamento dele"). Ninguém clica em "desfazer
       saída". O que estava escrito: **RENATO WATANABE (4582) saiu das mensagens automáticas por engano —
@@ -3583,6 +4348,79 @@ Conferido no banco em **22/09/2026**.
       ela, é pôr "3344" no nome lá. **LUCIANA CORDEIRO (4750):** item próprio, abaixo.
       (Em 23/10 a lista era JORGE NAKAZA, Patrick e THALES; os dois primeiros estão
       ligados, e o Patrick só passou a ser lido em 02/12, armadilha 53.)
+      **Conferido em 07/12, depois que o Vitor subiu as usinas no SolarView** (simulação do
+      vinculador, sem gravar). **14 ligam sozinhas na rodada das 10h40 de 08/12**: 4338, 4519,
+      4889, 4903, 4905, 4914, 4916, 4924, 4934, 4966, 4967, 4969, 4973 e 5042 (onze pelo
+      contrato no nome; 4914, 4916 e 4973 pelo nome inteiro). **Ligadas às 10h40 de 08/12**, as
+      14, cada uma com o seu id do SolarView (1007012 a 1007029, nenhum repetido), e lidas em
+      seguida (61 dias). Nenhuma gera antes da instalação, e o melhor dia de cada uma fica entre
+      5,3 e 6,2 kWh/kWp, o tamanho da obra (armadilhas 27 e 53). Duas para olhar: a **DOLORES
+      (4914)** gerou de 19/11 a 25/11 e está em zero desde 26/11 (Bilac, o temporal de 25/11,
+      como ENI e SANDRA). Às 13h15 o SolarView disse `datalogger offline`: é internet. Como a
+      usina entrou aqui em 08/12, as 48 h contam dessa leitura, e o 1º aviso automático entra na
+      régua em 11/12 às 10h25 (simulado às 16h de 08/12). O **LEONARDO (4967)**, instalado em
+      23/11, gerou pela primeira vez em 07/12. As outras 13 estavam "operando" às 13h15.
+      Ficavam 7. **Cinco foram ligadas à mão às 16h20 de 08/12**, com o ok do Vitor
+      (`migrations/2026-12-08_cinco_usinas_localizacao_km.sql`). O Vitor tinha renomeado as
+      usinas no SolarView, mas às 16h14 a API ainda devolvia os nomes antigos: só o João Batista
+      entrou com o contrato (*"Joao Batista Ferraz 4631"*). Nas outras, o nome e a data de
+      instalação batem. Lidas em seguida (93 dias):
+      - **4663 Gustavo e 4750 LUCIANA CORDEIRO (Lins):** a geração começa em 30/10 e em 09/10 (a
+        conclusão da obra), nada antes, e o melhor dia fica em 5,6 e 6,3 kWh/kWp. Vínculo certo;
+      - **4956 ANTONIO CARLOS (Castilho):** começa em 16/11, o dia da instalação, mas gera 4 a 5
+        kWh por dia (1,3 kWh/kWp na mediana), um terço do esperado para 3,72 kWp. O inversor é o
+        GoodWe híbrido, com bateria: conferir no app se a geração está limitada (bateria cheia e
+        sem injetar) ou se o SolarView lê só uma parte. **09/12:** parece teto. Em 08/12 fez 1,18
+        kWh/kWp, com a mediana das outras usinas em 5,24 (23%). No dia nublado de 05/12 fez 1,32,
+        contra 1,66. Com sol ou sem sol, fica entre 1,1 e 1,4. O SolarView diz 6 kWp (o tamanho do
+        inversor; os painéis são 3,72). **Vitor, 10/12:** *"ele tem bateria e não tem energia lá"*,
+        então a geração baixa é o normal dele: gera o que é consumido e o que cabe na bateria. Ficou na
+        `nota_geracao` da usina. A saúde mostra a nota, e a regra do resumo não sugere visita; abaixo
+        de 70%, o resumo dele continua indo para a equipe;
+      - **4631 João Batista e 4985 LUIZ CARLOS (Birigui):** o SolarView não devolveu nenhum dia (o
+        do João Batista foi cadastrado lá em 08/12), então a curva ainda não foi conferida. O
+        status das 9h15 de 09/12 diz se o inversor comunica. Lá, o 4985 segue como
+        *"...Vieira 4986"* (não existe obra 4986). **09/12:** as duas estão "operando" desde as
+        9h15, com 0 kWp no portfólio, e o `solarview-diario` de 30 dias, só delas, voltou 200 com 0
+        dias gravados e nenhuma falha. As duas são Huawei: o SolarView vê a unidade, mas não
+        devolve a geração. Falta abrir as duas no SolarView e conferir se estão ligadas à usina certa
+        do FusionSolar. Aqui elas aparecem como "sem dado" (4631) e "recém-ligada" (4985). Como não
+        estão sem comunicar, não sai aviso automático de internet, e a IA não escreveu nada.
+        **Vitor, 10/12:** ele vai conferir as duas;
+      - **3344 Edilson:** ligado à mão às 17h de 08/12 como expansão
+        (`migrations/2026-12-08_edilson_expansao.sql`). A usina inteira (973083) ficou com 7,44 kWp,
+        o total que o Vitor deu, e a obra com `papel = 'expansao'`, medição compartilhada,
+        `kwp_parte` 3,72 e `patamar_desde` 12/11. A obra entrou em `resumo_sem_acumulado_obras`:
+        o resumo do mês não sabe repartir usina compartilhada e somaria os 7,44 kWp contra os
+        R$ 4.800 da expansão. ⚠️ Lido desde 01/11/2025 (421 dias), o sistema gerava antes da
+        expansão como um de 6 a 7 kWp, e não como um de 3,72 (até 39,7 kWh num dia; 23 kWh por dia,
+        em média, de agosto a novembro). E **parou de mandar dado em 12/11, o dia da expansão**:
+        zero desde 13/11, com 0,8 kWh em 18/11. Falta o Vitor confirmar o tamanho de antes e
+        conferir o inversor depois da instalação. **O aviso automático de internet está segurado**
+        (Vitor, 08/12: *"a equipe vai ligar"*): a usina tem a causa `outro` anotada, e a regra pula
+        quem tem causa que não é Wi-Fi (§4, "Usina sem internet: três avisos automáticos").
+        **09/12: voltou.** Gerou 18,1 kWh em 08/12, depois de zero de 28/11 a 07/12, e às 9h15 de
+        09/12 o SolarView dizia "operando". Nos 7,44 kWp são 2,44 kWh/kWp, metade da mediana do dia
+        (5,24). Se só os 3,72 kWp estivessem no SolarView, seriam 4,87, um dia cheio. A leitura de
+        09/12 vai dizer se ele voltou no meio do dia ou se só uma parte manda dado. A trava do aviso
+        de internet nem precisou agir: a fila dos avisos só olha usina sem comunicar, e a causa
+        `outro` deixa de valer quando ele gerar de 09/12 em diante. ⚠️ Entraram na régua, as duas
+        `aguardando`: o resumo de novembro (contato 1076, às 9h; o primeiro dele, "2% do esperado",
+        17 dias sem dado) e um aviso de geração baixa da IA (1079, às 10h20; *"gerando 6% do padrão
+        dela"*, escrito com os zeros de antes da volta). Recomendei recusar os dois, e o Vitor
+        recusou pelo grupo. **Vitor, 10/12:** *"pode considerar o total de 7 kW-pico, com a
+        expansão"*. Não gravei: em 09/12, o primeiro dia inteiro depois da volta, ela gerou 47,34
+        kWh, com as de Araçatuba a 4,55 kWh por kWp. Isso é um sistema de uns 10,4 kWp (7 de antes
+        mais os 3,72 da expansão), e com 7 no total a saúde mostraria uns 149%. Perguntado se os 7
+        kWp são de antes da expansão. **Vitor, 10/12: *"é isso mesmo, 7 mais 3"*.** A usina ficou
+        com 10,72 kWp às 17h52 (`migrations/2026-12-10_potencias_edilson_alessandro_igreja.sql`); o
+        vínculo da obra continua compartilhado, com a parte desta venda (3,72 kWp). Os 47,34 kWh de
+        09/12 são ~97% do esperado para 10,72 kWp;
+      - fica **4975 ALINE VASQUE** (não está no SolarView; a única Aline de Bilac lá é
+        *"Aline Borges"*, 10 kWp, de junho). **Vitor, 10/12:** a expansão foi de um sistema que a
+        Polaris não instalou, então fica sem monitoramento: `obras.sem_monitoramento` preenchido às
+        09h18 (`migrations/2026-12-10_respostas_do_vitor.sql`), e ela saiu do aviso das 10h40 e da
+        conferência das 7h30.
 - [x] ~~**O termo de aceite pedido na ativação nunca é cobrado.**~~ **No ar desde
       02/12** (item 7): o `foto-obra` v18 pede o OK junto do relatório, e a janela só
       abre com relatório. O que estava escrito:
@@ -3777,8 +4615,17 @@ Conferido no banco em **22/09/2026**.
       voltarem antes das 9h de 07/12, o inversor pode devolver os dias guardados (foi assim
       com o JOAO JOSE em 24/09) e o texto do resumo muda: é o que a conferência das 8h30
       pega (item "Resumo do mês para todos", acima).
-- [ ] **Régua espaçada:** `regua_por_dia` está em 6 desde 02/12 (eram 19 mensagens
-      represadas). A volta para 15 está agendada para 09/12.
+      **Em 07/12** a IA escreveu o aviso de cinco (PONCIANO, Ismael, LUZIA, EDVALDO e ENI), e o
+      Vitor aprovou pelo grupo. Desde a noite de 07/12 o aviso de internet é automático, três por
+      queda, um por semana (§4): OLIONI e SANDRA recebem o 1º a partir de 08/12, e os outros
+      cinco, o 2º uma semana depois do da IA, se continuarem sem comunicar.
+- [x] **Régua espaçada:** `regua_por_dia` ficou em 6 de 02/12 a 09/12 (eram 19 mensagens
+      represadas). **Voltou para 15 às 9h de 09/12** (`migrations/2026-12-09_regua_por_dia_volta_15.sql`).
+      A fila tinha 22: 21 saem e 1 tem bloqueio ("cliente já indicou"). Dez valem só até 14/12 (os 5
+      avisos de Wi-Fi da IA e os 5 automáticos). Com 15 por dia, sairiam 15 em 09/12 e 6 em 10/12, e o
+      resumo das 11h passa a dizer "15 saem hoje". ⚠️ Em 08/12 saíram 12, e não 6: o vigia dos crons
+      refez a régua às 17h05 (armadilha 55). Em 09/12 de novo: as 21 saíram no mesmo dia, 15 às 17h00
+      e 6 às 17h05. Em 10/12, com 160 s de espera, a régua rodou uma vez só.
 - [x] ~~**Avisos da equipe de 02/12 cedo**~~ (conferência, pendências, prazos e cobrança
       de fotos da CJP), que não saíram por causa do bloqueio. Não há o que mandar: são
       retratos do dia, e os de 03/12 saem no horário com tudo o que está aberto.
@@ -3827,22 +4674,37 @@ Conferido no banco em **22/09/2026**.
       **cancelado** às 20h38 de 02/12, a pedido do Vitor (*"pode desconsiderar"*;
       `migrations/2026-12-02_edilson_manutencao_cancelada.sql`). Ele saiu do quadro, da
       agenda e da cobrança, o link da CJP para ele deixou de valer, e o histórico ficou.
-- [ ] **Alessandro (4865) tem uma usina de 2024 no SolarView** (7,7 kWp, id 960238,
+- [x] **Alessandro (4865) tem uma usina de 2024 no SolarView** (7,7 kWp, id 960238,
       Araçatuba), além da que instalamos em outubro (986525, ligada em 02/12). **É dele**
       (Vitor, 04/12). Falta saber quem a instalou: outra empresa (`obra_usina.papel =
       'herdada'`) ou a Polaris (o sistema não tem outra obra dele). Ligar depois do resumo de
       07/12, que foi aprovado sem ela: ligar antes muda o texto. E, no SolarView, a cidade da
       usina nova está "Taboão da Serra".
+      **Vitor, 07/12: "Alessandro é de Araçatuba".** Aqui a usina já está em Araçatuba; o
+      "Taboão da Serra" é só o cadastro do SolarView, e é lá que se corrige. O resumo de 07/12 já
+      saiu: falta só saber quem instalou a de 2024 para ligá-la.
+      **Vitor, 10/12: "foi a gente que instalou anteriormente".** Ligada às 14h43 de 10/12 com
+      `papel = 'anterior'` (§4, "Usina que a Polaris instalou numa venda que não está no sistema"),
+      e o histórico do SolarView lido em seguida: 32 meses (maio e junho/2024 vieram zerados; gera
+      desde julho/2024) e 61 dias. O cliente lê "Sistema de 2024" e "Sistema de 2026" no resumo.
+      ⚠️ Com 7,7 kWp ela gera 131% do esperado, todo dia 1,36 vez o que o sistema de 2026 faz por
+      kWp: o tamanho de verdade deve ser uns 10 kWp (perguntado ao Vitor). Enquanto isso, o resumo
+      de dezembro dele pode ir para a equipe (acima de 130%).
+      **Vitor, 10/12: *"é 10 kWp, está correto"*.** Gravado às 17h52
+      (`migrations/2026-12-10_potencias_edilson_alessandro_igreja.sql`): com 10 kWp, 101% do esperado.
 - [x] **Coordenada da cidade para o OLIONI (Sabino) e o RODRIGO (Bilac)** (02/12). Os dois
       estavam sem coordenada nenhuma e caíam no ponto de Araçatuba. Agora usam a média
       das vizinhas da mesma cidade
       (`migrations/2026-12-02_coordenada_da_cidade_sabino_bilac.sql`).
-- [ ] **Coordenadas que faltam:** Penápolis (JOSE AILTON TOGNON e IGREJA AMOR E CUIDADO,
-      sem nenhuma; a do ARNALDO está com a de Araçatuba) e Clementina (as duas da fazenda
-      do UNI AUTO POSTO). Não há ponto de radiação nessas cidades: é pôr a coordenada e
-      carregar o histórico do ponto novo (`radiacao-diaria` com mais dias) antes do
-      próximo resumo. As outras 8 sem coordenada são de Araçatuba, onde o ponto padrão já
-      é o certo.
+- [x] ~~**Coordenadas que faltam.**~~ **Feito em 08/12**
+      (`migrations/2026-12-08_cinco_usinas_localizacao_km.sql`): toda usina ativa fora de
+      Araçatuba tem localização. As de cidade que já tinha usina com localização ficaram com a
+      média delas (Bilac, Birigui, Coroados, Guaiçara e Sabino; 9 usinas, todas ligadas em
+      08/12). As outras, com o centro da cidade pela Open-Meteo, a mesma fonte da radiação: Lins
+      (2), Castilho, São Carlos e Penápolis (3, inclusive a do 3610, que estava com o ponto de
+      Araçatuba). As duas da fazenda do UNI AUTO POSTO ficaram com o ponto do endereço da obra
+      de manutenção do Bassetto. A `radiacao-diaria` rodou com 92 dias às 16h20: 26 pontos, 2.392
+      linhas. As de Araçatuba sem localização (15) seguem no ponto padrão, que é o certo.
 - [ ] **Fast Track: ver a primeira obra passar** (no ar em 02/12, §4). Nenhuma obra
       estava antes da compra, então ainda não houve recusa de verdade nem envio anotado
       sozinho. Conferir na primeira obra nova que entrar em "Aprovação na
@@ -3853,6 +4715,13 @@ Conferido no banco em **22/09/2026**.
       grupo com menção à Lívia (§4, "Quem recebe o quê"). Conferir na primeira semana se a
       menção aparece e se algum caiu no privado (o retorno de cada função diz o canal, em
       `net._http_response`). O final 0335, que segue no grupo, é da empresa (Vitor, 04/12).
+      **A segunda fase está no ar desde as 20h08 de 07/12** (§4, "Quem recebe o quê"): mais 12
+      tipos vão ao grupo. Em 08/12 o webhook v9 foi provado com mensagens de verdade, e o
+      `optout` e o `privado_desconhecido` foram ao grupo também (19 tipos). Na manhã de 08/12, três
+      avisos foram ao grupo e nenhum caiu no privado: as pendências das 8h (58 itens), o vínculo das
+      10h40 e a régua das 11h. A conferência das 7h30 não tinha novidade e não mandou nada. Os da
+      noite não dá para conferir, porque o `net._http_response` guarda só 6 horas. **Falta:** tirar
+      a URL da Z-API do erro do helper.
       O grupo "Polaris - Pós venda" foi
       criado pelo Vitor e já está em `config.posvenda_grupo_id`. Às 23h27 de 02/12 tinha 5
       pessoas: Lívia, Vitor (administrador), Ana Claudia, a Isabela e um número fora do
@@ -3929,7 +4798,14 @@ Conferido no banco em **22/09/2026**.
 - [ ] **O vigia dos crons: conferir a primeira semana** (03/12, armadilha 55).
       `select job, resultado, count(*) from cron_chamada group by 1, 2` não pode ter
       `desistiu` nem `sem_registro` sem explicação. Até 10h55 de 03/12 eram 8 chamadas
-      reais, todas `http_200`.
+      reais, todas `http_200`. **Conferido em 09/12:** nenhum `desistiu` nem `sem_registro` de
+      verdade (só os do cron de teste de 03/12). Três `refeita`: a radiação de 06/12 e 07/12 e
+      a régua de 08/12. A da régua **tinha chegado**, e a régua rodou duas vezes (12 mensagens
+      em vez de 6, nenhuma repetida; armadilha 55).
+- [x] **Aplicar `migrations/2026-12-09_cron_tempo_limite_160s.sql`** (armadilha 55). **Aplicada em
+      10/12 às 17h51** (Vitor: *"pode aumentar de 30 para 160 segundos"*): 19 crons vigiados esperam
+      160 s, e os outros 9 já esperavam de 180 a 600 s. Antes disso, em 09/12, a régua rodou duas
+      vezes de novo (15 às 17h00 e 6 às 17h05). Em 10/12 rodou uma vez só.
 - [ ] **Funções antigas e de teste para apagar no painel do Supabase:**
       `webhook-whatsapp` (a v1), `nps-envio` (a v1), `nps-simular`, `solarz-teste`,
       `webhook-teste-deploy`, `lembrete-google`, `agendamento-aviso`, `classificar-ia` e
@@ -3980,15 +4856,34 @@ Conferido no banco em **22/09/2026**.
       ou prospecção ativa. Ficaram fora da conta os números da equipe e o final 0335, que aparecem
       na planilha como teste.
 
-- [ ] **JULIANO BARAVIERA (4924): o valor no card é R$ 21,90**, e a receita de outubro no DRE
-      também (achado em 06/12, no cruzamento acima). Confirmar o valor do contrato e corrigir no
-      card: o `trg_sincroniza_valor` leva o valor para a ficha, e a ficha o leva para o DRE
-      (`trg_dre_from_fin`).
+      **Com os valores corrigidos em 07/12** (item abaixo): Meta 24 vendas e R$ 380.780, Google 12
+      e R$ 227.132, tráfego sem rastro 7 e R$ 117.240 (eram R$ 196.640 com os R$ 126.000 do 4985).
+      Juntas, 43 vendas e R$ 725.152, 38% das 114 vendas e 35% dos R$ 2.088.456 vendidos de 17/03 a
+      30/11. Dezembro não tinha venda lançada. O Vitor mandou ao gestor de tráfego uma planilha
+      com mês, canal e valor de cada venda, sem telefone, sem sobrenome e sem o total da empresa
+      (fica fora do repositório).
+
+- [x] **Valores e datas dos cards corrigidos em 07/12** (Vitor, no chat;
+      `migrations/2026-12-07_valores_e_datas_dos_cards.sql`). O JULIANO (4924) tinha R$ 21,90 e
+      passou a R$ 21.900. O 4985 tinha R$ 126.000 para 5 kWp, um zero a mais, e passou a R$ 12.600:
+      com ele, outubro passava de R$ 357 mil, e o certo é R$ 252.773. O CLEBER (card sem número de
+      contrato) tinha R$ 500 e passou a R$ 8.900. Sete vendas sem valor ganharam o valor (4205,
+      4253, 4237, 4321, 4201, 3610) e duas, a data de fechamento: 5171 em 30/11 e 4402 em 20/09.
+      A ficha e o DRE acompanharam pelos gatilhos. ⚠️ As fichas de 4205, 4253, 4237, 4321, 4201 e
+      3610 estão dispensadas e com os custos zerados: abril ganhou R$ 13.000 e maio R$ 97.500 de
+      receita sem custo, até alguém lançar. Ainda sem valor: 12 vendas de março. Ficou para
+      conferir o 3344 (R$ 4.800 para 3,72 kWp) e o 4975 (1,10 kWp para R$ 24.000, parece erro na
+      potência). **Respondido em 07/12:** o 3344 está certo, é uma expansão de 3,72 kWp; o 4975
+      tem 11,99 kWp e foi corrigido (`migrations/2026-12-07_ajustes_tays_4975_km.sql`). No card
+      do 4975 continuam 2 módulos e o inversor "EXPANSÃO": falta confirmar. Vendas por mês de 2026, pelo fechamento: março R$ 73.000 (12 de 16 sem valor),
+      abril R$ 267.000, maio R$ 167.200, junho R$ 90.600, julho R$ 195.002, agosto R$ 96.100,
+      setembro R$ 574.530, outubro R$ 252.773, novembro R$ 372.250.
 
 - [x] **Aprovação automática do resumo do mês** (pedido do Vitor, 06/12). **Aplicada em 06/12**
       (Vitor: *"vamos seguir sua recomendação... pode aplicar essa regra"*; §4, "A aprovação
       automática do resumo do mês"): o banco desde a tarde de 06/12; a `resumo-mensal` v4, que
-      avisa no grupo e confere na hora do envio, sobe em 07/12 depois dos envios de novembro.
+      avisa no grupo e confere na hora do envio, está no ar desde 10h07 de 07/12, depois dos envios
+      de novembro.
       A primeira rodada de verdade é a de dezembro (entra em 04/01, sai em 05/01). O que
       estava escrito antes: A regra dele:
       geração abaixo de 70% do esperado vai para a pós-venda no grupo; de 70% para cima sai
@@ -4033,6 +4928,137 @@ Conferido no banco em **22/09/2026**.
       todas eram falso alarme da IA (§4, "Indicações"). Ideia do Claude para a conversa: pedir
       a indicação no resumo do mês, quando o cliente vê quanto economizou, em vez de um dia
       fixo.
+- [ ] **Aprovação pelo grupo do pós-venda: terminar o teste** (07/12, §4).
+      1. ~~Confirmar se responder em cima de uma mensagem traz o `referenceMessageId` (o "Ok todos"
+         de 07/12 veio sem).~~ **Traz** (09/12, 18h01): os três *"Não"* do Vitor em cima da mensagem
+         de cada cliente recusaram, cada um, o cliente certo (§4). O "Ok todos" de 07/12 foi escrito
+         direto no grupo.
+      2. ~~Pôr a postagem em horário, depois que a IA escreve (10h20) e o resumo entra (9h), e trocar o
+         fim do aviso das 11h ("abra o Pós-venda → Régua") por "responda no grupo".~~ **Feito em 09/12**
+         (§4): a lista sai às :35, das 9h35 às 16h35, se pede no grupo (*"lista"*), e os avisos das
+         10h20, 11h e do dia 6 apontam o grupo. Conferir a primeira manhã (10/12): a lista das 9h35 só
+         sai se houver coisa nova, e a primeira do dia traz as instruções. **Conferida em 10/12.**
+      3. Ver a Lívia aprovar pelo grupo pela primeira vez. **Em 10/12 ela aprovou, mas pelo celular do
+         Vitor** (Vitor, 10/12): no sistema, a aprovação ficou em nome dele (a única do dia,
+         *"Aprovar todos"*, às 9h03, 4 mensagens). Falta uma aprovação do número dela.
+      4. ~~A régua não olha feriado: mandou em 12/10, 02/11 e 20/11 e vai rodar em 25/12 e 01/01.~~
+         **Decidido em 07/12: feriado vale como fim de semana** (§6). A régua e os outros avisos de
+         dia útil não saem em 25/12 nem em 01/01. (08/12 não é feriado em Araçatuba: Vitor, 07/12.)
+- [ ] **Isabela no grupo do pós-venda: ver o primeiro uso de verdade** (ligada às 20h02 de 10/12; §4).
+      Conferir as primeiras perguntas em `isabela_conversa` (a resposta, o modelo, o custo, os números
+      barrados, o erro), a primeira ação confirmada em `isabela_acao`, a primeira lição em
+      `isabela_licao` e o que caiu em `isabela_lacuna`. Desde 20h50 de 10/12 a consulta vai ao Haiku e a
+      análise ao Opus (§4). Com uma semana de uso:
+      - ver quantas perguntas o Haiku errou (o `modelo` com "haiku>opus") e se a `PEDE_FORTE` manda ao
+        Opus o que devia;
+      - ver se o cache de 1 hora compensa. A gravação de 1 hora custa mais que a de 5 minutos e só se paga
+        quando duas perguntas do mesmo modelo caem na mesma hora; com o Opus usado pouco, pode valer
+        `isabela_grupo_cache_ttl = 5m`;
+      - montar a revisão semanal: ler as conversas da semana (correções, perguntas repetidas, números
+        barrados, lacunas) e propor no grupo até 3 lições para o *sim*, testadas antes com
+        `licoes: [...]` na simulação.
+      Ela ainda não muda etapa nem datas do card, e número de um dígito não passa pela conferência.
+      **Primeiro uso de verdade, 11/12 das 16h16 às 16h25** (Vitor e Lívia). A aprovação respondeu em 5 s
+      (*"Nada esperando aprovação agora ✅"*), e as duas perguntas com o nome, em 8 e 20 s, pelo Haiku, a
+      US$ 0,003 cada. Três problemas, corrigidos das 16h28 às 16h38:
+      - a pergunta solta (*"Alguma usina com geração baixa ?"*, sem o nome) ficou sem resposta. Desde
+        11/12, a pergunta de quem acabou de falar com ela também é para ela (§4, "Quem chama");
+      - as duas respostas disseram que as duas usinas de Birigui estavam *"sem gerar, confira o
+        inversor"* (estão sem dado) e a de 16h24 disse que SOLANGE e JACIR não tinham sido avisados (os
+        dois foram, em 09/12). Os dois erros vinham das ferramentas (armadilha 61);
+      - a ferramenta "pendencias" passou a explicar os campos: a simulação seguinte chamou a DOLORES de
+        "parada" (está sem internet) e as duas da fazenda do UNI AUTO POSTO de "nunca geraram" (não têm
+        API), por causa do nome dos campos (`usinas_paradas`, `nunca_gerou`). Na simulação seguinte, chamou
+        de "automáticos" os 3 avisos da LUCINEI (foram da IA, aprovados pela equipe), e a explicação passou
+        a dizer que o campo conta os dois tipos (`migrations/2026-12-11_isabela_pendencias_explica_avisos.sql`).
+
+      ⚠️ As duas mensagens erradas continuam no grupo. Perguntada de novo, em modo simulado, ela mesma
+      corrige (*"corrijo o que mandei às 16:21"*). Essa pergunta dupla (*"alguma usina com geração baixa? E
+      quem a gente ainda não avisou?"*) foi refeita pelo Opus, porque o Haiku pôs um número sem origem, e
+      levou 57 s e US$ 0,22. A de uma coisa só (*"a Lucinei e a Solange já foram avisadas?"*) saiu pelo
+      Haiku, por US$ 0,002.
+      ~~**Falta um ajuste**~~ **Aplicado às 20h49 de 11/12** (Vitor: *"Pode fazer tudo"*;
+      `migrations/2026-12-11_isabela_aviso_pulado_nao_espera.sql`): as ferramentas "usina" e "regua" (por
+      obra) mostravam a aprovação `aguardando` de aviso que já tinha saído da fila (`status = 'pulado'`), e
+      ela disse que os avisos de 03/11 (LUCINEI, 781) e 05/11 (SOLANGE, 819) estavam "aguardando aprovação".
+      Hoje a aprovação `aguardando` só aparece com a mensagem ainda na fila (`pendente`), e a "usina" diz o
+      motivo de quem saiu da fila ou foi cancelado.
+- [ ] **Isabela treinável, fase 1: ver a primeira sexta** (§4, "A Isabela treinável"; no ar em 11/12). Em 18/12, a
+      prova das 15h (`isabela_prova_rodada` com motivo `semanal`: quantas passaram, quanto custou, se alguma reprovou
+      por defeito da pergunta) e a primeira revisão de verdade às 16h05 (`isabela_revisao`; o resumo e as lições no
+      grupo do pós-venda, e se alguém confirmou com o *sim*). Em 25/12 e 01/01, que são sexta e feriado, nada roda.
+      Com uma semana de pouco uso (2 perguntas de verdade até 11/12), a revisão pode sair sem lição nenhuma, e isso é
+      o certo. Ficam para depois:
+      - o glossário não tem tela: termo novo ou mudado é linha em `isabela_glossario` (só service_role), e ele vence
+        em 11/03/2027 (`revisar_em`);
+      - erro que ninguém aponta no grupo não vira sinal da revisão: corrija a Isabela no grupo, em cima da mensagem
+        dela (armadilha 62);
+      - as fases 2 a 4 (obras, financeiro e comercial, e um dia o cliente) esperam decisão do Vitor, com as mesmas
+        peças: ferramentas de leitura, glossário, prova fixa e revisão.
+- [ ] **Aba Hoje: publicar a frase nova das usinas** (11/12, armadilha 63). O banco e o aviso das 8h já dizem o
+      que cada usina é (*"sem comunicação · última geração há 18 dias"*, *"está no SolarView, mas a geração não
+      chega"*), e o `posvenda.html` do branch também, sem o *"cliente ainda não avisado"* no "sem dado". Ele vai
+      ao ar no próximo PR para a `main`. Até lá, a aba Hoje diz *"sem gerar há N dias"* para a usina sem internet
+      e *"nunca gerou"* para a que está no SolarView sem a geração. Testado no Node com as linhas reais e com o
+      formato antigo dos dados (sem os campos novos, sai o texto de antes); a sintaxe do arquivo passou.
+- [x] ~~**As outras funções de IA ainda usam o Haiku 4.5**~~ **Trocadas para o Haiku 5.5 em 11/12**
+      (Vitor: *"pode fazer o teste do modelo novo nas outras funções e bora colocar isso para rodar"*;
+      §4, "O modelo das funções de IA do dia a dia"). O que estava escrito aqui estava errado num ponto:
+      desligar o pensamento (`thinking: disabled`) fez o Haiku 5.5 responder ao cliente em vez de
+      classificar (13 de 42). O que funcionou foi pensar pouco (`ia_esforco = low`), o formato fechado e
+      quatro mudanças nas instruções (armadilha 59).
+- [ ] **Haiku 5.5: ver a primeira semana** (no ar em 11/12). Conferir:
+      - as indicações criadas pela IA (`indicacoes` com `origem = 'whatsapp'`) e os "pediu para sair?":
+        no teste, em 1.646 mensagens reais, uma indicação falsa (confiança 6) e duas saídas falsas
+        (confiança 3 e 4), contra 4 saídas e 1 indicação falsas do modelo de antes de 16/10 a 11/12;
+      - as notas da pesquisa registradas sozinhas e as mandadas para conferir;
+      - os avisos da escada que a equipe marcou "Não precisava": o novo avisa ~1 vez a mais por dia útil.
+
+      Se a saída falsa de confiança baixa incomodar, o corte é no webhook (só `sair` com confiança 5 ou
+      mais). Para voltar ao modelo de antes, uma linha na `config` (§7, `ia_modelo`).
+- [x] ~~**A máscara de senha deixa passar a senha do Wi-Fi.**~~ **Corrigida em 11/12** (Vitor: *"pode
+      corrigir a máscara da senha do Wi-Fi"*; `migrations/2026-12-11_senha_do_wifi_escondida.sql`; §5,
+      `mascarar_credenciais`). O banco foi às 14h40, o `webhook-whatsapp-v2` v17 às 15h25 e a
+      `isabela-atendimento` v15 às 15h30. A regra de antes trocava só a palavra seguinte a "senha": em
+      *"A senha do Wi-Fi é: XXXX"* saía *"A senha \*\*\* Wi-Fi é: XXXX"*, e a senha ficava gravada e ia
+      para a IA. Duas mensagens guardadas tinham senha e foram escondidas, anotadas em
+      `mensagem_mascarada`: a do Wi-Fi que o cliente do 4875 mandou em 07/12 (vista no replay da
+      escada) e *"A senha é padrão: XXXX"*, que a equipe mandou no grupo do 4582 em 13/08. Antes de
+      gravar:
+      - 60 frases de teste: a regra nova acertou as 60, a de antes, 39;
+      - 3.000 frases geradas: o banco e as duas funções escondem igual em todas;
+      - simulado em produção: das 242 mensagens com "senha", só essas 2 mudam, e nenhuma senha já
+        escondida volta a aparecer;
+      - o teste das funções (64 conferências) passou, e a primeira mensagem de cliente na v17 (15h26)
+        foi classificada pela IA sem erro.
+
+      Duas mudanças foram junto. O webhook passou a mandar à IA o texto já mascarado: até a v16, a
+      classificação recebia a mensagem crua, com a senha. E o e-mail no JavaScript ficou limitado a 64
+      letras antes do @ (armadilha 60). Fica de fora:
+      - a senha mandada numa mensagem sem a palavra "senha" (só *"Casa1234"*, depois de a equipe pedir);
+      - a palavra depois de "senha" pode ser escondida sem ser senha (*"senha CPFL"*), como antes;
+      - o `nps-resposta` manda à IA a resposta inteira da pesquisa;
+      - o `grupo_posvenda_mensagens.payload` e a `aprovacao_grupo_resposta` guardam o corpo que a Z-API
+        mandou, sem máscara. Em 11/12 nenhuma das duas tinha senha.
+- [ ] **Agente SDR na OpenAI: confirmar onde ele roda** (10/12). A pesquisa de 10/12 achou que a OpenAI
+      desligou a Assistants API em 26/08/2026 e o construtor de agentes (Agent Builder) em 30/11/2026.
+      A planilha "BASE ATENDIMENTOS IA" foi atualizada em 10/12 às 20h06, então o SDR continua rodando:
+      ou não dependia desses produtos, ou já foi migrado. Não temos acesso à conta da OpenAI daqui; quem
+      montou o SDR confirma. A única chave da OpenAI do nosso sistema é a da transcrição dos áudios.
+- [ ] **Feriados de Araçatuba na tabela** (07/12). O 08/12 estava como feriado por engano e foi
+      desativado (§4). Falta decidir o aniversário da cidade, **02/12**, que é o feriado municipal
+      nas listas do TJSP e da CETESB e não está na tabela: em 02/12/2026 a equipe trabalhou. Se for
+      folga, entra 02/12/2027. A tabela também trata Carnaval e Quarta-feira de Cinzas como
+      feriado inteiro (são ponto facultativo): a escada da Isabela não conta esses dias.
+      Desde 07/12 isso pesa mais, porque **feriado da tabela segura a régua e os avisos de dia
+      útil** (§6): em 2027, o Carnaval (08 e 09/02) e a Cinzas (10/02) ficariam sem régua. A
+      conferência das 7h30 avisa cada feriado de dia útil 3 dias antes. Conferido em 07/12: os
+      feriados ativos de dez/2026 a dez/2027 batem com o calendário nacional, o 09/07 de SP e a
+      Páscoa de 2027 (28/03).
+- [ ] **Erro da IA na escada não avisa ninguém** (armadilha 57). Quando a IA recusa a leitura de
+      um grupo, a `isabela-atendimento` põe o erro só na resposta do cron e tenta de novo a cada
+      15 minutos, calada. Proposta: avisar a pós-venda uma vez por grupo e por dia (*"não consegui
+      ler a conversa do 4483; confiram no grupo"*), pelo `avisar_equipe.ts`. Decisão do Vitor.
 
 Próximos módulos: garantia e nota fiscal · tela de indicação com o funil novo ·
 comercial (o mapa do Ploomes está a caminho; ver acima).

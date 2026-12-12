@@ -51,7 +51,10 @@ Deno.serve(async (req) => {
     }
 
     if (esperando.length) {
-      msg += '\n_Abra o Pós-venda → Régua para ler e aprovar. O que não for aprovado não sai._';
+      // 09/12: com a aprovação pelo grupo ligada, cada uma vai ao grupo do pós-venda com o texto
+      msg += (C.aprovacao_grupo_ativa || '0') === '1'
+        ? '\n_Para aprovar: responda no grupo do pós-venda, em cima do texto de cada uma (escreva *lista* lá para eu mandar de novo). O que não for aprovado não sai._'
+        : '\n_Abra o Pós-venda → Régua para ler e aprovar. O que não for aprovado não sai._';
     }
 
     if (body.simular) {

@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { avisarEquipe } from './avisar_equipe.ts';
 
 function json(b: unknown, s = 200) {
   return new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } });
@@ -38,6 +39,9 @@ Deno.serve(async (req) => {
       || (await admin.from('equipe').select('telefone').eq('resp_posvenda', true)
             .eq('ativo', true).maybeSingle()).data?.telefone;
 
+    // 07/12: o aviso pode ir para o grupo do pós-venda, com menção (avisar_equipe.ts,
+    // avisos_destino `tarifa`). Fora da lista, vai no privado (destino), como sempre foi.
+    let envio = null;
     if (ZI && ZT && ZC && destino) {
       const msg = `⚡ *Hora de conferir a tarifa*\n\n`
         + `Motivo: ${motivo}.\n\n`
@@ -46,13 +50,10 @@ Deno.serve(async (req) => {
         + `Esse numero aparece em toda economia que mostramos ao cliente e nas mensagens automáticas. `
         + `Pegue uma conta de luz recente de um cliente e confira quanto ele economiza por kWh de verdade.\n\n`
         + `_Depois e so me passar o valor novo que eu atualizo._`;
-      await fetch(`https://api.z-api.io/instances/${ZI}/token/${ZT}/send-text`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json', 'Client-Token': ZC },
-        body: JSON.stringify({ phone: destino, message: msg }),
-      });
+      envio = await avisarEquipe({ C, tipo: 'tarifa', texto: msg, privado: destino });
     }
 
-    return json({ ok: true, avisado: true, motivo, meses, valor });
+    return json({ ok: true, avisado: true, motivo, meses, valor, envio });
   } catch (e) {
     return json({ erro: String(e) }, 500);
   }

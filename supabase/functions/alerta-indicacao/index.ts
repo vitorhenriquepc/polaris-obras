@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { avisarEquipe } from './avisar_equipe.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -31,6 +32,14 @@ Deno.serve(async (req: Request) => {
     };
     const horas = parseInt(await cfg('escalada_indicacao_horas', '4'), 10);
 
+    // 07/12: o aviso à pós-venda pode ir para o grupo do pós-venda, com menção
+    // (avisar_equipe.ts, avisos_destino `indicacao`). Fora da lista, vai no privado,
+    // como sempre foi; se o grupo falha, também. O aviso ao vendedor continua no privado.
+    const { data: cfgDest } = await admin.from('config').select('chave, valor')
+      .in('chave', ['avisos_destino', 'posvenda_grupo_id']);
+    const C: Record<string, string> = {};
+    (cfgDest || []).forEach((c: any) => { C[c.chave] = c.valor; });
+
     // ---------- MODO 1: alerta imediato de uma indicação ----------
     if (body.mensagem_id) {
       const { data: m } = await admin.from('mensagens_recebidas')
@@ -57,7 +66,6 @@ Deno.serve(async (req: Request) => {
       if (vend?.telefone) destinos.push(vend.telefone);
       const { data: resp } = await admin.from('equipe')
         .select('telefone').eq('resp_posvenda', true).eq('ativo', true).maybeSingle();
-      if (resp?.telefone && !destinos.includes(resp.telefone)) destinos.push(resp.telefone);
 
       let enviados = 0;
       for (const d of destinos) {
@@ -65,8 +73,14 @@ Deno.serve(async (req: Request) => {
         if (r.ok) enviados++;
         await new Promise((res) => setTimeout(res, 700));
       }
+      // a pós-venda: se ela é o próprio vendedor, já recebeu acima
+      let envio = null;
+      if (resp?.telefone && !destinos.includes(resp.telefone)) {
+        envio = await avisarEquipe({ C, tipo: 'indicacao', texto: msg, privado: resp.telefone });
+        if (envio.ok) enviados++;
+      }
       await admin.from('mensagens_recebidas').update({ alerta_enviado_em: new Date().toISOString() }).eq('id', m.id);
-      return json({ ok: true, enviados });
+      return json({ ok: true, enviados, envio });
     }
 
     // ---------- MODO 2: escalada (cron) ----------
@@ -83,6 +97,7 @@ Deno.serve(async (req: Request) => {
     if (!resp?.telefone) return json({ error: 'Sem responsável pelo pós-venda definido.' }, 500);
 
     let escalados = 0;
+    const canais: unknown[] = [];
     for (const p of pendentes) {
       const { data: o } = await admin.from('obras')
         .select('cliente, contrato, vendedor_id').eq('id', p.obra_id).maybeSingle();
@@ -98,14 +113,15 @@ Deno.serve(async (req: Request) => {
         `\n💬 “${(p.texto || '').slice(0, 200)}”\n\n` +
         `A indicação passa a ser sua. 🙏\n\n*Polaris — Pós-venda* ☀️`;
 
-      const r = await fetch(`${base}/send-text`, { method: 'POST', headers: zH, body: JSON.stringify({ phone: resp.telefone, message: msg }) });
-      if (r.ok) {
+      const envio = await avisarEquipe({ C, tipo: 'indicacao', texto: msg, privado: resp.telefone });
+      canais.push(envio.canais);
+      if (envio.ok) {
         escalados++;
         await admin.from('mensagens_recebidas').update({ escalado_em: new Date().toISOString() }).eq('id', p.id);
       }
       await new Promise((res) => setTimeout(res, 900));
     }
-    return json({ ok: true, escalados, responsavel: resp.nome });
+    return json({ ok: true, escalados, responsavel: resp.nome, canais });
   } catch (err) {
     return json({ error: 'Erro interno: ' + (err as Error).message }, 500);
   }

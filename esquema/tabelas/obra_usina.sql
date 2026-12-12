@@ -14,7 +14,7 @@ create table if not exists public.obra_usina (
   constraint compartilhado_exige_kwp CHECK (((medicao <> 'compartilhado'::text) OR (kwp_parte > (0)::numeric))),
   constraint herdada_sem_rateio CHECK (((papel <> 'herdada'::text) OR (medicao = 'inversor_proprio'::text))),
   constraint medicao_valida CHECK ((medicao = ANY (ARRAY['inversor_proprio'::text, 'compartilhado'::text]))),
-  constraint papel_valido CHECK ((papel = ANY (ARRAY['propria'::text, 'expansao'::text, 'herdada'::text]))),
+  constraint papel_valido CHECK ((papel = ANY (ARRAY['propria'::text, 'expansao'::text, 'herdada'::text, 'anterior'::text]))),
   constraint vigencia_coerente CHECK (((saiu_em IS NULL) OR (entrou_em IS NULL) OR (saiu_em >= entrou_em))),
   constraint obra_usina_obra_id_fkey FOREIGN KEY (obra_id) REFERENCES obras(id) ON DELETE CASCADE,
   constraint obra_usina_usina_id_fkey FOREIGN KEY (usina_id) REFERENCES usinas(id) ON DELETE CASCADE

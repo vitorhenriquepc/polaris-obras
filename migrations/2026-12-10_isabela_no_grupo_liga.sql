@@ -1,0 +1,11 @@
+-- 2026-12-10_isabela_no_grupo_liga.sql
+-- Liga a Isabela no grupo do pós-venda (Vitor, 10/12: "Eu quero implementar ao máximo esse agente de
+-- IA, o quanto antes ... pode fazer todas as etapas"). Aplicado às 20h de 10/12, depois de:
+--   * a isabela-grupo v3 e o webhook-whatsapp-v2 v11 no ar, com o código publicado igual ao do
+--     repositório e 403 com o token errado;
+--   * as 30 funções da 2026-12-10_isabela_no_grupo.sql iguais em produção e no arquivo (md5 do corpo);
+--   * o LID da Isabela gravado em config.isabela_lid pela própria função ({descobrir_lid: true}): a
+--     menção com @ no grupo chega pelo LID, não pelo telefone (armadilha 54). O valor não entra aqui.
+-- Para desligar: update public.config set valor = '0' where chave = 'isabela_grupo_ativo';
+-- Desligada, o grupo continua gravado (isabela_grupo_gravar) e a aprovação pelo grupo segue igual.
+update public.config set valor = '1' where chave = 'isabela_grupo_ativo';

@@ -2585,11 +2585,14 @@ function renderHoje(){
   // 4) o mesmo que a Lívia recebe às 8h
   var acomp='';
   (P.usinas_paradas||[]).filter(function(u){ return casa(u.cliente, u.contrato); }).forEach(function(u){
-    var parou = u.nunca_gerou ? 'nunca gerou' : (u.dias==null ? 'sem medição' : 'sem gerar há '+u.dias+' dia'+(u.dias===1?'':'s'));
-    var aviso = u.avisado_ha==null ? 'cliente ainda não avisado' : 'cliente avisado há '+u.avisado_ha+' dia'+(u.avisado_ha===1?'':'s');
+    // 11/12: a frase vem do banco (situacao), a mesma do aviso das 8h e da Isabela. Antes a usina sem internet
+    // saía "sem gerar há N dias" e a que está no SolarView sem mandar a geração, "nunca gerou".
+    var parou = u.situacao || (u.nunca_gerou ? 'nunca gerou' : (u.dias==null ? 'sem medição' : 'sem gerar há '+u.dias+' dia'+(u.dias===1?'':'s')));
+    // "sem dado" é cadastro a conferir, não usina do cliente: não há o que avisar a ele (avisar_cliente = false)
+    var aviso = u.avisar_cliente===false ? '' : (u.avisado_ha==null ? 'cliente ainda não avisado' : 'cliente avisado há '+u.avisado_ha+' dia'+(u.avisado_ha===1?'':'s'));
     acomp+=hjLinha('⚡', '<b>'+esc(u.cliente||'')+'</b>'+(u.contrato?' #'+esc(u.contrato):'')
       // o apelido da usina quase sempre já traz a potência ("Araçatuba 6,20 kWp")
-      +' <span>· '+esc(u.usina||'')+((u.kwp && !/kwp/i.test(u.usina||''))?' ('+String(u.kwp).replace('.',',')+' kWp)':'')+' · '+esc(parou)+' · '+esc(aviso)+'</span>',
+      +' <span>· '+esc(u.usina||'')+((u.kwp && !/kwp/i.test(u.usina||''))?' ('+String(u.kwp).replace('.',',')+' kWp)':'')+' · '+esc(parou)+(aviso?' · '+esc(aviso):'')+'</span>',
       '<button class="stb" onclick="irPara(\'usinas\',\'\',\''+jsArg(u.contrato||u.cliente)+'\')">Ver usina ›</button>');
   });
   // usina que cai e volta (05/11): o cliente não é avisado de cada queda, e a equipe

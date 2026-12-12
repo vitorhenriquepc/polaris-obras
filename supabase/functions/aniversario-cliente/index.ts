@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { avisarEquipe } from './avisar_equipe.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -53,7 +54,10 @@ Deno.serve(async (req: Request) => {
       await new Promise((res) => setTimeout(res, 1500));
     }
 
-    // Avisa a equipe do pós-venda para complementar se quiser
+    // Avisa a equipe do pós-venda para complementar se quiser.
+    // 07/12: o aviso pode ir para o grupo do pós-venda, com menção (avisar_equipe.ts,
+    // avisos_destino `aniversario`). Fora da lista, vai no privado, como sempre foi.
+    let envio = null;
     if (enviados) {
       const { data: resp } = await admin.from('equipe')
         .select('nome, telefone').eq('resp_posvenda', true).eq('ativo', true).maybeSingle();
@@ -62,11 +66,15 @@ Deno.serve(async (req: Request) => {
           nomes.map((n) => `• ${n}`).join('\n') +
           `\n\n✅ Já mandamos os parabéns no grupo${enviados > 1 ? ' de cada um' : ''}.\n` +
           `Se quiser complementar com algo pessoal, é uma boa hora. 😊\n\n*Polaris — Pós-venda*`;
-        await fetch(`${base}/send-text`, { method: 'POST', headers: zH, body: JSON.stringify({ phone: resp.telefone, message: msgEq }) });
+        const C: Record<string, string> = {
+          avisos_destino: await cfg('avisos_destino', ''),
+          posvenda_grupo_id: await cfg('posvenda_grupo_id', ''),
+        };
+        envio = await avisarEquipe({ C, tipo: 'aniversario', texto: msgEq, privado: resp.telefone });
       }
     }
 
-    return json({ ok: true, enviados, clientes: nomes });
+    return json({ ok: true, enviados, clientes: nomes, envio });
   } catch (err) {
     return json({ error: 'Erro interno: ' + (err as Error).message }, 500);
   }

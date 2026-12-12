@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { avisarEquipe } from './avisar_equipe.ts';
 
 function json(b: unknown, s = 200) {
   return new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } });
@@ -163,6 +164,9 @@ Deno.serve(async (req) => {
       await new Promise((s) => setTimeout(s, 400));
     }
 
+    // 07/12: o aviso pode ir para o grupo do pós-venda, com menção (avisar_equipe.ts,
+    // avisos_destino `ia_aprovar`). Fora da lista, vai no privado, como sempre foi.
+    let envio = null;
     if (ok > 0 && (C.msg_ia_avisa || '1') === '1') {
       const ZI = (Deno.env.get('ZAPI_INSTANCE_ID') || '').trim();
       const ZT = (Deno.env.get('ZAPI_TOKEN') || Deno.env.get('ZAPI_INSTANCE_TOKEN') || '').trim();
@@ -180,17 +184,17 @@ Deno.serve(async (req) => {
         const msg = `${titulo}\n\n`
           + gerar.slice(0, 8).map((g: any) =>
               `• ${String(g.cliente).split(' ').slice(0, 2).join(' ')} — ${rotulo[g.tipo] || g.tipo}`).join('\n')
-          + `\n\n_Abra o Pós-venda → Régua para ler e aprovar. Nada sai sem sua confirmação._`;
-        await fetch(`https://api.z-api.io/instances/${ZI}/token/${ZT}/send-text`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json', 'Client-Token': ZC },
-          body: JSON.stringify({ phone: resp.telefone, message: msg }),
-        });
+          // 09/12: com a aprovação pelo grupo ligada, a lista com o texto de cada uma vai ao grupo
+          + ((C.aprovacao_grupo_ativa || '0') === '1'
+            ? `\n\n_Mando cada uma no grupo do pós-venda, com o texto, para o ok (ou escreva *lista* lá). Nada sai sem confirmação._`
+            : `\n\n_Abra o Pós-venda → Régua para ler e aprovar. Nada sai sem sua confirmação._`);
+        envio = await avisarEquipe({ C, tipo: 'ia_aprovar', texto: msg, privado: resp.telefone });
       }
     }
 
     return json({ ok: true, rodada, geradas: ok, pulados: pulados.length,
                   recusadas: recusados.length, erros: erros.slice(0, 5),
-                  detalhe_recusa: recusados.slice(0, 5) });
+                  detalhe_recusa: recusados.slice(0, 5), envio });
   } catch (e) {
     return json({ erro: String(e) }, 500);
   }

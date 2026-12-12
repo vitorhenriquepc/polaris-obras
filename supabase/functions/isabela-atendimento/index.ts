@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { avisarEquipe } from './avisar_equipe.ts';
 
 // Isabela — escada de atendimento nos grupos de cliente (Vitor, 14/10).
 //
@@ -7,6 +8,15 @@ import { createClient } from '@supabase/supabase-js';
 //   4 h úteis → aviso ao pós-venda (equipe.resp_posvenda)
 //   mensagem mandada no sábado, domingo ou feriado: passadas 2 h, a Isabela diz
 //   NO GRUPO que o atendimento é de segunda a sexta e que alguém retoma o contato.
+//   10/12: também a mensagem mandada depois das 18h num dia útil (Vitor: "se ninguém
+//   responder ele em 2 horas, pode lançar essa mensagem no grupo"): passadas 2 h e até
+//   as 21h (atendimento_noite_hora_fim), a Isabela diz que alguém retoma no próximo dia
+//   útil, a partir das 8h (atendimento_noite_ativo, atendimento_noite_texto). A de sexta
+//   (ou de véspera de feriado) que passa das 21h sem resposta ganha o aviso de fim de
+//   semana no dia seguinte, a partir das 8h. Um aviso de horário por folga em cada grupo:
+//   a folga vai do fim de um expediente (18h) ao começo do seguinte (8h do próximo dia
+//   útil), e só conta a mensagem mandada dentro dela. Mensagem de horário de expediente
+//   continua com a escada (Vitor, 14/10: avisar depois expõe que ninguém respondeu).
 // Antes de avisar, a IA lê a conversa e decide se a mensagem precisa mesmo de
 // resposta e se alguma mensagem nossa — inclusive automática — já respondeu.
 // O que sai pelo número da Isabela não fica em mensagens_recebidas; por isso
@@ -17,6 +27,18 @@ import { createClient } from '@supabase/supabase-js';
 //        { token, simular: true } — decide tudo, não grava nem envia
 //        { token, replay: { de, ate, passo_min, hora_ini, hora_fim } } — refaz o
 //          passado em pontos de tempo, sempre simulado (para medir antes de ligar)
+//        11/12, só no simulado e no replay: { modelo, esforco } troca o modelo da triagem;
+//          { sem_sugestao: true } não pede a sugestão (o maior modelo); e
+//          replay.comparar: [{ modelo, esforco }] faz a mesma pergunta, com a mesma
+//          conversa, a até 3 outros modelos e devolve as respostas lado a lado
+//          (comparacoes). Quem decide o caminho do replay é sempre o modelo da triagem.
+//        11/12: o pedido diz que o aviso automático de horário não responde nada (no replay de 03 a 10/12
+//          o documento que a cliente do 4312 mandou no sábado ficou sem resposta até quarta, e a
+//          triagem achava que o aviso de fim de semana tinha respondido) e que "quando chegar eu mando"
+//          ou o documento assinado a pedido da Polaris não pedem resposta.
+//        11/12 (v15): a máscara de senha é a regra do banco (mascarar_credenciais). A de antes
+//          escondia só a palavra seguinte a "senha": em "A senha do Wi-Fi é: X" escondia o "do", e
+//          a senha ia para a IA (visto no replay, 4875).
 // Aprendizado: os casos corrigidos pela equipe (atendimento_exemplo) entram no
 // prompt como exemplo — o mesmo desenho do classificacoes_exemplo do webhook.
 //
@@ -76,10 +98,98 @@ function chaveNumero(s: string) {
 const numeros = (s: string) => (String(s || '').match(/\d[\d.,]*/g) || []).map(chaveNumero).filter(Boolean);
 const primeiroNome = (s: string) => cap(String(s || '').trim().split(/\s+/)[0] || '');
 const nomeCliente = (s: string) => String(s || '').trim().split(/\s+/).slice(0, 2).map(cap).join(' ');
-// senha e e-mail que o cliente mandou no grupo não vão para a IA nem para o aviso
-const mascara = (t: string) => String(t || '')
-  .replace(/(senha\s*[:=]?\s*)\S+/gi, '$1***')
-  .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[e-mail]');
+// senha (e o login que vem junto) e e-mail não vão para a IA nem para o aviso. A regra da
+// senha é a mesma da mascarar_credenciais do banco: mudou lá, mude aqui (e na outra função,
+// webhook-whatsapp-v2 e isabela-atendimento têm esta mesma cópia). 11/12: a de antes
+// escondia só a palavra seguinte a "senha", e em "A senha do Wi-Fi é: X" escondia o "do".
+const RE_SENHA = new RegExp(
+  '(senha|password|passw\\w*|\\bpwd\\b|\\bpin\\b|\\bpass\\b)'
+  + '((?:\\s+(?:d[oa]s?|de|pra|para|pro|no|na)\\s+(?:wi\\s*-?\\s*fi|[^\\s:=]+)'
+  + '|\\s+(?:wi\\s*-?\\s*fi|wifi|internet|rede|roteador|app|aplicativo|cpfl|portal|site|conta'
+  + '|dele|dela|nova|novo|atual|antiga|antigo|correta|certa|padr[aã]o|provis[oó]ri[ao]'
+  + '|tempor[aá]ri[ao]|inicial)(?=[\\s:=]|$)){0,4})'
+  + '((?:\\s*(?:(?:é|eh|e|era|seria|fica|[ao]\\s+seguinte|seguinte|padr[aã]o|abaixo)(?=[\\s:=])'
+  + '|[:=–-]))+\\s*|\\s+)'
+  + '(\\S+)', 'gi');
+const SENHA_COMUM = new RegExp('^(a|o|as|os|um|uma|mesma|mesmo|nova|novo|outra|outro|diferente|essa|esse|esta|este'
+  + '|isso|isto|aquela|aquele|igual|errada|errado|certa|certo|correta|correto|minha|meu'
+  + '|sua|seu|dele|dela|nossa|nosso|antiga|antigo|atual|qual|ainda|tambem|também|so|só'
+  + '|muito|muita|grande|pequena|facil|fácil|dificil|difícil|simples|forte|fraca|segura'
+  + '|aqui|ali|la|lá|trocada|alterada|nome|numero|número|padrao|padrão|que|de|do|da|no|na'
+  + '|para|pra|com|sem|por|pelo|pela|uma|duas|tres|três|ok|isso)$');
+const mascara = (t: string) => {
+  let s = String(t || '');
+  if (/(senha|password|passw|\bpwd\b|\bpin\b|\bpass\b)/i.test(s)) {
+    let achou = false;
+    for (const m of [...s.matchAll(RE_SENHA)]) {
+      const v = m[4].replace(/[.,;!?)]+$/, '');
+      const n = Array.from(v).length;
+      if (n >= 3 && !/^https?:\/\//i.test(v) && !/^\*+$/.test(v)
+          && (/[:=]/.test(m[3])
+              || (n >= 4 && (/[0-9]/.test(v) || /[@#$%&*!?_]/.test(v) || /^.+[A-Z]/.test(v)))
+              || (/(wi\s*-?\s*fi|wifi|internet|rede|roteador)/i.test(m[2]) && /(é|eh|era|seria|fica)/i.test(m[3])
+                  && n >= 4 && !SENHA_COMUM.test(v.toLowerCase())))) {
+        s = s.split(m[1] + m[2] + m[3] + v).join(m[1] + m[2] + m[3] + '***');
+        achou = true;
+      }
+    }
+    // o login que veio junto da senha (palavra inteira: "CPF" de "app da CPFL" não é login)
+    if (achou) s = s.replace(/(\b(?:login|usu[aá]rio|usuario|username|user|e-?mail|cpf)\b\s*(?::|=|-|é|eh)?\s*)(\S+)/gi, '$1***');
+  }
+  // até 64 letras antes do @ (o máximo de um e-mail): sem o limite, um texto longo sem @
+  // fazia a busca voltar atrás em cada posição (65 mil letras, ~4 s)
+  return s.replace(/[\w.+-]{1,64}@[\w-]+\.[\w.]+/g, '[e-mail]');
+};
+// 08/12: .slice() corta em UTF-16, e um emoji ocupa duas posições. Cortado no meio, sobra
+// meia letra, e a API da IA recusa o pedido inteiro com 400: o resumo do mês de 07/12
+// tinha um emoji na posição 160, e o grupo do 4483 ficou sem leitura das 8h em diante.
+// corta() não deixa meia letra; inteiro() tira a que vier de outro lugar.
+const inteiro = (t: string) => String(t ?? '')
+  .replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '');
+const corta = (t: string, n: number) => inteiro(String(t ?? '').slice(0, n));
+
+// 11/12: o modelo da triagem sai da config (ia_modelo). Os modelos da geração 5 (o Haiku 5.5
+// entre eles) pensam, e o pensamento conta dentro do max_tokens: o teto sobe para caber. O
+// esforço sai de ia_esforco (baixo, se nenhum foi dado). Sem pensar ("sem_pensar") o Haiku 5.5
+// às vezes responde à mensagem em vez de devolver o JSON ("De nada! ...": 13 de 42 no teste
+// da classificação de 11/12); pensando pouco (esforço baixo), nenhuma. A documentação da
+// Anthropic diz o mesmo: para quem vem do Haiku 4.5, baixar o esforço, não desligar o
+// pensamento. O Haiku 4.5 segue com o pedido de sempre.
+const MODELO_PADRAO = 'claude-haiku-4-5-20251001';
+const GERACAO5 = /^claude-(haiku|sonnet|opus|fable|mythos)-5/;
+// A resposta sai no formato pedido (saída estruturada, output_config.format): mesmo pensando,
+// o Haiku 5.5 respondeu uma vez à pergunta do cliente em vez de classificar ("Não era pra ser
+// 6,25?" → "Não consigo..."), e o formato fechado não deixa. Só nos modelos da geração 5.
+function pedidoIA(base: Record<string, unknown>, modelo: string, esforco = '', formato?: Record<string, unknown>): Record<string, unknown> {
+  const p: Record<string, unknown> = { ...base, model: modelo };
+  if (!GERACAO5.test(modelo)) return p;
+  const oc: Record<string, unknown> = formato ? { format: { type: 'json_schema', schema: formato } } : {};
+  // sem pensar, só se pedido de propósito ("sem_pensar") e só no Haiku 5.5
+  if (esforco === 'sem_pensar' && /^claude-haiku-5/.test(modelo)) {
+    p.thinking = { type: 'disabled' };
+  } else {
+    oc.effort = esforco && esforco !== 'sem_pensar' ? esforco : 'low';
+    p.max_tokens = Math.max(Number(base.max_tokens) || 0, 4000);
+  }
+  if (Object.keys(oc).length) p.output_config = oc;
+  return p;
+}
+const ouNulo = (t: string) => ({ anyOf: [{ type: t }, { type: 'null' }] });
+
+// o formato do parecer da triagem (o mesmo JSON que o pedido descreve)
+const FORMATO_PARECER = {
+  type: 'object',
+  properties: {
+    precisa_resposta: { type: 'boolean' },
+    ja_respondida: { type: 'boolean' },
+    a_partir_de: ouNulo('integer'),
+    resumo: { type: 'string' },
+    urgente: { type: 'boolean' },
+    motivo: { type: 'string' },
+  },
+  required: ['precisa_resposta', 'ja_respondida', 'a_partir_de', 'resumo', 'urgente', 'motivo'],
+  additionalProperties: false,
+};
 
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
@@ -108,12 +218,23 @@ Deno.serve(async (req: Request) => {
       fdsIni: num('atendimento_fds_hora_ini', 8),
       fdsFim: num('atendimento_fds_hora_fim', 20),
       fdsTexto: C.atendimento_fds_texto || '',
-      modelo: C.ia_modelo || 'claude-haiku-4-5-20251001',
+      noiteAtivo: C.atendimento_noite_ativo === '1',
+      noiteMin: num('atendimento_noite_min', 120),
+      noiteFim: num('atendimento_noite_hora_fim', 21),
+      noiteTexto: C.atendimento_noite_texto || '',
+      // no simulado e no replay, o corpo pode trocar o modelo (teste de modelo, 11/12)
+      modelo: String((simular && body.modelo) || C.ia_modelo || MODELO_PADRAO),
+      esforco: String((simular && body.esforco != null) ? body.esforco : (C.ia_esforco || '')),
       desde: C.atendimento_desde ? new Date(C.atendimento_desde) : null,
       sugestao: C.atendimento_sugestao_ativa === '1',
       // a sugestão pede mais cuidado que a triagem: modelo próprio, se configurado
-      modeloSugestao: C.atendimento_sugestao_modelo || C.ia_modelo || 'claude-haiku-4-5-20251001',
+      modeloSugestao: C.atendimento_sugestao_modelo || C.ia_modelo || MODELO_PADRAO,
     };
+
+    // teste de modelo no replay (11/12): a mesma pergunta, com a mesma conversa, a outros modelos
+    const comparar: { modelo: string; esforco?: string }[] = replay && Array.isArray(replay.comparar)
+      ? replay.comparar.filter((x: any) => x && typeof x.modelo === 'string' && x.modelo).slice(0, 3) : [];
+    const comparacoes: any[] = [];
 
     const { data: fer } = await admin.from('feriados').select('data').eq('ativo', true);
     const FER = new Set((fer || []).map((f: any) => f.data));
@@ -128,6 +249,31 @@ Deno.serve(async (req: Request) => {
       const x = proximoUtil(T);
       return `na ${DIAS[brt(x).getUTCDay()]}-feira (${ddmm(x)})`;
     };
+    // 10/12: o aviso da noite diz "amanhã" quando o próximo dia útil é o dia seguinte
+    const quandoNoite = (T: Date) => {
+      const x = proximoUtil(T);
+      const dia = `${DIAS[brt(x).getUTCDay()]}-feira`;
+      return ymd(x) === ymd(new Date(T.getTime() + 86400000)) ? `amanhã (${dia}, ${ddmm(x)})` : `na ${dia} (${ddmm(x)})`;
+    };
+    // a folga em que T está: começa no fim do último expediente (18h do dia útil mais
+    // recente que já fechou); nula em horário de expediente
+    const inicioFolga = (T: Date): Date | null => {
+      if (expediente(T)) return null;
+      if (diaUtil(T) && hh(T) >= P.hFim) return new Date(`${ymd(T)}T${p2(P.hFim)}:00:00-03:00`);
+      let x = T;
+      for (let i = 0; i < 15; i++) {
+        x = new Date(x.getTime() - 86400000);
+        if (diaUtil(x)) return new Date(`${ymd(x)}T${p2(P.hFim)}:00:00-03:00`);
+      }
+      return null;
+    };
+    // quando o aviso de horário pode sair: dia útil, das 18h às 21h; fim de semana e
+    // feriado, das 8h às 20h (como desde 14/10)
+    const janelaAviso = (T: Date) => diaUtil(T)
+      ? hh(T) >= P.hFim && hh(T) < P.noiteFim
+      : hh(T) >= P.fdsIni && hh(T) < P.fdsFim;
+    const avisadoNaFolga = (st: { fds_em?: string }, folga: Date | null) =>
+      !!(folga && st.fds_em && new Date(st.fds_em) >= folga);
 
     const { data: eq } = await admin.from('equipe').select('id,nome,telefone,ativo,resp_posvenda');
     const EQ: Record<string, any> = {};
@@ -143,7 +289,7 @@ Deno.serve(async (req: Request) => {
       .order('criado_em', { ascending: false }).limit(20);
     const exemplos = (ex || []).length
       ? '\n\nExemplos já corrigidos pela equipe (siga o mesmo critério):\n' + (ex || []).map((e: any) =>
-        `- "${mascara(String(e.trecho)).slice(0, 220)}" → ${e.precisa_resposta ? 'PRECISA de resposta' : 'NÃO precisa'}${e.observacao ? ' (' + e.observacao + ')' : ''}`).join('\n')
+        `- "${corta(mascara(String(e.trecho)), 220)}" → ${e.precisa_resposta ? 'PRECISA de resposta' : 'NÃO precisa'}${e.observacao ? ' (' + e.observacao + ')' : ''}`).join('\n')
       : '';
 
     const ZI = (Deno.env.get('ZAPI_INSTANCE_ID') || '').trim();
@@ -174,7 +320,7 @@ Deno.serve(async (req: Request) => {
       (ms || []).forEach((m: any) => {
         // "outro" é evento do WhatsApp que não é mensagem (troca de foto do grupo, etc.)
         if (m.tipo === 'outro') return;
-        const conteudo = mascara(String(m.transcricao || m.texto || '').replace(/\s+/g, ' ')).slice(0, 300);
+        const conteudo = corta(mascara(String(m.transcricao || m.texto || '').replace(/\s+/g, ' ')), 300);
         // "[imagem]" sem legenda já vem assim do webhook; o prefixo é só para legenda e transcrição
         const midia = m.tipo && m.tipo !== 'texto' && !conteudo.startsWith('[') ? `[${m.tipo}] ` : '';
         const auto = m.contexto === 'automatica' || /sistema/i.test(m.remetente_nome || '');
@@ -198,7 +344,7 @@ Deno.serve(async (req: Request) => {
         + (o?.cpfl_prazo_em ? `; inspeção e troca do medidor até ${dm(o.cpfl_prazo_em)}` : '') + ']');
       evento(o?.relatorio_enviado_em, '[relatório da instalação, com fotos]');
       (rg || []).forEach((r: any) => evento(r.enviado_em,
-        `[mensagem automática "${r.modelo}"${r.texto_custom ? ': ' + mascara(String(r.texto_custom).replace(/\s+/g, ' ')).slice(0, 160) : ''}]`));
+        `[mensagem automática "${r.modelo}"${r.texto_custom ? ': ' + corta(mascara(String(r.texto_custom).replace(/\s+/g, ' ')), 160) : ''}]`));
 
       itens.sort((a, b) => a.t.getTime() - b.t.getTime());
       const desde = new Date(c.desde);
@@ -207,29 +353,48 @@ Deno.serve(async (req: Request) => {
       return { texto, itens };
     }
 
-    async function julgar(conversa: string) {
+    async function julgar(conversa: string, rotulo = '') {
       const sistema = `Você é a Isabela, assistente da Polaris Energia Solar (instalação de energia solar, interior de São Paulo). Você lê a conversa do grupo de WhatsApp de uma obra, entre o cliente e a equipe da Polaris, e decide se o CLIENTE está esperando uma resposta da Polaris. Linhas marcadas "(no privado)" foram no WhatsApp privado da Isabela, não no grupo: é a mesma conversa com o mesmo cliente.
 
-NÃO precisa de resposta: agradecimento, "ok", "combinado", "beleza", "claro, tranquilo", cumprimento sozinho, figurinha, reação, confirmação de algo que a Polaris pediu (inclusive mandar um dado que a Polaris pediu, como e-mail ou foto do relógio, quando a Polaris não precisa responder nada), recado informativo que não pede nada, conversa entre pessoas da família do cliente.
+NÃO precisa de resposta: agradecimento, "ok", "combinado", "beleza", "claro, tranquilo", cumprimento sozinho, figurinha, reação, confirmação de algo que a Polaris pediu (inclusive mandar um dado que a Polaris pediu, como e-mail ou foto do relógio, quando a Polaris não precisa responder nada), recado informativo que não pede nada (inclusive avisar que vai mandar algo depois, "quando chegar eu mando", que vai estar em casa ou quem vai abrir o portão), documento assinado que a Polaris mandou assinar, conversa entre pessoas da família do cliente.
 PRECISA de resposta: pergunta, pedido, reclamação, problema na usina, foto ou documento que pede análise (conta de luz, erro no inversor, papel para assinar), áudio com pedido, cobrança de retorno ("alguém?", "?").
 Foto, vídeo ou documento SEM explicação: considere que PRECISA de resposta (pode ser um problema), a não ser que a conversa mostre que foi a Polaris que pediu aquilo.
-JÁ RESPONDIDA: quando, depois da mensagem do cliente, veio uma mensagem da Polaris — de uma pessoa ou da Isabela automática, no grupo ou no privado — que responde ao que ele quer.
+JÁ RESPONDIDA: quando, depois da mensagem do cliente, veio uma mensagem da Polaris — de uma pessoa ou da Isabela automática, no grupo ou no privado — que responde ao que ele quer. O aviso automático de horário ("Recebemos sua mensagem! Nosso atendimento é de segunda a sexta...") NÃO responde nada: só diz quando alguém vai responder, e a mensagem do cliente continua esperando.
 Cada linha tem um número [n]. As marcadas com → são do cliente e vieram depois da última resposta de uma PESSOA da equipe.${exemplos}
 
 Responda APENAS com JSON:
 {"precisa_resposta": true|false, "ja_respondida": true|false, "a_partir_de": n ou null, "resumo": "o que o cliente quer, até 15 palavras", "urgente": true|false, "motivo": "até 12 palavras"}
 "a_partir_de" é o número da PRIMEIRA mensagem do cliente que ainda espera resposta (null se nenhuma).`;
+      const a = await perguntar(sistema, conversa, P.modelo, P.esforco);
+      if (comparar.length) {
+        const outros = await Promise.all(comparar.map((x) => perguntar(sistema, conversa, x.modelo, x.esforco || '')
+          .then((o) => ({ modelo: x.modelo, esforco: x.esforco || '', ...resumoParecer(o) }),
+                (e) => ({ modelo: x.modelo, esforco: x.esforco || '', erro: String(e) }))));
+        const base = { modelo: P.modelo, esforco: P.esforco, ...resumoParecer(a) };
+        const diverge = outros.some((o: any) => o.erro || o.precisa !== base.precisa || o.respondida !== base.respondida
+          || (base.precisa && !base.respondida && o.a_partir_de !== base.a_partir_de));
+        comparacoes.push({ rotulo, base, outros, ...(diverge ? { conversa } : {}) });
+      }
+      return a.p;
+    }
+
+    // a pergunta a um modelo: a triagem e o teste de modelo usam o mesmo pedido
+    async function perguntar(sistema: string, conversa: string, modelo: string, esforco: string) {
+      const t0 = Date.now();
       const r = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-api-key': C.anthropic_key, 'anthropic-version': '2023-06-01' },
-        body: JSON.stringify({ model: P.modelo, max_tokens: 300, system: sistema, messages: [{ role: 'user', content: conversa }] }),
+        body: JSON.stringify(pedidoIA({ max_tokens: 300, system: inteiro(sistema), messages: [{ role: 'user', content: inteiro(conversa) }] }, modelo, esforco, FORMATO_PARECER)),
       });
       if (!r.ok) throw new Error('IA respondeu ' + r.status);
       const d = await r.json();
       const bruto = (d.content || []).filter((x: any) => x.type === 'text').map((x: any) => x.text).join('');
       const m = bruto.match(/\{[\s\S]*\}/);
-      return JSON.parse(m ? m[0] : bruto);
+      return { p: JSON.parse(m ? m[0] : bruto), ms: Date.now() - t0, uso: d.usage || null, fim: d.stop_reason || null };
     }
+    const resumoParecer = (o: any) => ({ precisa: !!o.p.precisa_resposta, respondida: !!o.p.ja_respondida,
+      a_partir_de: o.p.a_partir_de ?? null, urgente: !!o.p.urgente, resumo: o.p.resumo || '', motivo: o.p.motivo || '',
+      ms: o.ms, fim: o.fim, uso: o.uso });
 
     // ---------- a decisão (a mesma no ao vivo e no replay) ----------
     type Estado = { parecer?: any; avaliado_ate?: string; vend_em?: string; pos_em?: string; fds_em?: string; ia?: number; conversa?: string };
@@ -237,9 +402,10 @@ Responda APENAS com JSON:
 
     async function decidir(c: any, T: Date, st: Estado) {
       const minCorr = (T.getTime() - new Date(c.desde).getTime()) / 60000;
+      const folga = inicioFolga(T);
       const devido = (expediente(T) && c.min_uteis >= P.vendMin && (!st.vend_em || !st.pos_em))
-        || (!diaUtil(T) && !diaUtil(new Date(c.ultima)) && minCorr >= P.fdsMin && hh(T) >= P.fdsIni && hh(T) < P.fdsFim
-            && !st.fds_em && T.getTime() - new Date(c.ultima).getTime() < 3 * 86400000);
+        || (!!folga && janelaAviso(T) && !avisadoNaFolga(st, folga) && new Date(c.ultima) >= folga
+            && minCorr >= Math.min(P.fdsMin, P.noiteMin) && T.getTime() - new Date(c.ultima).getTime() < 3 * 86400000);
       if (!devido) return null;
 
       // relê quando chegou mensagem nova do cliente ou quando alguém da equipe escreveu
@@ -249,14 +415,14 @@ Responda APENAS com JSON:
         && new Date(c.ult_equipe_em) > new Date(st.parecer.avaliado_em || st.avaliado_ate || 0));
       if (!st.parecer || !st.avaliado_ate || new Date(c.ultima) > new Date(st.avaliado_ate) || equipeDepois) {
         const ctx = await montarContexto(c, T);
-        const p = await julgar(ctx.texto);
+        const p = await julgar(ctx.texto, `${ddmm(T)} ${hhmm(T)} #${c.contrato}`);
         chamadasIA++;
         p.avaliado_em = T.toISOString();
         st.conversa = ctx.texto;
         const idx = Number(p.a_partir_de);
         const item = isFinite(idx) && idx >= 1 ? ctx.itens[idx - 1] : null;
         p.pendente_desde = item && item.cliente ? item.t.toISOString() : c.desde;
-        p.trecho = (item && item.cliente ? item.conteudo : mascara(String(c.trecho || ''))).slice(0, 200);
+        p.trecho = corta(item && item.cliente ? item.conteudo : mascara(String(c.trecho || '')), 200);
         st.parecer = p;
         st.avaliado_ate = c.ultima;
       }
@@ -272,16 +438,20 @@ Responda APENAS com JSON:
       const out: any = { minUteis, pend };
       if (expediente(T) && minUteis >= P.vendMin && !st.vend_em) out.degrau1 = vend || posvenda;
       if (expediente(T) && minUteis >= P.posMin && !st.pos_em && vend) out.degrau2 = posvenda;
-      // o aviso de horário é para quem escreveu NO fim de semana ou feriado (Vitor, 14/10);
-      // mensagem de quinta ou sexta sem resposta é assunto da escada, não do aviso no grupo
-      if (!diaUtil(T) && !diaUtil(pend) && minCorrPend >= P.fdsMin && hh(T) >= P.fdsIni && hh(T) < P.fdsFim && !st.fds_em) out.fds = true;
+      // o aviso de horário é para quem escreveu FORA do expediente: no fim de semana ou
+      // feriado (Vitor, 14/10) ou depois das 18h de um dia útil (Vitor, 10/12). Mensagem
+      // mandada no expediente e sem resposta é assunto da escada, não do aviso no grupo
+      if (folga && pend >= folga && janelaAviso(T) && !avisadoNaFolga(st, folga)
+          && minCorrPend >= (diaUtil(pend) ? P.noiteMin : P.fdsMin)) out.fds = true;
       return out;
     }
 
     // ---------- a sugestão de resposta (só para a equipe) ----------
     async function sugerir(c: any, st: Estado, T: Date) {
       const p = st.parecer;
-      // simulado (e o replay) sempre sugerem: é como se confere antes de ligar
+      // simulado (e o replay) sempre sugerem: é como se confere antes de ligar. No teste de
+      // modelo (sem_sugestao), não: a sugestão é o maior modelo, e não é ela que se compara
+      if (simular && body.sem_sugestao === true) return;
       if ((!P.sugestao && !simular) || !p || p.sugestao || p.sugestao_descartada) return;
       try {
         const conversa = st.conversa || (await montarContexto(c, T)).texto;
@@ -312,8 +482,8 @@ Responda APENAS com JSON:
         // pensam conta no max_tokens: com 500, a resposta vinha cortada. Esforço baixo,
         // folga no limite e, se a IA recusar, o servidor tenta outro modelo (fallbacks).
         const geracao5 = /^claude-(opus|sonnet|fable|haiku)-5/.test(P.modeloSugestao);
-        const pedido: any = { model: P.modeloSugestao, max_tokens: geracao5 ? 16000 : 1000, system: sistema,
-          messages: [{ role: 'user', content: conteudo }] };
+        const pedido: any = { model: P.modeloSugestao, max_tokens: geracao5 ? 16000 : 1000, system: inteiro(sistema),
+          messages: [{ role: 'user', content: inteiro(conteudo) }] };
         const cab: Record<string, string> = { 'Content-Type': 'application/json', 'x-api-key': C.anthropic_key, 'anthropic-version': '2023-06-01' };
         if (geracao5) pedido.output_config = { effort: 'low' };
         if (/^claude-(opus|sonnet|fable)-5/.test(P.modeloSugestao)) {
@@ -338,11 +508,11 @@ Responda APENAS com JSON:
         const permitidos = new Set([...numeros(fatosTxt), ...numeros(conversa), String(brt(T).getUTCFullYear())]);
         const suspeitos = numeros(texto).filter((n) => n.length > 1 && !permitidos.has(n));
         if (suspeitos.length) {
-          p.sugestao_descartada = { motivo: 'número que não está nos dados', numeros: suspeitos, texto: texto.slice(0, 300) };
+          p.sugestao_descartada = { motivo: 'número que não está nos dados', numeros: suspeitos, texto: corta(texto, 300) };
           return;
         }
-        p.sugestao = texto.slice(0, 600);
-        if (j.precisa_verificar) p.sugestao_verificar = String(j.precisa_verificar).slice(0, 120);
+        p.sugestao = corta(texto, 600);
+        if (j.precisa_verificar) p.sugestao_verificar = corta(String(j.precisa_verificar), 120);
       } catch (err) {
         p.sugestao_descartada = { motivo: 'erro: ' + String(err).slice(0, 120) };
       }
@@ -386,26 +556,41 @@ Responda APENAS com JSON:
         if (ok && sug) await zapi(fone, sug);
         return ok;
       };
+      // 07/12: o aviso à pós-venda (o degrau das 2 h, e o de 1 h quando a obra não tem
+      // vendedor) pode ir para o grupo do pós-venda, com menção (avisar_equipe.ts,
+      // avisos_destino `escada`); a sugestão vai atrás pelo mesmo caminho, sem menção, para
+      // copiar sem levar o @. Fora da lista, vai no privado, como sempre foi. O aviso ao
+      // vendedor continua no privado dele.
+      const mandarPosvenda = async (fone: string, texto: string) => {
+        const r = await avisarEquipe({ C, tipo: 'escada', texto, privado: fone });
+        if (r.ok && sug) await avisarEquipe({ C, tipo: 'escada', texto: sug, privado: fone, mencionar: '' });
+        return r.ok;
+      };
       if (out.degrau1) {
         const semVend = !vendedorDe(c);
         const texto = textoEquipe(c, st, T, semVend ? 'sem_vendedor' : 'vendedor');
-        const ok = simular ? true : await mandar(com55(out.degrau1.telefone), texto);
+        const ok = simular ? true : await (semVend ? mandarPosvenda : mandar)(com55(out.degrau1.telefone), texto);
         feito.aviso1 = { para: out.degrau1.nome, texto, enviado: !simular && ok };
         if (ok) { st.vend_em = T.toISOString(); if (semVend) st.pos_em = st.vend_em; }
       }
       if (out.degrau2 && !st.pos_em) {
         const texto = textoEquipe(c, st, T, 'posvenda');
-        const ok = simular ? true : await mandar(com55(out.degrau2.telefone), texto);
+        const ok = simular ? true : await mandarPosvenda(com55(out.degrau2.telefone), texto);
         feito.aviso2 = { para: out.degrau2.nome, texto, enviado: !simular && ok };
         if (ok) st.pos_em = T.toISOString();
       }
       if (sug) feito.sugestao = sug;
       if (st.parecer?.sugestao_descartada) feito.sugestao_descartada = st.parecer.sugestao_descartada;
       if (out.fds) {
-        const texto = P.fdsTexto.replace('{quando}', quandoRetorno(T));
-        const vai = !simular && P.fdsAtivo;
+        // 10/12: no dia útil sai o texto da noite ("amanhã, a partir das 8h"); no fim de
+        // semana e no feriado, o de sempre. Quem liga é a chave do dia em que o cliente
+        // escreveu: depois das 18h de um dia útil, a da noite; fim de semana, a de sempre.
+        const noite = diaUtil(T);
+        const texto = noite ? P.noiteTexto.replace('{quando}', quandoNoite(T)) : P.fdsTexto.replace('{quando}', quandoRetorno(T));
+        const ligado = diaUtil(out.pend) ? P.noiteAtivo : P.fdsAtivo;
+        const vai = !simular && ligado && !!texto;
         const ok = vai ? await zapi(c.grupo, texto) : simular;
-        feito.grupo = { texto, enviado: vai && ok, ligado: P.fdsAtivo };
+        feito.grupo = { texto, enviado: vai && ok, ligado, tipo: noite ? 'noite' : 'fds' };
         if (ok) st.fds_em = T.toISOString();
       }
       return feito;
@@ -445,7 +630,7 @@ Responda APENAS com JSON:
             eventos.push({
               quando: `${ddmm(T)} ${hhmm(T)}`, contrato: c.contrato, cliente: nomeCliente(c.cliente),
               acao: [feito.aviso1 && `avisaria ${feito.aviso1.para}`, feito.aviso2 && `avisaria ${feito.aviso2.para}`,
-                     feito.grupo && `mandaria o aviso de horário ${c.privado ? 'no privado' : 'no grupo'}`].filter(Boolean).join(' + '),
+                     feito.grupo && `mandaria o aviso ${feito.grupo.tipo === 'noite' ? 'da noite' : 'de fim de semana'} ${c.privado ? 'no privado' : 'no grupo'}`].filter(Boolean).join(' + '),
               espera_desde: `${ddmm(out.pend)} ${hhmm(out.pend)}`, resumo: st.parecer?.resumo, trecho: st.parecer?.trecho,
               equipe_respondeu: r ? `${ddmm(new Date(r.recebida_em))} ${hhmm(new Date(r.recebida_em))} (${primeiroNome(r.remetente_nome || '')})` : 'sem resposta visível',
               texto: feito.aviso2?.texto || feito.aviso1?.texto || feito.grupo?.texto,
@@ -455,7 +640,8 @@ Responda APENAS com JSON:
           estados.set(chave, st);
         }
       }
-      return json({ ok: true, replay: true, de: replay.de, ate: replay.ate, chamadas_ia: chamadasIA,
+      return json({ ok: true, replay: true, de: replay.de, ate: replay.ate, modelo: P.modelo, esforco: P.esforco,
+        chamadas_ia: chamadasIA, ...(comparar.length ? { comparacoes } : {}),
         avisos: eventos.filter((e) => e.acao && !['nao_precisava', 'respondida_isabela'].includes(e.acao)).length,
         descartados_pela_ia: eventos.filter((e) => ['nao_precisava', 'respondida_isabela'].includes(e.acao)).length,
         eventos });
@@ -503,9 +689,11 @@ Responda APENAS com JSON:
         ? { parecer: aberto.parecer, avaliado_ate: aberto.avaliado_ate, vend_em: aberto.vendedor_avisado_em,
             pos_em: aberto.posvenda_avisado_em, fds_em: aberto.fds_avisado_em }
         : {};
-      // o aviso de horário sai uma vez só por fim de semana em cada grupo
-      if (!st.fds_em) {
-        const fds = daObra.find((e: any) => e.fds_avisado_em && T.getTime() - new Date(e.fds_avisado_em).getTime() < 3 * 86400000);
+      // o aviso de horário sai uma vez só por folga em cada grupo (a noite de um dia útil,
+      // ou do fim do expediente de sexta às 8h de segunda); 10/12: era "3 dias"
+      const folgaT = inicioFolga(T);
+      if (folgaT && !avisadoNaFolga(st, folgaT)) {
+        const fds = daObra.find((e: any) => e.fds_avisado_em && new Date(e.fds_avisado_em) >= folgaT);
         if (fds) st.fds_em = fds.fds_avisado_em;
       }
       let out: any;

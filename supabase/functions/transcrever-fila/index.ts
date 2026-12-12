@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { avisarEquipe, destinoDoAviso } from './avisar_equipe.ts';
 
 function json(b: unknown, s = 200) {
   return new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } });
@@ -112,6 +113,7 @@ Deno.serve(async (req) => {
 
     // ---- aviso de crédito acabando, no máximo 1 vez a cada 12h ----
     let avisou = false;
+    let envio = null;
     if (falhaCredito) {
       const ultimo = C.alerta_credito_em ? new Date(C.alerta_credito_em).getTime() : 0;
       if (Date.now() - ultimo > 12 * 3600000) {
@@ -125,26 +127,35 @@ Deno.serve(async (req) => {
           `A OpenAI recusou a chamada (${detalheFalha}). O mais provável é que o *crédito pré-pago acabou*.\n\n` +
           `📬 ${count ?? 0} áudio(s) esperando na fila. Nada se perde — assim que recarregar, eles são transcritos.\n\n` +
           `Recarregue em: platform.openai.com → Billing`;
-        // 02/12 (item 11): vai para os dois papéis (pós-venda e alertas), não para números
-        // chumbados; alerta_credito_destinos fica de reserva se ninguém estiver nos papéis
-        const { data: papeis } = await admin.from('equipe').select('telefone')
-          .eq('ativo', true).or('resp_posvenda.eq.true,resp_alertas.eq.true');
-        let destinos = [...new Set((papeis || []).map((e: any) => String(e.telefone || '').trim()).filter(Boolean))];
-        if (!destinos.length) destinos = (C.alerta_credito_destinos || '').split(',').map((s) => s.trim()).filter(Boolean);
-        for (const d of destinos) {
-          try {
-            await fetch(`https://api.z-api.io/instances/${ZI}/token/${ZT}/send-text`, {
-              method: 'POST', headers: { 'Content-Type': 'application/json', 'Client-Token': ZC },
-              body: JSON.stringify({ phone: d, message: texto }),
-            });
-          } catch (_) { /* segue */ }
+        // 07/12: com avisos_destino `transcricao` em grupo (ou ambos), o aviso vai uma vez ao
+        // grupo do pós-venda, com menção à pós-venda (avisar_equipe.ts): o grupo alcança os
+        // dois papéis. Fora da lista, vai no privado de cada papel, como sempre foi.
+        if (destinoDoAviso(C, 'transcricao') === 'privado') {
+          // 02/12 (item 11): vai para os dois papéis (pós-venda e alertas), não para números
+          // chumbados; alerta_credito_destinos fica de reserva se ninguém estiver nos papéis
+          const { data: papeis } = await admin.from('equipe').select('telefone')
+            .eq('ativo', true).or('resp_posvenda.eq.true,resp_alertas.eq.true');
+          let destinos = [...new Set((papeis || []).map((e: any) => String(e.telefone || '').trim()).filter(Boolean))];
+          if (!destinos.length) destinos = (C.alerta_credito_destinos || '').split(',').map((s) => s.trim()).filter(Boolean);
+          for (const d of destinos) {
+            try {
+              await fetch(`https://api.z-api.io/instances/${ZI}/token/${ZT}/send-text`, {
+                method: 'POST', headers: { 'Content-Type': 'application/json', 'Client-Token': ZC },
+                body: JSON.stringify({ phone: d, message: texto }),
+              });
+            } catch (_) { /* segue */ }
+          }
+        } else {
+          const { data: resp } = await admin.from('equipe').select('telefone')
+            .eq('resp_posvenda', true).eq('ativo', true).maybeSingle();
+          envio = await avisarEquipe({ C, tipo: 'transcricao', texto, privado: resp?.telefone });
         }
         await admin.from('config').upsert({ chave: 'alerta_credito_em', valor: new Date().toISOString() });
         avisou = true;
       }
     }
 
-    return json({ ok: true, transcritos: feitos.length, falha_credito: falhaCredito, avisou, detalhe: feitos });
+    return json({ ok: true, transcritos: feitos.length, falha_credito: falhaCredito, avisou, envio, detalhe: feitos });
   } catch (e) {
     return json({ erro: String(e) }, 500);
   }

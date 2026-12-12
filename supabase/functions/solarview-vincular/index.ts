@@ -133,7 +133,7 @@ Deno.serve(async (req) => {
     // SOLAR do mesmo cliente. Em 24/09 o 4674 (eletroposto do Bassetto) seria
     // ligado a usina da Rua dos Fundadores, que e outra obra.
     const { data: obras } = await admin.from('obras')
-      .select('id, cliente, contrato, potencia_kwp, cidade, cliente_id, data_conclusao, data_instalacao, etapa_numero')
+      .select('id, cliente, contrato, potencia_kwp, cidade, cliente_id, data_conclusao, data_instalacao, etapa_numero, sem_monitoramento')
       .gte('etapa_numero', etapaMin)
       .is('cancelada_em', null)   // o status 'Cancelado' não existe (armadilha 40)
       .or('trilha.is.null,trilha.neq.eletroposto');
@@ -147,7 +147,10 @@ Deno.serve(async (req) => {
 
     const { data: ligadas } = await admin.from('obra_usina').select('obra_id');
     const jaTem = new Set((ligadas || []).map((x: any) => x.obra_id));
-    const pendentes = (obras as any[]).filter((o) => !jaTem.has(o.id));
+    // 10/12: obra que não deve ter usina no monitoramento (obras.sem_monitoramento, ex. 4975: expansão
+    // de um sistema que a Polaris não instalou) não é procurada nem entra no aviso. Ela continua na
+    // conta das palavras comuns acima, para a regra do nome não mudar para as outras obras.
+    const pendentes = (obras as any[]).filter((o) => !jaTem.has(o.id) && !o.sem_monitoramento);
     if (!pendentes.length) return json({ ok: true, pendentes: 0 });
 
     const tk = await pegarToken(admin, C);

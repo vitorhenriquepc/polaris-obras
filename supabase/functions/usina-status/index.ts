@@ -18,6 +18,7 @@
 // e a aba Usinas mostra ("mas o dado de hoje está chegando"). Não muda estado nem alerta.
 // {"pedido_pela_tela": true} é o botão "Conferir agora" (usina_conferir_agora()).
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { avisarEquipe } from './avisar_equipe.ts';
 
 const BASE = 'https://api.solarview.com.br/v2';
 const UA = 'POLARISENERGIASOLAR (polarisenergiasolar; engenharia@polarisenergiasolar.com)';
@@ -276,7 +277,10 @@ Deno.serve(async (req) => {
         detalhe: candidatas.map((c: any) => ({ cliente: c.cliente, tipo: c.tipo, status: c.status, dias: c.dias })) });
     }
 
+    // 07/12: o aviso pode ir para o grupo do pós-venda, com menção (avisar_equipe.ts,
+    // avisos_destino `usinas`). Fora da lista, vai no privado, como sempre foi.
     let enviado = false;
+    let envio = null;
     if (ZI && ZT && ZC && resp?.telefone) {
       const falhas = candidatas.filter((c: any) => c.tipo === 'falha');
       const comms = candidatas.filter((c: any) => c.tipo === 'comunicacao');
@@ -296,17 +300,14 @@ Deno.serve(async (req) => {
         }
       }
       msg += `\n_Duas leituras seguidas, com sol._`;
-      const r = await fetch(`https://api.z-api.io/instances/${ZI}/token/${ZT}/send-text`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json', 'Client-Token': ZC },
-        body: JSON.stringify({ phone: resp.telefone, message: msg }),
-      });
-      enviado = r.ok;
+      envio = await avisarEquipe({ C, tipo: 'usinas', texto: msg, privado: resp.telefone });
+      enviado = envio.ok;
     }
     if (enviado) {
       await admin.from('usinas').update({ alerta_parada_em: new Date().toISOString() })
         .in('id', candidatas.map((c: any) => c.usina_id));
     }
-    return json({ ok: true, lidas, ruins, alertas: candidatas.length, enviado });
+    return json({ ok: true, lidas, ruins, alertas: candidatas.length, enviado, canais: envio?.canais });
   } catch (e) {
     return json({ erro: String(e) }, 500);
   }

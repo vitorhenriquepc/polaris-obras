@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { avisarEquipe } from './avisar_equipe.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -37,15 +38,155 @@ function com55(tel?: string | null) {
   if (d.length < 10) return '';
   return d.length <= 11 && !d.startsWith('55') ? '55' + d : d;
 }
-// senha e e-mail não vão para o aviso da equipe (o mesmo cuidado da Isabela)
-const mascara = (t: string) => String(t || '')
-  .replace(/(senha\s*[:=]?\s*)\S+/gi, '$1***')
-  .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[e-mail]');
+// senha (e o login que vem junto) e e-mail não vão para a IA nem para o aviso. A regra da
+// senha é a mesma da mascarar_credenciais do banco: mudou lá, mude aqui (e na outra função,
+// webhook-whatsapp-v2 e isabela-atendimento têm esta mesma cópia). 11/12: a de antes
+// escondia só a palavra seguinte a "senha", e em "A senha do Wi-Fi é: X" escondia o "do".
+const RE_SENHA = new RegExp(
+  '(senha|password|passw\\w*|\\bpwd\\b|\\bpin\\b|\\bpass\\b)'
+  + '((?:\\s+(?:d[oa]s?|de|pra|para|pro|no|na)\\s+(?:wi\\s*-?\\s*fi|[^\\s:=]+)'
+  + '|\\s+(?:wi\\s*-?\\s*fi|wifi|internet|rede|roteador|app|aplicativo|cpfl|portal|site|conta'
+  + '|dele|dela|nova|novo|atual|antiga|antigo|correta|certa|padr[aã]o|provis[oó]ri[ao]'
+  + '|tempor[aá]ri[ao]|inicial)(?=[\\s:=]|$)){0,4})'
+  + '((?:\\s*(?:(?:é|eh|e|era|seria|fica|[ao]\\s+seguinte|seguinte|padr[aã]o|abaixo)(?=[\\s:=])'
+  + '|[:=–-]))+\\s*|\\s+)'
+  + '(\\S+)', 'gi');
+const SENHA_COMUM = new RegExp('^(a|o|as|os|um|uma|mesma|mesmo|nova|novo|outra|outro|diferente|essa|esse|esta|este'
+  + '|isso|isto|aquela|aquele|igual|errada|errado|certa|certo|correta|correto|minha|meu'
+  + '|sua|seu|dele|dela|nossa|nosso|antiga|antigo|atual|qual|ainda|tambem|também|so|só'
+  + '|muito|muita|grande|pequena|facil|fácil|dificil|difícil|simples|forte|fraca|segura'
+  + '|aqui|ali|la|lá|trocada|alterada|nome|numero|número|padrao|padrão|que|de|do|da|no|na'
+  + '|para|pra|com|sem|por|pelo|pela|uma|duas|tres|três|ok|isso)$');
+const mascara = (t: string) => {
+  let s = String(t || '');
+  if (/(senha|password|passw|\bpwd\b|\bpin\b|\bpass\b)/i.test(s)) {
+    let achou = false;
+    for (const m of [...s.matchAll(RE_SENHA)]) {
+      const v = m[4].replace(/[.,;!?)]+$/, '');
+      const n = Array.from(v).length;
+      if (n >= 3 && !/^https?:\/\//i.test(v) && !/^\*+$/.test(v)
+          && (/[:=]/.test(m[3])
+              || (n >= 4 && (/[0-9]/.test(v) || /[@#$%&*!?_]/.test(v) || /^.+[A-Z]/.test(v)))
+              || (/(wi\s*-?\s*fi|wifi|internet|rede|roteador)/i.test(m[2]) && /(é|eh|era|seria|fica)/i.test(m[3])
+                  && n >= 4 && !SENHA_COMUM.test(v.toLowerCase())))) {
+        s = s.split(m[1] + m[2] + m[3] + v).join(m[1] + m[2] + m[3] + '***');
+        achou = true;
+      }
+    }
+    // o login que veio junto da senha (palavra inteira: "CPF" de "app da CPFL" não é login)
+    if (achou) s = s.replace(/(\b(?:login|usu[aá]rio|usuario|username|user|e-?mail|cpf)\b\s*(?::|=|-|é|eh)?\s*)(\S+)/gi, '$1***');
+  }
+  // até 64 letras antes do @ (o máximo de um e-mail): sem o limite, um texto longo sem @
+  // fazia a busca voltar atrás em cada posição (65 mil letras, ~4 s)
+  return s.replace(/[\w.+-]{1,64}@[\w-]+\.[\w.]+/g, '[e-mail]');
+};
+
+// ===== A IA que classifica (v12, 11/12) =====
+// O modelo sai da config (ia_modelo), não do código. Os modelos da geração 5 (o Haiku 5.5
+// entre eles) pensam, e o pensamento conta dentro do max_tokens: o teto sobe para caber. O
+// esforço sai de ia_esforco (baixo, se nenhum foi dado). Sem pensar ("sem_pensar") o Haiku 5.5
+// às vezes responde ao cliente em vez de classificar ("De nada! ...", "Não consigo...": 13
+// de 42 no teste de 11/12); pensando pouco (esforço baixo), nenhuma. A documentação da
+// Anthropic diz o mesmo: para quem vem do Haiku 4.5, baixar o esforço, não desligar o
+// pensamento. O Haiku 4.5 segue com o pedido de sempre.
+const MODELO_PADRAO = 'claude-haiku-4-5-20251001';
+const GERACAO5 = /^claude-(haiku|sonnet|opus|fable|mythos)-5/;
+// A resposta sai no formato pedido (saída estruturada, output_config.format): mesmo pensando,
+// o Haiku 5.5 respondeu uma vez à pergunta do cliente em vez de classificar ("Não era pra ser
+// 6,25?" → "Não consigo..."), e o formato fechado não deixa. Só nos modelos da geração 5.
+function pedidoIA(base: Record<string, unknown>, modelo: string, esforco = '', formato?: Record<string, unknown>): Record<string, unknown> {
+  const p: Record<string, unknown> = { ...base, model: modelo };
+  if (!GERACAO5.test(modelo)) return p;
+  const oc: Record<string, unknown> = formato ? { format: { type: 'json_schema', schema: formato } } : {};
+  // sem pensar, só se pedido de propósito ("sem_pensar") e só no Haiku 5.5
+  if (esforco === 'sem_pensar' && /^claude-haiku-5/.test(modelo)) {
+    p.thinking = { type: 'disabled' };
+  } else {
+    oc.effort = esforco && esforco !== 'sem_pensar' ? esforco : 'low';
+    p.max_tokens = Math.max(Number(base.max_tokens) || 0, 4000);
+  }
+  if (Object.keys(oc).length) p.output_config = oc;
+  return p;
+}
+const ouNulo = (t: string) => ({ anyOf: [{ type: t }, { type: 'null' }] });
+
+// o formato da classificação (o mesmo JSON que o texto do pedido descreve)
+const FORMATO_CLASSIFICACAO = {
+  type: 'object',
+  properties: {
+    contexto: { type: 'string', enum: ['indicacao', 'iptu', 'tecnico', 'conta', 'reclamacao', 'elogio', 'sair', 'agendamento', 'geral'] },
+    confianca: { type: 'integer' },
+    nome_indicado: ouNulo('string'),
+    telefone_indicado: ouNulo('string'),
+    resumo: { type: 'string' },
+  },
+  required: ['contexto', 'confianca', 'nome_indicado', 'telefone_indicado', 'resumo'],
+  additionalProperties: false,
+};
+
+// os exemplos que a equipe corrigiu entram no pedido (os 25 mais novos)
+async function exemplosClassificacao(admin: any): Promise<string> {
+  const { data: ex } = await admin.from('classificacoes_exemplo')
+    .select('texto,contexto').order('criado_em', { ascending: false }).limit(25);
+  return (ex || []).length
+    ? '\n\nExemplos já corrigidos pela equipe:\n' + (ex || []).map((e: any) => `"${e.texto}" → ${e.contexto}`).join('\n') : '';
+}
+
+async function classificarIA(chave: string, texto: string, modelo: string, esforco: string, bloco: string) {
+  const sistema = `Você classifica mensagens que clientes de uma empresa de energia solar (Polaris, interior de São Paulo) enviam no grupo de WhatsApp da obra.
+
+Contextos: indicacao, iptu, tecnico, conta, reclamacao, elogio, sair, agendamento, geral.
+
+- indicacao: indica alguém, menciona parente/amigo/vizinho interessado, passa contato de terceiro
+- iptu: desconto de IPTU sustentável
+- tecnico: problema no sistema, geração baixa, inversor, app, limpeza, infiltração
+- conta: dúvida sobre conta de luz, compensação, fatura
+- reclamacao: insatisfação, cobrança de retorno, ameaça de cancelamento
+- elogio: agradecimento ou elogio relevante
+- sair: pedido EXPLÍCITO para parar de receber mensagens ou sair do grupo. Avisar que vai sair de casa ("vou sair daqui a pouco", "hoje vou sair") ou pedir para continuar informado ("mantenha-me informado") NÃO é sair. Cancelar outra coisa (contrato, visita, pedido) ou dizer que vai embora também NÃO é sair
+- agendamento: remarcar, confirmar ou perguntar sobre data
+- geral: sem ação necessária
+
+No interior indicam de forma indireta ("minha irmã perguntou quanto custou o seu"). Isso é indicacao. Passar o contato da Polaris para alguém ("dei o número de vocês pra minha vizinha") também é.
+Mas citar outra pessoa não basta: só é indicacao quando alguém de fora da obra tem interesse em energia solar (orçamento, preço, instalar). Pedir para mandar algo a alguém, lembrar ou avisar alguém, dizer que alguém da casa vai ligar ou que um telefone é de outra pessoa NÃO é indicacao.${bloco}
+
+Responda APENAS com JSON:
+{"contexto":"...","confianca":0-10,"nome_indicado":null,"telefone_indicado":null,"resumo":"até 8 palavras"}`;
+  const t0 = Date.now();
+  const r = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-api-key': chave, 'anthropic-version': '2023-06-01' },
+    body: JSON.stringify(pedidoIA({ max_tokens: 300, system: sistema, messages: [{ role: 'user', content: texto }] }, modelo, esforco, FORMATO_CLASSIFICACAO)),
+  });
+  if (!r.ok) throw new Error('IA respondeu ' + r.status);
+  const d = await r.json();
+  const bruto = (d.content || []).filter((c: any) => c.type === 'text').map((c: any) => c.text).join('');
+  const p = JSON.parse(bruto.replace(/```json|```/g, '').trim());
+  return { p, ms: Date.now() - t0, uso: d.usage || null, fim: d.stop_reason || null };
+}
 
 // v7 (02/12): o PRIVADO da Isabela também entra. Telefone de obra → a mensagem vai
 // para a obra (grupo_id = o telefone) e segue o caminho de sempre, e a escada passa a
 // vê-la; telefone da equipe é ignorado; número desconhecido fica em contato_privado e
 // avisa a pós-venda. ?simular=1 devolve a rota sem gravar nem mandar nada.
+// v8 (07/12): no grupo do pós-venda, a resposta "ok", "não", "texto:" ou "desfaz" a uma
+// mensagem de aprovação decide a mensagem da régua (aprovacao_grupo_responder).
+// v9 (07/12): o aviso de número desconhecido no privado e o "pediu para sair?" saem pelo
+// avisar_equipe.ts (tipos privado_desconhecido e optout). config.avisos_destino pode
+// mandá-los ao grupo do pós-venda, com menção; tipo fora da lista continua no privado.
+// v10 (09/12): no grupo do pós-venda, pedir a lista ("lista", "o que tem pra aprovar?") faz a
+// aprovacao-grupo mandar o que espera aprovação, e o "ok todos" sem citar manda o que ainda não
+// tinha vindo ao grupo. A chamada segue em segundo plano (EdgeRuntime.waitUntil).
+// v11 (10/12): o grupo do pós-venda é gravado inteiro (grupo_posvenda_mensagens) e a Isabela responde
+// a quem a chama, pela isabela-grupo; o "sim"/"não" a uma proposta dela vai direto, sem IA.
+// v12 (11/12): o modelo da classificação sai da config (ia_modelo, ia_esforco), com o pedido certo
+// para o Haiku 5.5 (esforço baixo e a resposta no formato fechado), e ?teste_ia=1 compara modelos
+// em textos de verdade, sem gravar. v15 (11/12): o pedido diz o que não é indicação (no teste, o
+// Haiku 5.5 marcou como indicação "Vou lembrar o Vagner agora" e "Pode mandar para o Pedro Henrique"), e
+// que cancelar outra coisa ou ir embora não é sair ("Isso, verifica para cancelar, por gentileza").
+// v17 (11/12): a máscara de senha é a regra do banco (mascarar_credenciais): a de antes escondia só
+// a palavra seguinte a "senha", e "A senha do Wi-Fi é: X" ia inteira para o aviso. E a IA classifica
+// o texto já mascarado: até aqui ela recebia a mensagem crua, com a senha.
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   // solta a trava de mensagem repetida se a gravação falhar, para a Z-API poder
@@ -59,6 +200,52 @@ Deno.serve(async (req: Request) => {
     if (!tk || url.searchParams.get('t') !== tk.valor) return json({ error: 'Não autorizado.' }, 403);
 
     const body = await req.json().catch(() => ({}));
+
+    // ?teste_ia=1 (v12, 11/12): classifica uma lista de textos com o modelo pedido, do mesmo
+    // jeito que o ao vivo, e não grava nada. É como se compara um modelo novo com o de agora
+    // antes de trocar a config (ia_modelo). Corpo: { textos: [...], modelo?, esforco?, paralelo? }.
+    if (url.searchParams.get('teste_ia') === '1') {
+      const textos: string[] = (Array.isArray(body.textos) ? body.textos : []).slice(0, 200).map((t: any) => String(t ?? ''));
+      const { data: cf } = await admin.from('config').select('chave,valor').in('chave', ['anthropic_key', 'ia_modelo', 'ia_esforco']);
+      const K: Record<string, string> = {};
+      (cf || []).forEach((c: any) => { K[c.chave] = c.valor; });
+      if (!K.anthropic_key) return json({ erro: 'sem chave da IA' }, 500);
+      const modelo = String(body.modelo || K.ia_modelo || MODELO_PADRAO);
+      const esforco = String(body.esforco ?? K.ia_esforco ?? '');
+      const bloco = await exemplosClassificacao(admin);
+      // poucos pedidos de cada vez, de novo no limite da API (429/529) e nada começa depois de
+      // 110 s: o teste não pode disputar com as mensagens de verdade nem passar do tempo da função
+      const paralelo = Math.max(1, Math.min(6, parseInt(String(body.paralelo ?? '3'), 10) || 3));
+      const ate = Date.now() + 110000;
+      const resultados: any[] = new Array(textos.length);
+      let prox = 0;
+      const trabalhar = async () => {
+        while (prox < textos.length && Date.now() < ate) {
+          const i = prox++;
+          for (let tentativa = 1; ; tentativa++) {
+            try {
+              const r = await classificarIA(K.anthropic_key, mascara(textos[i]), modelo, esforco, bloco);
+              resultados[i] = { i, contexto: r.p.contexto || 'geral', confianca: r.p.confianca ?? 0,
+                nome_indicado: r.p.nome_indicado || null, telefone_indicado: r.p.telefone_indicado || null,
+                resumo: r.p.resumo || null, ms: r.ms, fim: r.fim, uso: r.uso, tentativas: tentativa };
+              break;
+            } catch (e) {
+              const msg = String((e as Error)?.message || e);
+              if (/ (429|529)$/.test(msg) && tentativa < 6 && Date.now() < ate) {
+                await new Promise((res) => setTimeout(res, Math.min(15000, 2500 * tentativa)));
+                continue;
+              }
+              resultados[i] = { i, erro: msg.slice(0, 200), tentativas: tentativa };
+              break;
+            }
+          }
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(paralelo, textos.length) }, trabalhar));
+      for (let i = 0; i < textos.length; i++) if (!resultados[i]) resultados[i] = { i, erro: 'não deu tempo' };
+      return json({ ok: true, teste_ia: true, modelo, esforco, n: textos.length, resultados });
+    }
+
     // ?simular=1: diz o que faria com a mensagem, sem gravar, sem IA e sem mandar nada
     const simular = url.searchParams.get('simular') === '1';
     const grupo: string = String(body.phone || body.chatId || body.groupId || '');
@@ -75,6 +262,111 @@ Deno.serve(async (req: Request) => {
     };
     const fromMe = body.fromMe === true;
     const CAMPOS_OBRA = 'id, cliente, contrato, vendedor_id, iptu_avisado_em, iptu_respondido_em, optin_pedido_em, optin_em, optout_em, aceite_em, aceite_pedido_em, nps_enviado_em';
+
+    // ===== Grupo do pós-venda (v8, 07/12; v11, 10/12) =====
+    // v8: aprovar as mensagens da régua pelo grupo. Quem decide é o banco (aprovacao_grupo_responder):
+    // quem respondeu, a que mensagem e a mesma regra do regua_decidir; só aprova quem está em
+    // config.aprovacao_grupo_pode. Aqui só volta ao grupo a confirmação, respondendo à pessoa.
+    // v11: toda mensagem do grupo fica gravada (grupo_posvenda_mensagens, a nossa também), e quem chama
+    // a Isabela ("Isabela, ...", "..., Isabela?", @ ou respondendo a ela) recebe a resposta da
+    // isabela-grupo, em segundo plano. O "sim"/"não" a uma proposta dela vai direto para a
+    // isabela-grupo (confirmar), sem IA; o resto passa primeiro pela aprovação, e só a conversa (o que
+    // não é "ok 3", "lista"...) chega à Isabela. O grupo não é de obra: sem isto, a obra_do_grupo o dá
+    // como "grupo interno".
+    if (ehGrupo) {
+      const pvGrupo = String(await cfg('posvenda_grupo_id', '')).trim();
+      if (pvGrupo && grupo === pvGrupo) {
+        if (simular) return json({ ok: true, simular: true, rota: 'grupo_posvenda', de_nos: fromMe });
+        let g: any = null;
+        if ((await cfg('isabela_grupo_gravar', '0')) === '1') {
+          const { data, error } = await admin.rpc('grupo_posvenda_gravar', { p: body });
+          if (!error) g = data;
+        }
+        if (fromMe) return json({ ok: true, ignorado: 'nossa, no grupo do pós-venda', gravada: !!g });
+        if (g?.rota === 'repetida') return json({ ok: true, ignorado: 'repetida' });
+        const agenteAtivo = (await cfg('isabela_grupo_ativo', '0')) === '1';
+        const msgId: string | null = body.messageId || body.id || null;
+        const foneDe: string | null = body.participantPhone || body.senderPhone || null;
+
+        // A postagem (aprovacao-grupo) leva até 2 minutos, com a pausa entre as mensagens, e a Isabela
+        // leva de 10 a 60 s: o webhook responde já e elas seguem em segundo plano
+        // (EdgeRuntime.waitUntil). Sem ele, espera só o pedido sair; a outra função continua sozinha.
+        const tarefas: Promise<unknown>[] = [];
+        const chama = (funcao: string, corpo: Record<string, unknown>) => {
+          tarefas.push((async () => {
+            try {
+              const ct = await cfg('cron_token', '');
+              await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/${funcao}`, {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ token: ct, ...corpo }),
+              });
+            } catch (_) { /* a postagem fica para o horário automático; a pergunta, para ser feita de novo */ }
+          })());
+        };
+        const solta = async () => {
+          if (!tarefas.length) return;
+          const er = (globalThis as any).EdgeRuntime;
+          if (er && typeof er.waitUntil === 'function') {
+            er.waitUntil(Promise.allSettled(tarefas));
+          } else {
+            await Promise.race([Promise.allSettled(tarefas), new Promise((res) => setTimeout(res, 5000))]);
+          }
+        };
+
+        // o "sim" ou o "não" a uma proposta da Isabela (o banco já viu que é isso)
+        if (agenteAtivo && g?.rota === 'acao') {
+          chama('isabela-grupo', { confirmar: { proposta_msg_id: g.proposta_msg_id, decisao: g.decisao, fone: foneDe, msg_id: msgId } });
+          await solta();
+          return json({ ok: true, isabela: 'confirmar' });
+        }
+
+        let ap: any = null;
+        let confirmou = false;
+        if ((await cfg('aprovacao_grupo_ativa', '0')) === '1') {
+          const { data, error: eAp } = await admin.rpc('aprovacao_grupo_responder', { p: body });
+          if (eAp) return json({ ok: false, erro: 'aprovacao_grupo: ' + eAp.message });
+          ap = data;
+          if (ap?.responder) {
+            const ZI = (Deno.env.get('ZAPI_INSTANCE_ID') || '').trim();
+            const ZT = (Deno.env.get('ZAPI_TOKEN') || Deno.env.get('ZAPI_INSTANCE_TOKEN') || '').trim();
+            const ZC = (Deno.env.get('ZAPI_CLIENT_TOKEN') || '').trim();
+            if (ZI && ZT && ZC) {
+              try {
+                const corpo: Record<string, unknown> = { phone: grupo, message: ap.responder };
+                if (ap.citar) corpo.messageId = ap.citar;
+                const r = await fetch(`https://api.z-api.io/instances/${ZI}/token/${ZT}/send-text`, {
+                  method: 'POST', headers: { 'Content-Type': 'application/json', 'Client-Token': ZC },
+                  body: JSON.stringify(corpo),
+                });
+                const j = await r.json().catch(() => ({}));
+                const mid = r.ok ? (j?.messageId || j?.id || null) : null;
+                confirmou = !!mid;
+                if (mid && Array.isArray(ap.confirmar_ids) && ap.confirmar_ids.length) {
+                  await admin.rpc('aprovacao_grupo_registrar', {
+                    p_tipo: 'confirmacao', p_message_id: mid, p_regua_ids: ap.confirmar_ids,
+                    p_lote: null, p_ordem: null, p_texto: null,
+                  });
+                }
+              } catch (_) { /* a decisão já está gravada; a aba Hoje mostra */ }
+            }
+          }
+          // texto ajustado: a versão nova vai ao grupo para o ok
+          if (Array.isArray(ap?.repostar) && ap.repostar.length) chama('aprovacao-grupo', { itens: ap.repostar });
+          // v10 (09/12): pediram a lista ("todas") ou o "ok todos" achou o que ainda não veio ao grupo ("novas")
+          if (ap?.postar === 'todas' || ap?.postar === 'novas') chama('aprovacao-grupo', { modo: ap.postar });
+        }
+
+        // v11: a conversa (o que a aprovação não tratou) chega à Isabela quando ela foi chamada
+        let isabela = false;
+        if (agenteAtivo && g?.chamou && msgId && (!ap || ap.acao === 'conversa')) {
+          chama('isabela-grupo', { msg_id: msgId });
+          isabela = true;
+        }
+        await solta();
+        if (!ap && !isabela) return json({ ok: true, ignorado: 'grupo do pós-venda', gravada: !!g });
+        return json({ ok: true, aprovacao: ap?.acao ?? null, confirmou, postar: ap?.postar ?? null, isabela });
+      }
+    }
 
     // ===== De quem é a conversa =====
     // Grupo: um grupo pode estar em mais de uma obra (a da visita do plano herda o
@@ -208,11 +500,10 @@ Deno.serve(async (req: Request) => {
               + `Esse número não é de nenhuma obra nem da equipe. Pode ser cliente com outro número, alguém da família ou alguém interessado.`
               + (digitos ? `\n\nPara responder pelo seu WhatsApp: wa.me/${digitos}` : '')
               + `\n\n— Isabela ☀️`;
-            const r = await fetch(`https://api.z-api.io/instances/${ZI}/token/${ZT}/send-text`, {
-              method: 'POST', headers: { 'Content-Type': 'application/json', 'Client-Token': ZC },
-              body: JSON.stringify({ phone: fone, message: aviso }),
-            });
-            avisou = r.ok;
+            // privado ou grupo do pós-venda: quem decide é config.avisos_destino (07/12)
+            const C = { avisos_destino: await cfg('avisos_destino', ''), posvenda_grupo_id: await cfg('posvenda_grupo_id', '') };
+            const envio = await avisarEquipe({ C, tipo: 'privado_desconhecido', texto: aviso, privado: fone });
+            avisou = envio.ok;
           }
         } catch (_) { /* o contato já está guardado */ }
       }
@@ -332,43 +623,17 @@ Deno.serve(async (req: Request) => {
     if (!ehTrivial) {
       if (iaAtiva) {
         try {
-          const { data: k } = await admin.from('config').select('valor').eq('chave', 'anthropic_key').maybeSingle();
-          if (k?.valor) {
-            const { data: ex } = await admin.from('classificacoes_exemplo')
-              .select('texto,contexto').order('criado_em', { ascending: false }).limit(25);
-            const bloco = (ex || []).length
-              ? '\n\nExemplos já corrigidos pela equipe:\n' + (ex || []).map((e: any) => `"${e.texto}" → ${e.contexto}`).join('\n') : '';
-            const sistema = `Você classifica mensagens que clientes de uma empresa de energia solar (Polaris, interior de São Paulo) enviam no grupo de WhatsApp da obra.
-
-Contextos: indicacao, iptu, tecnico, conta, reclamacao, elogio, sair, agendamento, geral.
-
-- indicacao: indica alguém, menciona parente/amigo/vizinho interessado, passa contato de terceiro
-- iptu: desconto de IPTU sustentável
-- tecnico: problema no sistema, geração baixa, inversor, app, limpeza, infiltração
-- conta: dúvida sobre conta de luz, compensação, fatura
-- reclamacao: insatisfação, cobrança de retorno, ameaça de cancelamento
-- elogio: agradecimento ou elogio relevante
-- sair: pedido EXPLÍCITO para parar de receber mensagens ou sair do grupo. Avisar que vai sair de casa ("vou sair daqui a pouco", "hoje vou sair") ou pedir para continuar informado ("mantenha-me informado") NÃO é sair
-- agendamento: remarcar, confirmar ou perguntar sobre data
-- geral: sem ação necessária
-
-No interior indicam de forma indireta ("minha irmã perguntou quanto custou o seu"). Isso é indicacao.${bloco}
-
-Responda APENAS com JSON:
-{"contexto":"...","confianca":0-10,"nome_indicado":null,"telefone_indicado":null,"resumo":"até 8 palavras"}`;
-            const r = await fetch('https://api.anthropic.com/v1/messages', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', 'x-api-key': k.valor, 'anthropic-version': '2023-06-01' },
-              body: JSON.stringify({ model: 'claude-haiku-4-5-20251001', max_tokens: 300, system: sistema, messages: [{ role: 'user', content: limpo }] }),
-            });
-            if (r.ok) {
-              const d = await r.json();
-              const bruto = (d.content || []).filter((c: any) => c.type === 'text').map((c: any) => c.text).join('');
-              const p = JSON.parse(bruto.replace(/```json|```/g, '').trim());
-              contexto = p.contexto || 'geral'; confianca = p.confianca ?? 0;
-              nomeIndicado = p.nome_indicado || null; foneIndicado = p.telefone_indicado || null;
-              resumo = p.resumo || null; metodo = 'ia';
-            }
+          // a chave, o modelo e o esforço numa leitura só da config (v12)
+          const { data: cf } = await admin.from('config').select('chave,valor').in('chave', ['anthropic_key', 'ia_modelo', 'ia_esforco']);
+          const K: Record<string, string> = {};
+          (cf || []).forEach((c: any) => { K[c.chave] = c.valor; });
+          if (K.anthropic_key) {
+            const bloco = await exemplosClassificacao(admin);
+            // a senha e o e-mail não vão para a IA (11/12): ela classifica o texto já mascarado
+            const { p } = await classificarIA(K.anthropic_key, mascara(limpo), K.ia_modelo || MODELO_PADRAO, K.ia_esforco || '', bloco);
+            contexto = p.contexto || 'geral'; confianca = p.confianca ?? 0;
+            nomeIndicado = p.nome_indicado || null; foneIndicado = p.telefone_indicado || null;
+            resumo = p.resumo || null; metodo = 'ia';
           }
         } catch (_) { /* fallback */ }
       }
@@ -424,11 +689,10 @@ Responda APENAS com JSON:
             `a régua dele espera ${dias} dias.\n\n` +
             `• Se for isso: Pós-venda › ficha do cliente › *registrar saída*.\n` +
             `• Se não for: não precisa fazer nada.`;
-          const r = await fetch(`https://api.z-api.io/instances/${ZI}/token/${ZT}/send-text`, {
-            method: 'POST', headers: { 'Content-Type': 'application/json', 'Client-Token': ZC },
-            body: JSON.stringify({ phone: fone, message: aviso }),
-          });
-          if (r.ok) await admin.from('mensagens_recebidas').update({ alerta_enviado_em: new Date().toISOString() }).eq('id', msg.id);
+          // privado ou grupo do pós-venda: quem decide é config.avisos_destino (07/12)
+          const C = { avisos_destino: await cfg('avisos_destino', ''), posvenda_grupo_id: await cfg('posvenda_grupo_id', '') };
+          const envio = await avisarEquipe({ C, tipo: 'optout', texto: aviso, privado: fone });
+          if (envio.ok) await admin.from('mensagens_recebidas').update({ alerta_enviado_em: new Date().toISOString() }).eq('id', msg.id);
         }
       } catch (_) { /* o recado já está gravado, e o aviso das 8h também mostra */ }
     }

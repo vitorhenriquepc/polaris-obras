@@ -1,0 +1,71 @@
+// grupo-posvenda-postar — manda um texto pronto no grupo do pós-venda, pelo número da Isabela.
+//
+// v1 (12/12/2026; Vitor: "pode fazer isso sim"). Serve para corrigir no grupo, em cima da mensagem errada, o
+// que saiu errado pelo número da Isabela (armadilha 62 do CLAUDE.md): quem leu pode agir em cima do erro, e a
+// Isabela relê a conversa do grupo (as últimas 25 mensagens de 48 horas) a cada pergunta. A primeira foi a
+// correção do aviso das 8h e das respostas das 16h21 e 16h24 de 11/12.
+//
+// Corpo: { token, texto, responder_a?, simular? }
+//   * token: o cron_token da config;
+//   * texto: até 3.000 letras, mandado como está, sem IA. Só vai para o grupo do pós-venda, que vem da config
+//     (posvenda_grupo_id), nunca do corpo: mensagem para cliente não passa por aqui;
+//   * responder_a: o id da Z-API da mensagem citada, que tem de estar gravada em grupo_posvenda_mensagens;
+//   * simular: true devolve o que mandaria, sem mandar.
+// A cópia volta pelo webhook-whatsapp-v2 e fica gravada em grupo_posvenda_mensagens, como toda mensagem nossa
+// (o webhook não a manda para a Isabela nem para a aprovação). verify_jwt false, como as funções chamadas por
+// cron: quem autoriza é o token.
+
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+function json(b: unknown, s = 200) {
+  return new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } });
+}
+
+// tira a meia letra de um emoji partido (armadilha 57); a mesma regra da isabela-grupo
+const inteiro = (t: string) => String(t ?? '')
+  .replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '');
+
+Deno.serve(async (req: Request) => {
+  if (req.method !== 'POST') return new Response('ok');
+  const body = await req.json().catch(() => ({}));
+  const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+  const { data: cfg } = await admin.from('config').select('chave,valor').in('chave', ['cron_token', 'posvenda_grupo_id']);
+  const C: Record<string, string> = {};
+  (cfg || []).forEach((c: any) => { C[c.chave] = c.valor; });
+  if (!C.cron_token || (body.token || '') !== C.cron_token) return json({ erro: 'Não autorizado.' }, 403);
+
+  const grupo = String(C.posvenda_grupo_id || '').trim();
+  const texto = inteiro(String(body.texto || '').trim());
+  const citar = body.responder_a ? String(body.responder_a).trim() : '';
+  if (!grupo) return json({ ok: false, erro: 'sem o grupo do pós-venda na config' }, 500);
+  if (!texto) return json({ ok: false, erro: 'sem texto' }, 400);
+  if (texto.length > 3000) return json({ ok: false, erro: 'texto longo demais (até 3.000 letras)' }, 400);
+  if (citar) {
+    const { data: m, error } = await admin.from('grupo_posvenda_mensagens')
+      .select('id').eq('zapi_message_id', citar).limit(1);
+    if (error) return json({ ok: false, erro: error.message }, 500);
+    if (!m?.length) return json({ ok: false, erro: 'a mensagem citada não está gravada no grupo do pós-venda' }, 400);
+  }
+  if (body.simular === true) return json({ ok: true, simular: true, citar: citar || null, letras: texto.length, texto });
+
+  const ZI = (Deno.env.get('ZAPI_INSTANCE_ID') || '').trim();
+  const ZT = (Deno.env.get('ZAPI_TOKEN') || Deno.env.get('ZAPI_INSTANCE_TOKEN') || '').trim();
+  const ZC = (Deno.env.get('ZAPI_CLIENT_TOKEN') || '').trim();
+  if (!ZI || !ZT || !ZC) return json({ ok: false, erro: 'sem a Z-API' }, 500);
+  try {
+    const corpo: Record<string, unknown> = { phone: grupo, message: texto };
+    if (citar) corpo.messageId = citar;
+    const r = await fetch(`https://api.z-api.io/instances/${ZI}/token/${ZT}/send-text`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Client-Token': ZC },
+      body: JSON.stringify(corpo),
+    });
+    const j = await r.json().catch(() => ({}));
+    const id = r.ok ? (j?.messageId || j?.id || null) : null;
+    // só o id e o status voltam: o corpo da Z-API pode ter dado da instância
+    return json({ ok: !!id, msg_id: id, status: r.status });
+  } catch (_) {
+    // o erro do fetch pode trazer a URL, com o id da instância e o token: ele não sai daqui
+    return json({ ok: false, erro: 'a Z-API não respondeu' }, 502);
+  }
+});
