@@ -1,11 +1,11 @@
 // avisar_equipe.ts — para onde vai cada aviso fixo da equipe (03/12)
 //
-// O MESMO arquivo está em conferencia-diaria, alerta-pendencias, solarview-vincular e
-// regua-resumo. Mudou um, copie para os outros quatro.
+// O MESMO arquivo está nas 18 funções que avisam a equipe (ls supabase/functions/*/avisar_equipe.ts).
+// Mudou um, copie para os outros e publique todas: o md5 tem de ser o mesmo nas 18 pastas.
 //
-// Cada aviso tem um tipo: conferencia (7h30), pendencias (8h), vinculo (10h40) e
-// regua_resumo (11h). A chave config.avisos_destino diz para onde vai cada um, em pares
-// "tipo:destino" separados por vírgula, por exemplo
+// Cada aviso tem um tipo: conferencia (7h30), pendencias (8h), vinculo (10h40),
+// regua_resumo (11h) e os outros da pós-venda. A chave config.avisos_destino diz para onde
+// vai cada um, em pares "tipo:destino" separados por vírgula, por exemplo
 //   conferencia:grupo,pendencias:grupo,vinculo:grupo,regua_resumo:grupo
 // O destino pode ser:
 //   grupo   — o grupo do pós-venda (config.posvenda_grupo_id), com menção a quem age;
@@ -16,11 +16,26 @@
 //
 // A menção segue a Z-API ("Mencionar membro"): o texto leva "@<número>" e o corpo leva
 // "mentioned": ["<número>"], só dígitos, com o 55.
+//
+// 12/12: semSegredo(). O erro de rede do fetch traz a URL da Z-API, com o id da instância e o
+// token, e esse erro ia para a resposta da função. Quando quem chama é o cron, o pg_net grava a
+// resposta no banco (net._http_response). O erro do envio passa por ela, e o json() de cada uma
+// das 18 funções também.
 
 export type Destino = 'grupo' | 'privado' | 'ambos';
 export type Envio = { canal: 'grupo' | 'privado'; ok: boolean; reserva?: boolean; erro?: string };
 
 const so = (t: unknown) => String(t ?? '').replace(/\D/g, '');
+
+// tira de um texto a URL da Z-API e os valores de acesso a ela (12/12)
+export function semSegredo(t: unknown): string {
+  let s = String(t ?? '').replace(/https?:\/\/api\.z-api\.io[^\s"'\\)]*/gi, '[Z-API]');
+  for (const k of ['ZAPI_INSTANCE_ID', 'ZAPI_TOKEN', 'ZAPI_INSTANCE_TOKEN', 'ZAPI_CLIENT_TOKEN']) {
+    const v = (Deno.env.get(k) || '').trim();
+    if (v.length >= 8) s = s.split(v).join('***');
+  }
+  return s;
+}
 
 export function destinoDoAviso(C: Record<string, string>, tipo: string): Destino {
   for (const par of String(C.avisos_destino || '').split(',')) {
@@ -54,9 +69,10 @@ export async function avisarEquipe(o: {
       });
       const j = await r.json().catch(() => ({}));
       if (r.ok && (j?.messageId || j?.zaapId || j?.id)) return { ok: true };
-      return { ok: false, erro: `${r.status} ${JSON.stringify(j).slice(0, 120)}` };
+      // primeiro tira o segredo, depois corta: cortado antes, o pedaço do token não é achado
+      return { ok: false, erro: semSegredo(`${r.status} ${JSON.stringify(j)}`).slice(0, 120) };
     } catch (e) {
-      return { ok: false, erro: String(e).slice(0, 120) };
+      return { ok: false, erro: semSegredo(e).slice(0, 120) };
     }
   };
 

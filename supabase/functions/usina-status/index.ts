@@ -18,7 +18,7 @@
 // e a aba Usinas mostra ("mas o dado de hoje está chegando"). Não muda estado nem alerta.
 // {"pedido_pela_tela": true} é o botão "Conferir agora" (usina_conferir_agora()).
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { avisarEquipe } from './avisar_equipe.ts';
+import { avisarEquipe, semSegredo } from './avisar_equipe.ts';
 
 const BASE = 'https://api.solarview.com.br/v2';
 const UA = 'POLARISENERGIASOLAR (polarisenergiasolar; engenharia@polarisenergiasolar.com)';
@@ -34,8 +34,9 @@ const COMUNICACAO = new Set(['3', '4']);
 const FALHA = new Set(['5', '6', '7', '8']);
 const RUINS = new Set([...COMUNICACAO, ...FALHA]);
 
+// 12/12: a resposta passa pela semSegredo (avisar_equipe.ts): o erro de rede da Z-API traz o token na URL
 function json(b: unknown, s = 200) {
-  return new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } });
+  return new Response(semSegredo(JSON.stringify(b)), { status: s, headers: { 'Content-Type': 'application/json' } });
 }
 
 async function token(admin: any, C: Record<string, string>) {

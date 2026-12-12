@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { avisarEquipe } from './avisar_equipe.ts';
+import { avisarEquipe, semSegredo } from './avisar_equipe.ts';
 
 // Mensagem que a Z-API aceitou e não chegou ao grupo do cliente (29/10).
 //
@@ -20,8 +20,9 @@ import { avisarEquipe } from './avisar_equipe.ts';
 // avisos_destino `entrega`). Fora da lista, vai no privado (r.destino), como sempre foi;
 // se o grupo falha, também.
 
+// 12/12: a resposta passa pela semSegredo (avisar_equipe.ts): o erro de rede da Z-API traz o token na URL
 function json(b: unknown, s = 200) {
-  return new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } });
+  return new Response(semSegredo(JSON.stringify(b)), { status: s, headers: { 'Content-Type': 'application/json' } });
 }
 
 Deno.serve(async (req: Request) => {
