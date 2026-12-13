@@ -4891,9 +4891,13 @@ Conferido no banco em **22/09/2026**.
       `nps-envio` (a v1), `nps-simular`, `solarz-teste`, `webhook-teste-deploy`, `lembrete-google`,
       `agendamento-aviso`, `classificar-ia` e `enviar-os`. As 9 pastas saíram de `supabase/functions/`
       no mesmo dia (Vitor: *"Sim"*) e continuam no histórico do git. Hoje são 49 pastas e 49 funções no
-      ar, as mesmas. Nenhum cron nem função do banco chamava as 9. ⚠️ O painel ainda tem `'enviar-os'` na
-      lista `ENVIOS_CLIENTE` da trava de aba velha (armadilha 31): não faz nada, porque ninguém a chama.
-      Sai na próxima mudança do painel.
+      ar, as mesmas. Nenhum cron nem função do banco chamava as 9. A `enviar-os` também saiu do painel
+      (Vitor: *"Pode tirar o enviar-os do painel também"*). Ela estava na lista `ENVIOS_CLIENTE` da trava de
+      aba velha (armadilha 31), que agora tem só o `notificar-grupo`. O painel foi ao ar às 22h16 de 12/12
+      (#97). O site serviu o painel igual à `main`, com a sintaxe validada no arquivo publicado. Os testes do
+      Chromium, repetidos contra ele, passaram:
+      - o geral, 16 de 16;
+      - o da trava, 9 de 9: o `notificar-grupo` continua recusado com a página velha e para obra cancelada.
 - [ ] **Mapa do comercial no Ploomes** (pedido do Vitor, 04/12). O comercial vive no
       Ploomes, e nada dele está no nosso sistema (nenhuma menção no repositório). O Vitor
       vai rodar no Cowork um prompt que lê o Ploomes pelo Chrome, **sem mudar nada e sem
