@@ -417,7 +417,6 @@ async function responder(o: any) {
   const uso = { entrada: 0, saida: 0, lido: 0, gravado5m: 0, gravado1h: 0, custo: 0 };
   let rodadas = 0;
   let barrados: string[] = [];
-
   const roda = async (nome: string, inp: any) => {
     const t = Date.now();
     try {
