@@ -1335,10 +1335,11 @@ não pelo nome nem pelo número:
 `definir_responsavel(equipe, funcao)` troca a pessoa (`is_admin()`), e
 `get_responsavel_posvenda()` diz quem são os dois. A tela é **👥 Equipe ›
 Responsáveis**, no painel (02/12, item 11). Desde 05/12 ela mostra a lista inteira de cada papel
-(18 e 3; 19 e 3 desde 12/12, com o aviso de leitura que falha da escada); aviso novo entra lá
+(18 e 3; 19 e 3 desde as 20h15 de 12/12, #96, com o aviso de leitura que falha da escada); aviso novo entra lá
 (`AVISOS_POSVENDA` e `AVISOS_ALERTAS` no `painel.html`) e aqui. A frase de cima dizia que só os quatro avisos
 fixos iam ao grupo e *"o resto, no privado"*; desde 12/12 diz que os da pós-venda vão ao grupo, o de 1 hora
-vai ao vendedor e os de alertas vão no privado.
+vai ao vendedor e os de alertas vão no privado. O site serviu o painel novo às 20h15, igual à `main`, com a sintaxe validada e o teste
+do Chromium (16 de 16) repetido contra o arquivo publicado.
 
 **Desde 02/12 os avisos seguem o papel** (item 11): a `alerta-prazos` lê
 `resp_alertas`, e a `transcrever-fila` (crédito da OpenAI) e a `criar-grupo` (quem
@@ -1420,7 +1421,26 @@ o JSON da resposta continua válido e o aviso sai igual. Publicadas em 12/12, a 
 `alerta-pendencias` v13) e a última depois das 20h (o `webhook-whatsapp-v2` v18). Nas 18, o que foi enviado
 é igual ao repositório (a `isabela-atendimento` também lida de volta), a chamada com token errado leva 403,
 e os registros das chamadas seguintes já mostram a versão nova. O webhook passou no modo simular (achou a
-obra, não gravou nada). ⚠️ As funções que falam com a Z-API sem o helper ainda devolvem o erro cru (§10).
+obra, não gravou nada).
+
+**Na mesma noite, as outras 19 funções que falam com a Z-API** (sem o helper) ganharam o
+`sem_segredo.ts` (Vitor: *"Sim"*), com a mesma `semSegredo()`, em cópia idêntica nas 19 pastas (md5
+961f3d6a…). A `json()` de cada uma passa por ela. São elas:
+- `notificar-grupo`, `criar-grupo` e `resolver-grupo`, as três que o painel chama, com login;
+- `foto-obra`, `lembrete-instalacao`, `cobranca-fotos`, `alerta-prazos`, `alerta-espera` e `plano-vencimento`;
+- `aprovacao-grupo`, `isabela-grupo`, `grupo-posvenda-postar`, `resolver-grupos-lote`, `campanha-optin` e `iptu-aviso`;
+- as quatro da pesquisa: `nps-envio-v2`, `nps-agradecer`, `nps-google-fila` e `nps-lembretes`.
+
+Fora do ar, com a Z-API caindo, o `notificar-grupo` e o `resolver-grupos-lote` devolviam o token antes e não
+devolvem depois; as outras respostas saíram iguais. Publicadas de 20h43 às 22h08 de 12/12. Em todas:
+- o que foi enviado é igual ao repositório;
+- o `verify_jwt` ficou como estava (`true` só nas três do painel);
+- a chamada com token errado leva 403 (sem login, 401 nas três do painel);
+- os registros já mostram a versão nova.
+
+A `isabela-grupo` (v9), a `aprovacao-grupo` (v3) e a `plano-vencimento` (v8) passaram no modo simular, e a
+`resolver-grupos-lote` (v13) leu o status real da Z-API. Toda função no ar que fala com a Z-API passa a
+resposta por uma das duas cópias: mudou a `semSegredo()`, mude no `avisar_equipe.ts` e no `sem_segredo.ts`.
 
 **Uma automação de fora também fala com o cliente pelo número da Isabela** (achado em 03/12). Às 7h01, a
 Rosilei (4373) recebeu no WhatsApp pessoal duas mensagens que não saíram do nosso sistema:
@@ -3699,8 +3719,10 @@ número. Os dois estão calibrados: o `perf_ratio` (0,78) e o `economia_por_kwh`
     JSON (o `\u005c` vira a barra, e sobra o texto `\u0300`). Os substitutos da escada (`\uD800` a
     `\uDFFF`, da `inteiro()` e da `corta()`, armadilha 57) chegaram como texto com o `\\uD800` de sempre, e a
     v16 da `isabela-atendimento` foi conferida lida de volta (`get_edge_function`). Em 12/12 só essas duas
-    funções tinham esse texto. **Depois de publicar, compare com o disco o que foi de fato enviado (ou o
-    código lido de volta), não o que se pretendia mandar.**
+    funções tinham esse texto. Na noite de 12/12 a mesma conferência pegou outra coisa na `isabela-grupo` v9
+    (64 KB, copiada em partes): faltou uma linha em branco na emenda de dois trechos. O código funcionava igual.
+    A linha saiu do repositório, e a leitura de volta deu igual. **Depois de publicar, compare com o disco o que
+    foi de fato enviado (ou o código lido de volta), não o que se pretendia mandar.**
 
 ---
 
@@ -4864,11 +4886,14 @@ Conferido no banco em **22/09/2026**.
       10/12 às 17h51** (Vitor: *"pode aumentar de 30 para 160 segundos"*): 19 crons vigiados esperam
       160 s, e os outros 9 já esperavam de 180 a 600 s. Antes disso, em 09/12, a régua rodou duas
       vezes de novo (15 às 17h00 e 6 às 17h05). Em 10/12 rodou uma vez só.
-- [ ] **Funções antigas e de teste para apagar no painel do Supabase:**
-      `webhook-whatsapp` (a v1), `nps-envio` (a v1), `nps-simular`, `solarz-teste`,
-      `webhook-teste-deploy`, `lembrete-google`, `agendamento-aviso`, `classificar-ia` e
-      `enviar-os`. Reconferido em 03/12: nenhuma tem cron nem chamada das telas ou do
-      repositório. Apagar é com quem tem o painel (armadilha 34).
+- [x] ~~**Funções antigas e de teste para apagar no painel do Supabase**~~ **Apagadas.** Conferido em
+      12/12 às 20h40: a lista das funções no ar tem 49, e nenhuma destas. Eram `webhook-whatsapp` (a v1),
+      `nps-envio` (a v1), `nps-simular`, `solarz-teste`, `webhook-teste-deploy`, `lembrete-google`,
+      `agendamento-aviso`, `classificar-ia` e `enviar-os`. As 9 pastas saíram de `supabase/functions/`
+      no mesmo dia (Vitor: *"Sim"*) e continuam no histórico do git. Hoje são 49 pastas e 49 funções no
+      ar, as mesmas. Nenhum cron nem função do banco chamava as 9. ⚠️ O painel ainda tem `'enviar-os'` na
+      lista `ENVIOS_CLIENTE` da trava de aba velha (armadilha 31): não faz nada, porque ninguém a chama.
+      Sai na próxima mudança do painel.
 - [ ] **Mapa do comercial no Ploomes** (pedido do Vitor, 04/12). O comercial vive no
       Ploomes, e nada dele está no nosso sistema (nenhuma menção no repositório). O Vitor
       vai rodar no Cowork um prompt que lê o Ploomes pelo Chrome, **sem mudar nada e sem
@@ -5119,14 +5144,11 @@ Conferido no banco em **22/09/2026**.
       *"Sim"*; §4, a escada): a IA falhando há 45 minutos num grupo, a pós-venda recebe no grupo *"Não
       consigo ler a conversa de um grupo"*, no expediente, uma vez a cada 24 h. Falta ver o primeiro de
       verdade (`select * from atendimento_falha_ia`).
-- [ ] **As funções que falam com a Z-API sem o `avisar_equipe.ts` ainda devolvem o erro cru** (12/12).
-      Numa falha de rede, o erro do `fetch` traz a URL com o id da instância e o token da Z-API. As 18
-      funções com o helper limpam a resposta desde 12/12 (§4, "Quem recebe o quê"); outras 19 ainda
-      falam com a Z-API sem ele, e as que devolvem a mensagem do erro põem o token no `net._http_response`
-      (as chamadas pelo cron) ou, no `notificar-grupo`, na resposta que volta para a tela. Entre elas:
-      `notificar-grupo`, `foto-obra`, `lembrete-instalacao`, `cobranca-fotos`, `aprovacao-grupo`,
-      `isabela-grupo`, `alerta-prazos` e `plano-vencimento`. A correção é a mesma `semSegredo()` na resposta
-      de cada uma. Decisão do Vitor.
+- [x] ~~**As funções que falam com a Z-API sem o `avisar_equipe.ts` ainda devolvem o erro cru**~~ **Feito
+      em 12/12** (Vitor: *"Sim"*). As 19 ganharam o `sem_segredo.ts` e foram publicadas de 20h43 às 22h08
+      (§4, "Quem recebe o quê"). Numa falha de rede, o erro do `fetch` trazia a URL com o id da instância e o
+      token: ia para o `net._http_response` (as chamadas pelo cron) ou, no `notificar-grupo`, para a resposta
+      que volta para a tela. Falta ver uma falha de rede de verdade passar limpa.
 
 Próximos módulos: garantia e nota fiscal · tela de indicação com o funil novo ·
 comercial (o mapa do Ploomes está a caminho; ver acima).

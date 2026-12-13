@@ -12,6 +12,7 @@
 // das 9h35 às 16h35 em dia útil, modo 'novas') e quando alguém pede no grupo ("lista", "o que
 // tem pra aprovar?": o webhook chama com modo 'todas'). Uma postagem por vez
 // (aprovacao_grupo_trava): a segunda espera a primeira terminar.
+// v3 (12/12): a resposta passa pela semSegredo (sem_segredo.ts): o erro de rede da Z-API traz o token na URL.
 //
 // Corpo: { token, simular?, modo?, itens?, auto? }
 //   token   — o cron_token;
@@ -23,9 +24,11 @@
 // Desligada com config.aprovacao_grupo_ativa = 0.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { semSegredo } from './sem_segredo.ts';
 
+// 12/12: a resposta passa pela semSegredo (sem_segredo.ts): o erro de rede da Z-API traz o token na URL
 function json(b: unknown, s = 200) {
-  return new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } });
+  return new Response(semSegredo(JSON.stringify(b)), { status: s, headers: { 'Content-Type': 'application/json' } });
 }
 const so = (t: unknown) => String(t ?? '').replace(/\D/g, '');
 const dorme = (ms: number) => new Promise((res) => setTimeout(res, ms));

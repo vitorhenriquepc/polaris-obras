@@ -518,7 +518,7 @@ if(!NEEDS_CFG){ sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY); }
    o chamador recebe um erro comum e mostra o toast que já mostrava.
    Não precisa trocar número de versão a cada publicação. Se a conferência
    falhar (sem internet), não trava: sem rede o envio também não sai. */
-const ENVIOS_CLIENTE = ['notificar-grupo','enviar-os'];
+const ENVIOS_CLIENTE = ['notificar-grupo'];
 let VERSAO = { velha:false, conferida_em:0 };
 function codigoDaPagina(doc){
   return Array.prototype.map.call(doc.querySelectorAll('script:not([src])'), s=>s.textContent).join('\n<script>\n');
@@ -2413,7 +2413,7 @@ async function avisarInstalador(o, antes, depois){
       +'\n📋 Checklist de fotos:\n'+linkChk
       +'\n\nPor favor, confirmem a disponibilidade. 🙏\n\n*Polaris Energia Solar* ☀️';
   } else {
-    // o nome do servico sai da trilha e do tipo, como na enviar-os: a equipe
+    // o nome do servico sai da trilha e do tipo: a equipe
     // de campo recebia "Nova obra agendada" para uma preventiva (armadilha 20)
     const ehMan=(o.trilha==='manutencao');
     const serv=!ehMan?'Nova obra agendada':

@@ -59,17 +59,20 @@
 // v8 (12/12): na primeira rodada da prova, a pergunta de previsão do tempo foi respondida certo pelo modelo de base,
 //   mas ele registrou a lacuna "previsão do tempo" e isso o fez ser refeito pelo forte (US$ 0,097 numa pergunta
 //   simples). O texto fixo diz agora que previsão não se registra como lacuna. Na mesma rodada, a pergunta das usinas
-//   sem internet repetiu "SOLANGE, cliente ainda não avisado", tirado da resposta errada dela das 16h24 de 11/12 que
+//   sem internet repetiu "SOLANGE, cliente ainda não avisado", tirado do aviso das 8h de 11/12 (que saiu errado), que
 //   estava na conversa recente do grupo: o texto fixo diz agora que a conversa do grupo não é fonte de fato de cliente
 //   (e a ferramenta usinas_com_problema passou a trazer os avisos, migração 2026-12-12_isabela_usinas_problema_avisos).
 //   E a revisão de verdade sai uma vez a cada 20 horas (a chamada repetida não posta de novo). Na simulação da
 //   revisão, o modelo repetiu o título e prometeu "vou conferir": o texto pede que não, e o título repetido sai.
+// v9 (12/12): a resposta passa pela semSegredo (sem_segredo.ts): o erro de rede da Z-API traz o token na URL.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import Anthropic from 'npm:@anthropic-ai/sdk@0.137.0';
+import { semSegredo } from './sem_segredo.ts';
 
+// 12/12: a resposta passa pela semSegredo (sem_segredo.ts): o erro de rede da Z-API traz o token na URL
 function json(b: unknown, s = 200) {
-  return new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } });
+  return new Response(semSegredo(JSON.stringify(b)), { status: s, headers: { 'Content-Type': 'application/json' } });
 }
 
 // número como chave de comparação (o mesmo critério da isabela-atendimento e do mensagem-gerar):
@@ -414,7 +417,6 @@ async function responder(o: any) {
   const uso = { entrada: 0, saida: 0, lido: 0, gravado5m: 0, gravado1h: 0, custo: 0 };
   let rodadas = 0;
   let barrados: string[] = [];
-
   const roda = async (nome: string, inp: any) => {
     const t = Date.now();
     try {

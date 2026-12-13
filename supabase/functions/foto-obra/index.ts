@@ -1,12 +1,14 @@
 import { createClient } from '@supabase/supabase-js';
+import { semSegredo } from './sem_segredo.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
+// 12/12: a resposta passa pela semSegredo (sem_segredo.ts): o erro de rede da Z-API traz o token na URL
 function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
+  return new Response(semSegredo(JSON.stringify(body)), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 }
 
 // Até 17/09 aqui havia `const ETAPA_POS_INSTALACAO = 7`, chumbado. Na trilha
