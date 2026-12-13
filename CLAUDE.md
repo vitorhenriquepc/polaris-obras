@@ -4889,8 +4889,11 @@ Conferido no banco em **22/09/2026**.
 - [x] ~~**Funções antigas e de teste para apagar no painel do Supabase**~~ **Apagadas.** Conferido em
       12/12 às 20h40: a lista das funções no ar tem 49, e nenhuma destas. Eram `webhook-whatsapp` (a v1),
       `nps-envio` (a v1), `nps-simular`, `solarz-teste`, `webhook-teste-deploy`, `lembrete-google`,
-      `agendamento-aviso`, `classificar-ia` e `enviar-os`. As 9 pastas continuam em `supabase/functions/`,
-      sem a mudança do token de 12/12. Tirar de lá é limpeza, se o Vitor quiser.
+      `agendamento-aviso`, `classificar-ia` e `enviar-os`. As 9 pastas saíram de `supabase/functions/`
+      no mesmo dia (Vitor: *"Sim"*) e continuam no histórico do git. Hoje são 49 pastas e 49 funções no
+      ar, as mesmas. Nenhum cron nem função do banco chamava as 9. ⚠️ O painel ainda tem `'enviar-os'` na
+      lista `ENVIOS_CLIENTE` da trava de aba velha (armadilha 31): não faz nada, porque ninguém a chama.
+      Sai na próxima mudança do painel.
 - [ ] **Mapa do comercial no Ploomes** (pedido do Vitor, 04/12). O comercial vive no
       Ploomes, e nada dele está no nosso sistema (nenhuma menção no repositório). O Vitor
       vai rodar no Cowork um prompt que lê o Ploomes pelo Chrome, **sem mudar nada e sem
