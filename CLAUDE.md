@@ -242,7 +242,17 @@ mesmo dia, sem mensagem (na linha do tempo: *"claude, a pedido do Vitor (05/11)"
 - o **painel** manda o aviso com a obra ainda na Execução (o mesmo `avisarCpfl`), e o
   📣 oferece *"📋 Vistoria pedida antes da instalação"* enquanto o cliente não leu;
 - a **agenda do escritório** mostra a vistoria no dia do prazo também com a obra na
-  Execução (*"antes da instalação (09/11)"*).
+  Execução (*"antes da instalação (09/11)"*);
+- **o campo da data no card** aparece da Execução em diante e, desde 14/12, também antes
+  dela quando a instalação já está marcada ou a vistoria já tem data (Vitor: *"não encontrei
+  a parte para colocar a data da solicitação"*). O pedido do Wilson Neves (5034) foi feito em
+  11/12 com a obra na Entrega do Material, e a data só entrou em 14/12, depois de a obra ir
+  para a Execução. Na Compra e na Entrega sem instalação marcada, no lugar do campo fica uma
+  linha dizendo para marcar a instalação, e marcar a data da instalação (ou escolher a
+  Execução) no card faz o campo aparecer na hora. Nas etapas do começo, nada (o card limpo de
+  22/09). A data salva com a instalação marcada deixa a obra na etapa em que está e manda o
+  texto da vistoria pedida antes da instalação; o banco, a agenda e o 📣 já aceitavam isso em
+  qualquer etapa antes da Vistoria.
 
 ⚠️ O gatilho e o painel sobem **juntos** (painel primeiro): com o gatilho novo e o
 painel velho, a obra que fica na 6 não recebe aviso nenhum e a tela diz "Obra salva ✓"
@@ -2836,6 +2846,8 @@ número. Os dois estão calibrados: o `perf_ratio` (0,78) e o `economia_por_kwh`
     tinha hierarquia. Corrigido em 22/09 com um alias no `:root`
     (`--mut:var(--muted)`), que se resolve no uso e por isso segue o tema claro
     também. Irmã da 15 e da 17: o defeito que não grita é o que fica anos.
+    O `painel.html` tinha o mesmo defeito (o `--mut` em 6 regras, entre elas as dicas
+    cinza do card e os rótulos do relatório) e ganhou o mesmo alias em 14/12.
 
 23. **Arrastar não rola o quadro: a coluna de destino tem de já estar na tela.**
     O kanban tem **nove colunas** de 196px — cerca de 1850px — e rola na
@@ -4891,9 +4903,13 @@ Conferido no banco em **22/09/2026**.
       `nps-envio` (a v1), `nps-simular`, `solarz-teste`, `webhook-teste-deploy`, `lembrete-google`,
       `agendamento-aviso`, `classificar-ia` e `enviar-os`. As 9 pastas saíram de `supabase/functions/`
       no mesmo dia (Vitor: *"Sim"*) e continuam no histórico do git. Hoje são 49 pastas e 49 funções no
-      ar, as mesmas. Nenhum cron nem função do banco chamava as 9. ⚠️ O painel ainda tem `'enviar-os'` na
-      lista `ENVIOS_CLIENTE` da trava de aba velha (armadilha 31): não faz nada, porque ninguém a chama.
-      Sai na próxima mudança do painel.
+      ar, as mesmas. Nenhum cron nem função do banco chamava as 9. A `enviar-os` também saiu do painel
+      (Vitor: *"Pode tirar o enviar-os do painel também"*). Ela estava na lista `ENVIOS_CLIENTE` da trava de
+      aba velha (armadilha 31), que agora tem só o `notificar-grupo`. O painel foi ao ar às 22h16 de 12/12
+      (#97). O site serviu o painel igual à `main`, com a sintaxe validada no arquivo publicado. Os testes do
+      Chromium, repetidos contra ele, passaram:
+      - o geral, 16 de 16;
+      - o da trava, 9 de 9: o `notificar-grupo` continua recusado com a página velha e para obra cancelada.
 - [ ] **Mapa do comercial no Ploomes** (pedido do Vitor, 04/12). O comercial vive no
       Ploomes, e nada dele está no nosso sistema (nenhuma menção no repositório). O Vitor
       vai rodar no Cowork um prompt que lê o Ploomes pelo Chrome, **sem mudar nada e sem
