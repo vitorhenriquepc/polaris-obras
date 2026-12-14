@@ -16,6 +16,9 @@ CONFIG VISUAL — paleta Polaris
 --navy:#011D2E; --navy2:#06314a; --green:#3B8B3B; --gold:#F5A623;
 --bg:#0a1622; --card:#0f2233; --card2:#13293c;
 --border:#1d3850; --txt:#eaf2f8; --muted:#8fa6b8; --radius:14px;
+/* 14/12: o CSS usa --mut (as dicas do card, os rotulos do relatorio) e ela nunca existiu
+   aqui: o texto saia na cor normal. O mesmo alias do posvenda.html (armadilha 22). */
+--mut:var(--muted);
 }
 html[data-theme="light"]{
 --navy:#011D2E; --navy2:#eef3f7; --green:#3B8B3B; --gold:#B8790A;
@@ -1595,7 +1598,7 @@ async function previaCpfl(){
   const antes = et<ETAPA_VISTORIA && instalacaoPendente(ag);
   const semData = et<ETAPA_VISTORIA && !ag.data_instalacao && !ag.relatorio_enviado_em;
   if(acao) acao.innerHTML='<div class="okAviso" style="color:#F5A623">📣 Ao salvar, '
-    +(antes ? 'a obra continua na <b>Execução</b> até o relatório do instalador e o cliente recebe <b>uma</b> mensagem no grupo: '
+    +(antes ? 'a obra continua em <b>'+esc(nomeEtapaPadrao(et))+'</b> até o relatório do instalador e o cliente recebe <b>uma</b> mensagem no grupo: '
               +'a vistoria foi pedida antes da instalação, com as duas datas.'
             : (et<ETAPA_VISTORIA?'a obra vai para <b>Vistoria e Conexão</b> e ':'')
               +'o cliente recebe <b>uma</b> mensagem no grupo com o prazo.'
@@ -2013,6 +2016,53 @@ function getObra(id){ return OBRAS.find(o=>o.id===id) || CANCELADAS.find(o=>o.id
    enchia o card -- foi o que o Vitor apontou em 22/09. */
 const ETAPA_VISTORIA = 7;
 const ETAPA_MOSTRA_VISTORIA = ETAPA_VISTORIA - 1;
+
+/* E antes da Execucao, quando a instalacao ja esta marcada (14/12). Desde 05/11 a
+   vistoria e pedida antes da instalacao, as vezes com a obra ainda na Entrega do
+   Material: o Wilson Neves (5034) teve o pedido em 11/12, na etapa 5, e a data so
+   entrou no card em 14/12, depois de a obra ir para a Execucao -- o Vitor nao
+   achou o campo. A instalacao marcada e o que da sentido ao pedido antecipado e
+   escolhe o texto do cliente ("ja pedimos a vistoria antes da instalacao"); sem
+   ela o banco (trg_cpfl) leva a obra para a Vistoria e o cliente le que a
+   instalacao acabou. Por isso, na Compra e na Entrega sem instalacao marcada, no
+   lugar do campo fica uma linha dizendo para marcar a instalacao, e marcar a data
+   (ou escolher a Execucao) no card faz o campo aparecer na hora. Nas etapas do
+   comeco, nada: o card limpo de 22/09. A vistoria ja com data aparece sempre. */
+function campoVistoria(o, etapa, dataInst){
+  if(!temVistoria(o)) return '';
+  if((etapa||0) >= ETAPA_MOSTRA_VISTORIA || dataInst || o.cpfl_solicitado_em) return 'campo';
+  return (etapa||0) >= ETAPA_COMPRA ? 'dica' : '';
+}
+function htmlCampoVistoria(o){
+  return `<div class="fld" ${o.etapa_numero>=8?'style="opacity:.55"':''}><label>Vistoria da concessionária solicitada em ${o.etapa_numero>=8?'<span style="color:#58b868;font-weight:700">· sistema já ativo</span>':''}</label>
+<div class="grid2" style="gap:8px">
+<input id="f_cpfl" type="date" value="${o.cpfl_solicitado_em||''}" onchange="previaCpfl()" ${o.etapa_numero>=8?'disabled':''}>
+<div id="cpflPrazo" class="cpflbox">${o.cpfl_prazo_em?prazoHtml(o):'<span class="mut">Preencha a data e o prazo é calculado em 5 dias úteis.</span>'}</div>
+</div>
+<div id="cpflAcao">${o.cpfl_avisado_em?'<div class="okAviso">✅ Cliente avisado no grupo em '+fmtD(o.cpfl_avisado_em)+'</div>':(o.cpfl_solicitado_em?'<div class="okAviso" style="color:#8fa6b8">Salve para avisar o cliente no grupo.</div>':'')}</div>
+</div>`;
+}
+const HTML_DICA_VISTORIA = '<div class="fld" id="vistDica"><label>Vistoria da concessionária solicitada em</label>'
+  +'<div class="flddica">Marque primeiro a data da instalação, em 📅 Agenda e equipe: o campo da vistoria aparece aqui.</div></div>';
+function htmlSlotVistoria(o, etapa, dataInst){
+  const q=campoVistoria(o, etapa, dataInst);
+  return q==='campo' ? htmlCampoVistoria(o) : (q==='dica' ? HTML_DICA_VISTORIA : '');
+}
+/* Marcar a instalacao ou trocar a etapa no card refaz a vaga da vistoria. So na obra
+   que ja existe (a obra nova continua como era) e nunca tira um campo da tela: o
+   que a pessoa digitou ali vai junto no salvar. */
+function vistRevela(){
+  const slot=document.getElementById('vistSlot');
+  if(!slot || document.getElementById('f_cpfl')) return;
+  const o=window._oForm;
+  if(!o || !FORM_ID || o.id!==FORM_ID || o.cancelada_em) return;
+  const et=parseInt((document.getElementById('f_et')||{}).value,10);
+  const dti=(document.getElementById('f_dti')||{}).value||'';
+  slot.innerHTML=htmlSlotVistoria(o, isNaN(et)?o.etapa_numero:et, dti);
+  limitaDatas(slot);
+}
+// o nome da etapa da trilha padrão, para os textos da vistoria ("continua em Entrega do Material")
+function nomeEtapaPadrao(n){ return (etOf({trilha:'padrao'}, n).nome||('Etapa '+n)).replace('!',''); }
 
 /* ⚠️ A etapa 8 tem efeito colateral de DADO, nao so de aviso.
    `trg_gerar_regua` so dispara com `etapa_numero >= 8` E `data_conclusao not
@@ -2880,7 +2930,7 @@ ${novo?`<button class="act act-gh" style="margin:-4px 0 12px 6px" onclick="fecha
 <div class="fld"><label>Vendedor</label><select id="f_vend">${vendOpts}</select></div>
 <div class="fld"><label>Origem do lead</label><select id="f_org">${origOpts}</select></div>
 </div>
-<div class="fld"><label>Etapa</label><select id="f_et" onchange="ftAtualiza()">${etOpts}</select></div>
+<div class="fld"><label>Etapa</label><select id="f_et" onchange="ftAtualiza();vistRevela()">${etOpts}</select></div>
 ${o.trilha==='manutencao'?`
 <div class="grid2">
 <div class="fld"><label>Tipo de manutenção</label><select id="f_tipoman">
@@ -2901,14 +2951,7 @@ ${o.trilha==='manutencao'?`
 <div class="fld"><label>Quem instalou o sistema (se foi outra empresa)</label>
 <input id="f_sisorig" value="${esc(o.sistema_origem||'')}" placeholder="Nome da empresa, ou 'não sabe'"></div>
 `:''}
-${(!temVistoria(o) || (o.etapa_numero||0) < ETAPA_MOSTRA_VISTORIA)?'':`
-<div class="fld" ${o.etapa_numero>=8?'style="opacity:.55"':''}><label>Vistoria da concessionária solicitada em ${o.etapa_numero>=8?'<span style="color:#58b868;font-weight:700">· sistema já ativo</span>':''}</label>
-<div class="grid2" style="gap:8px">
-<input id="f_cpfl" type="date" value="${o.cpfl_solicitado_em||''}" onchange="previaCpfl()" ${o.etapa_numero>=8?'disabled':''}>
-<div id="cpflPrazo" class="cpflbox">${o.cpfl_prazo_em?prazoHtml(o):'<span class="mut">Preencha a data e o prazo é calculado em 5 dias úteis.</span>'}</div>
-</div>
-<div id="cpflAcao">${o.cpfl_avisado_em?'<div class="okAviso">✅ Cliente avisado no grupo em '+fmtD(o.cpfl_avisado_em)+'</div>':(o.cpfl_solicitado_em?'<div class="okAviso" style="color:#8fa6b8">Salve para avisar o cliente no grupo.</div>':'')}</div>
-</div>`}
+${!temVistoria(o)?'':`<div id="vistSlot">${htmlSlotVistoria(o, o.etapa_numero, o.data_instalacao)}</div>`}
 <div class="fld"><label>Observações</label><input id="f_obs" value="${esc(o.observacoes||'')}" placeholder="opcional"></div>
 ${ehMan?'':`
 <details class="bloco" id="blocoProjeto" ${(o.etapa_numero??1)<ETAPA_COMPRA?'open':''} style="${_tr==='padrao'?'':'display:none'}">
@@ -2933,7 +2976,7 @@ ${ehMan?'':`
 <summary>📅 Agenda e equipe ${o.data_instalacao||o.instalador_id||o.entrega_material_em?'<span class="pt"></span>':''}<span class="qt">${ehMan?4:7} campos</span><span class="seta">▶</span></summary>
 <div class="blocoIn">
 <div class="grid2">
-<div class="fld"><label>${o.trilha==='manutencao'?'Início do atendimento 📣':'Data instalação (agenda)'}</label><input id="f_dti" type="date" value="${o.data_instalacao||''}" onchange="calcDias()"></div>
+<div class="fld"><label>${o.trilha==='manutencao'?'Início do atendimento 📣':'Data instalação (agenda)'}</label><input id="f_dti" type="date" value="${o.data_instalacao||''}" onchange="calcDias();vistRevela()"></div>
 <div class="fld"><label>Término previsto <span id="difDias" style="color:#8fa6b8;font-weight:600"></span></label>
 <input id="f_dfim" type="date" value="${o.data_fim||''}" onchange="calcDias()">
 <div style="font-size:10.5px;color:#8fa6b8;margin-top:4px">Deixe vazio se for de um dia só.</div></div>
@@ -3003,6 +3046,7 @@ window._dtiAntes = o.data_instalacao || null;
 window._instAntes = o.instalador_id || null;
 window._etapaAntes = id ? o.etapa_numero : null;   // obra nova nao tem etapa de antes
 window._relatorioAntes = id ? (o.relatorio_enviado_em||null) : null;
+window._oForm = id ? o : null;   // a vaga da vistoria (vistRevela) se refaz a partir dela
 CPFL_ANTES = id ? (o.cpfl_solicitado_em||null) : null;
 if(id) sb.rpc('is_admin').then(r=>{ const rd=document.getElementById('rowDel'); if(r.data&&rd) rd.style.display=''; });
 document.getElementById('f_save').onclick = ()=> salvarForm(id);
@@ -3150,7 +3194,7 @@ if(id && _oA && temVistoria(rec) && rec.cpfl_solicitado_em
    && rec.etapa_numero<ETAPA_VISTORIA && !rec.data_instalacao && !_oA.relatorio_enviado_em
    && !confirm('⚠️ '+rec.cliente+' está sem data de instalação.\n\n'
      +'Ao salvar a data da vistoria, a obra vai para a Vistoria e o cliente lê que a instalação foi concluída.\n\n'
-     +'Se a instalação ainda não aconteceu, cancele e marque a data de instalação: a obra fica na Execução '
+     +'Se a instalação ainda não aconteceu, cancele e marque a data de instalação: a obra fica em '+nomeEtapaPadrao(rec.etapa_numero)+' '
      +'e o cliente lê que a vistoria foi pedida antes da instalação.\n\n'
      +'A instalação já foi feita?')){
   const fd=document.getElementById('f_dti');
