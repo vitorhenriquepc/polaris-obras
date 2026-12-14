@@ -252,7 +252,11 @@ mesmo dia, sem mensagem (na linha do tempo: *"claude, a pedido do Vitor (05/11)"
   Execução) no card faz o campo aparecer na hora. Nas etapas do começo, nada (o card limpo de
   22/09). A data salva com a instalação marcada deixa a obra na etapa em que está e manda o
   texto da vistoria pedida antes da instalação; o banco, a agenda e o 📣 já aceitavam isso em
-  qualquer etapa antes da Vistoria.
+  qualquer etapa antes da Vistoria. **No ar às 18h09 de 14/12** (#98): o site serviu o painel
+  igual à `main`, byte a byte, com a sintaxe validada no arquivo publicado. Os testes do
+  Chromium (a vistoria, 28 de 28; o geral, 16; a trava, 9; o card, 22; o Fast Track, 34)
+  passaram no arquivo do commit, que é o mesmo publicado, e não foram repetidos contra o site:
+  a sessão trocou de máquina antes da publicação, e os testes ficaram na anterior.
 
 ⚠️ O gatilho e o painel sobem **juntos** (painel primeiro): com o gatilho novo e o
 painel velho, a obra que fica na 6 não recebe aviso nenhum e a tela diz "Obra salva ✓"
