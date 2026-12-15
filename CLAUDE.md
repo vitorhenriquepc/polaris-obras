@@ -5022,6 +5022,10 @@ Conferido no banco em **22/09/2026**.
       Mas às 7h00 e 7h01 de 06/12, um domingo, saíram mais duas iguais, no privado do Thalles
       Vinicius (4308): a correção pode ter sido depois disso. A conferência de 07/12 às 8h30
       procura outra; se não aparecer nenhuma até o próximo aniversário de 6 meses, fechar.
+      **Continua saindo depois da correção** (achado em 15/12): às 7h00 de 13/12 (4319, um domingo) e de 14/12
+      (4429), as mesmas duas mensagens (cerca de 735 e 345 caracteres), no privado e pela API. São clientes com 6
+      meses de usina ligada, como os de 03/12 e 06/12, e a nossa revisão de 6 meses (`d180_manutencao`) sai na mesma
+      semana. Falta o Vitor desligar lá (decisão 7 da proposta das mensagens curtas, abaixo).
 - [ ] **O vigia dos crons: conferir a primeira semana** (03/12, armadilha 55).
       `select job, resultado, count(*) from cron_chamada group by 1, 2` não pode ter
       `desistiu` nem `sem_registro` sem explicação. Até 10h55 de 03/12 eram 8 chamadas
@@ -5347,6 +5351,44 @@ Conferido no banco em **22/09/2026**.
         foi salva numa aba aberta antes da publicação.
 
       Até as 13h01 de 15/12 ninguém tinha usado: nenhuma mudança de etapa nem envio do painel desde a publicação.
+- [ ] **Mensagens mais curtas e o Wi-Fi no agendamento: esperando as 7 decisões do Vitor** (pedido de 15/12:
+      *"a maioria das vezes os clientes acabam nem lendo a mensagem ... mensagens mais diretas e mais simples e
+      autodidáticas"*, e perguntar no agendamento pelo Wi-Fi, porque nome com caractere especial faz a obra ser
+      remarcada). Proposta em https://claude.ai/artifact/Q26oE7UM8HuF6iUgd6hRjC. Nada foi mudado. Os números
+      (mensagens de 15/10 a 13/12):
+      - do contrato à usina ligada, o cliente recebe de 5 a 13 textos e mais 8 fotos, cerca de 3.150 caracteres em 29
+        dias (mediana de 8 obras com contrato desde 16/10);
+      - a mensagem de etapa começa por `Olá *${o.cliente}*! 👋`: o nome completo do cadastro, em maiúsculas em 37 de 57
+        obras recentes, e a notícia só na terceira linha;
+      - o sistema não sabe quando o cliente lê. Escreveram no grupo em 24 h: o pedido da conta de 75 dias (288
+        caracteres, o pedido na 1ª linha) 82%, o agendamento 79%, a véspera 73%, a mensagem de etapa 54%, a revisão de
+        6 meses (989) 29%, a indicação de 45 dias 21%, o resumo do mês 19% e a indicação de 90 dias, 0 de 13;
+      - a foto da conta em até 3 dias: 10 de 17 no pedido de 75 dias, 7 de 21 no de 150 (328 caracteres, o pedido no 2º
+        parágrafo) e 6 de 20 no de 30 (584, com 4 tópicos). Não é um teste, mas aponta para o pedido na 1ª linha;
+      - entre o aviso de agendamento e a instalação passam 7 dias (mediana de 34 obras): dá tempo de acertar a rede.
+
+      **O Wi-Fi.** Ninguém falou de nome de rede nos grupos de cliente em 2 meses (isso se resolve no grupo da equipe e
+      por telefone, que o sistema não grava), então não dá para contar as remarcações. Nos grupos aparecem as voltas:
+      4582, 4875, 4916 e 4767. As seis marcas que instalamos só conectam em 2,4 GHz. Só a Growatt e a Hoymiles publicam
+      regra para o nome (só letras e números, e a Growatt sem espaço); a Solis proíbe `< . , ! ? @ # $ % " ' - _ >` na
+      senha; a GoodWe pede sinal de −60 dBm ou melhor e a Sungrow, −70; a Growatt não aceita um nome só para 2,4 e 5
+      GHz. A Huawei (64 das 105 obras de marca legível fechadas desde dez/2025) não publica regra de caracteres. As
+      fontes estão na página.
+
+      **A Z-API** manda enquete só em grupo (`send-poll`) e avisa o voto no webhook (`pollVote`; quem votou pode vir
+      como `@lid`). Botão e lista não servem: a própria Z-API diz que a lista não funciona mais em grupo. O aviso de
+      status (`update-webhook-message-status`) traz o «lido», mas em grupo não diz quem leu. O nosso webhook não lê nem
+      o voto nem o status.
+
+      As 7 decisões: (1) as regras: a notícia ou o pedido na 1ª linha, um pedido por mensagem, até uns 300 caracteres
+      fora o link; (2) a ordem: agendamento com o Wi-Fi e a véspera, mensagem de etapa, pedidos da conta de 30 e 150
+      dias, revisão de 6 meses, relatório da instalação (de 11 mensagens para 5) e o número na 1ª linha do resumo do
+      mês, com a indicação na conversa do R$ 300; (3) pedir o nome da rede em texto e conferir pela marca do inversor
+      (ou a regra mais rígida para todas); (4) a explicação do nome que não serve sai sozinha (exceção à regra 3.5) ou
+      pela aprovação no grupo; (5) o item «Conectou o Wi-Fi? Sim / Não, e por quê» no checklist; (6) guardar o «lido»
+      da Z-API por 2 semanas e testar a enquete num grupo de teste; (7) desligar a automação de fora dos 6 meses.
+      ⚠️ «Responda 1 ou 2» não pode sair nos 10 dias depois da pesquisa de satisfação: ali o `nps-resposta` lê um
+      número sozinho como nota.
 
 Próximos módulos: garantia e nota fiscal · tela de indicação com o funil novo ·
 comercial (o mapa do Ploomes está a caminho; ver acima).
