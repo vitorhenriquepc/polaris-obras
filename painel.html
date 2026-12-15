@@ -3593,7 +3593,7 @@ const opts=campo=>{
 // Avisos novos entram aqui e no CLAUDE.md (§4, "Quem recebe o quê").
 const lista=itens=>`<details style="margin-top:4px"><summary style="cursor:pointer;color:var(--muted);font-size:11.5px">${itens.length} tipos de aviso</summary><ul style="margin:6px 0 0;padding-left:16px;color:var(--muted);font-size:11.5px;line-height:1.4">${itens.map(t=>`<li>${t}</li>`).join('')}</ul></details>`;
 const AVISOS_POSVENDA=['Conferência do sistema, só com novidade (7h30, no grupo do pós-venda)',
-  'Pendências do dia: usinas paradas, conexão instável, indicações, geração faltando, Google, brinde, sem pesquisa, aniversário (8h, no grupo)',
+  'Pendências do dia: usinas paradas, conexão instável, instalação dos próximos 3 dias sem o Wi-Fi conferido, indicações, geração faltando, Google, brinde, sem pesquisa, aniversário (8h, no grupo)',
   'Obras entregues sem usina no monitoramento (10h40, no grupo)',
   'O que a régua manda hoje (11h, no grupo) e quantas saíram (17h)',
   'Mensagens da IA e marcos de retorno esperando revisão',
@@ -3603,6 +3603,7 @@ const AVISOS_POSVENDA=['Conferência do sistema, só com novidade (7h30, no grup
   'Aniversário de cliente (9h)',
   'Mensagem que não chegou ao grupo do cliente',
   'Cliente sem resposta há 2 horas úteis, com sugestão de resposta (1 hora se a obra não tem vendedor)',
+  'Wi-Fi da instalação: a rede que o cliente mandou não serve, ele disse que não tem internet ou pediu que a gente ligue (no grupo; o vendedor, no privado)',
   'Grupo de cliente cuja conversa a IA não consegue ler há 45 minutos, para conferir à mão',
   'Indicação nova (junto com o vendedor) e indicação parada',
   '"Pediu para sair das mensagens?"',

@@ -327,7 +327,8 @@ a data salva nela não leva a obra para a Execução.
   que precisa ficar liberado no local. 😉 / Se essa data não for boa para você, é só nos avisar por aqui. /
   Acompanhe sua obra em tempo real neste link: ..."*. A tela pergunta antes, como o agendamento perguntava, e
   sem grupo abre o WhatsApp pessoal com o texto. A equipe recebe o aviso de sempre. Embaixo do campo da data, o
-  card diz o que vai acontecer ao salvar (`agendaPrevia`).
+  card diz o que vai acontecer ao salvar (`agendaPrevia`). Desde a noite de 15/12 o texto é o curto, com a pergunta
+  do Wi-Fi (*"📅 Maria, sua instalação: segunda, 28/12"*; próxima seção).
 - **A trava da compra continua valendo:** sem Fast Track e sem a data da aprovação, a data é salva, a obra fica
   onde está, o cliente recebe o aviso da data de antes e a tela diz por que a obra não foi. É o caso da 4950 em
   15/12: na Aprovação, sem Fast Track (18 kW), com a instalação marcada para 17/12.
@@ -353,6 +354,87 @@ em produção: 66 de 66 conferências em 21 cenários (os de cima, a aba velha g
 trava da compra no quadro, o campo da vistoria aparecendo com a data e a página do cliente). Contra o painel de
 antes, 37 de 66: falham só os comportamentos que mudaram, e o cenário da data com a Execução no mesmo salvar
 reproduz as duas mensagens.
+
+### A rede Wi-Fi da obra, perguntada no agendamento
+Pedido do Vitor em 15/12 (*"tem alguns Wi-Fi que tem caractere especial no nome, que a gente não consegue conectar o
+inversor ... quando a gente marcasse a instalação ... já perguntasse a respeito do Wi-Fi"*), junto com o pedido de
+mensagens mais curtas (§10). A proposta (https://claude.ai/artifact/Q26oE7UM8HuF6iUgd6hRjC) foi aprovada no mesmo
+dia: *"pode fazer todas as recomendações"* e, depois dos textos com obras de verdade, *"pode seguir isso"*. Banco em
+`migrations/2026-12-15_wifi_da_obra*.sql` (partes 1 a 6 e `_liga`), a edge function nova `wifi-resposta` (v3), a
+véspera (`lembrete-instalacao` v12), a lista das 8h (`alerta-pendencias` v14), o painel, a aba Hoje e a página do
+instalador. O banco e a `wifi-resposta` foram ao ar na tarde de 15/12; as telas e as duas funções, depois das 18h.
+
+- **A pergunta vai no agendamento.** A mensagem da instalação marcada (`msgAgendaExecucao`) e a da remarcação
+  ficaram curtas, com a notícia na primeira linha e o primeiro nome (*"📅 Maria, sua instalação: segunda,
+  28/12"*). Enquanto a rede não foi conferida, levam *"📶 Qual é o nome da rede Wi-Fi da casa? Responda só o nome,
+  do jeito que aparece no celular. É por ela que a usina manda a geração."*. A manutenção não pergunta. O 📣
+  oferece *"📶 Perguntar o nome do Wi-Fi"* (*"(de novo)"*, se já perguntou) enquanto a instalação está por vir e o
+  relatório por mandar. O nome vem do "chamar de" do cadastro ou do primeiro nome, só em residencial e rural
+  (`obra_chamar` no banco, `primeiroNome` no painel: "MARTA" vira "Marta").
+- **A pergunta abre quando a cópia volta do grupo**, não no envio (armadilha 47). O gatilho `trg_wifi_mensagem`
+  (em `mensagens_recebidas`) vê a nossa mensagem com a marca `config.wifi_pergunta_marca` (*"Responda só o
+  nome"*) e grava `obra_wifi.pedido_em`. **Mudou o texto da pergunta, mude a marca.** Com a pergunta aberta, cada
+  texto do cliente no grupo chama a `wifi-resposta` (chave `wifi_resposta_ativa`), até a rede ser conferida, a
+  instalação passar ou o relatório sair. A gravação da mensagem nunca depende disso.
+- **A `wifi-resposta` lê a resposta com a IA do dia a dia** (`ia_modelo`, formato fechado). Ela tira só o nome
+  da rede, que tem de estar escrito nas mensagens, letra por letra: a IA não inventa nem corrige. A senha já chega
+  escondida (`mascara_credencial`) e nunca é gravada. A IA também diz se o cliente falou que não há internet no
+  local, se pediu para a gente ligar e se a mensagem traz outro assunto.
+- **A conferência é pela marca do inversor**, lida da descrição do card (`inversor_marcas`), numa regra só
+  (`wifi_conferir`; o card pergunta a ela enquanto se digita). Em toda marca, o nome não serve com acento, ç,
+  emoji ou símbolo, com mais de 32 bytes, ou se parece a rede de 5 GHz (as seis marcas que instalamos só conectam
+  em 2,4 GHz). Na Growatt, na Hoymiles e sem a marca lida, também não serve com espaço, hífen ou sublinhado (a
+  regra mais rígida); nas outras, o espaço é "atenção". Sem a marca, o texto ao cliente diz *"pode não
+  conectar"*, sem afirmar (parte 4).
+- **A senha também, em quatro casos** (Vitor, 15/12: *"o Growatt, eu descobri que a senha, se tiver caractere
+  especial, não funciona também ... num teste no campo"*). Growatt, Solis, GoodWe e a marca não lida têm
+  `regra_senha`: a senha também tem de ser só letras e números. Ninguém pede a senha: o texto só avisa.
+- **O que sai depois da resposta:**
+  - **serve:** um ✅ na mensagem do cliente, e mais nada no grupo. Com `regra_senha`, no lugar do ✅ vai, uma vez
+    (`senha_avisada_em`), *"✅ Juliano, a rede «X» serve para o inversor. Só um cuidado: a senha também precisa
+    ser só letras e números. Se a sua tiver símbolo (@, #, !, -), troque antes da instalação ou avise aqui que a
+    gente ajuda. Não precisa mandar a senha."* (`wifi_texto_senha`);
+  - **não serve:** a explicação vai sozinha no grupo, em cima da mensagem do cliente (`wifi_texto_cliente`: o
+    que o nome tem, um nome que serve e *"responda só o nome da rede nova, ou 1 que a gente liga"*), e o vendedor
+    (no privado) e a pós-venda (no grupo do pós-venda, tipo `wifi`) são avisados;
+  - **"não tem internet" e "me liga" (o *1*):** só a equipe.
+
+  **A explicação e o aviso da senha são exceção à regra 3.5** (Vitor, 15/12): texto fixo montado no banco e chave
+  própria, `wifi_aviso_auto_ativo`, ligada às 17h35 de 15/12. Desligada, só a equipe é avisada, e o aviso diz que
+  a explicação não saiu. O *1* não vira nota da pesquisa de satisfação: a pergunta vai antes da instalação, a
+  pesquisa só depois da ativação, e o grupo dividido com uma obra ativa fica com a obra em andamento
+  (`obra_do_grupo`).
+- **A resposta tratada sai da escada da Isabela.** A mensagem com o nome (ou com "não tem internet" ou "me
+  liga") que não traz outro assunto ganha `metodo = 'wifi'` (`wifi_resposta_tratada`), e o
+  `atendimento_candidatos` não a conta. Sem isso, quem só mandou o nome da rede viraria "cliente esperando" e, à
+  noite, leria o aviso de horário. A que traz outro assunto segue com a escada.
+- **No card** (trilha padrão), o campo *"📶 Rede Wi-Fi do local"* mostra o que o cliente mandou, quando e a
+  conferência. Salvar grava pela `obra_wifi_definir`: a equipe pode escrever o nome que soube por telefone. O
+  aviso de agendamento à equipe leva a linha da rede (`wifiLinhaEquipe`, a mesma da `wifi_linha_equipe`).
+- **Na véspera** (`lembrete-instalacao` v12, pela `lembrete_dados` e a `wifi_vespera`): com a rede conferida, o
+  lembrete pede para ter a senha à mão, e com `regra_senha` vem a linha 🔑 da senha; sem o nome, pede de novo, e a
+  marca reabre a pergunta. A "Agenda de amanhã" da equipe diz a rede.
+- **A lista das 8h e a aba Hoje** (`pendencias_posvenda` → `wifi`): a instalação dos próximos
+  `wifi_aviso_dias_antes` (3) dias com a rede não conferida, para a pós-venda ligar. Não vai lembrete automático
+  ao cliente.
+- **O instalador responde** na página dele *"Conectou o inversor no Wi-Fi? Sim / Não"*, o porquê (nome com
+  símbolo, 5 GHz, sinal fraco, senha errada, cliente ausente, sem internet, outro) e o sinal ao lado do inversor
+  (`instalador_wifi`, sem login; a conferência das 7h30 cobra o acesso do anon, armadilha 26). Não segura o
+  relatório. É daí que vai sair, em 2 meses, quantas voltas o Wi-Fi custa.
+- Tudo fica em **`obra_wifi`** (uma linha por obra) e **`obra_wifi_hist`** (cada passo; regra 3.6). É tabela à
+  parte, e não colunas em `obras`, porque a trava de campos obrigatórios (`trava_campos_obra`) recusaria a
+  gravação nas obras com o card incompleto (4420, 4483, 4563).
+- **As 8 obras agendadas antes de 15/12** receberam a pergunta sozinha às 17h35 de 15/12 (Vitor: *"pode seguir
+  isso"*): 4950 (instalação em 17/12), 5044, 4944, 5147, 5146, 5160, 3605 e 5172 (até 07/01). A CELIA (5049),
+  instalada no mesmo dia, ficou de fora. Saíram pela `wifi-resposta` com `{perguntar: {obras, enviar: true}}`: o
+  texto é o do 📣, montado na `wifi_texto_pergunta`, com a reserva contra repetição e a conferência de entrega,
+  uma mensagem a cada 4 s. As 8 cópias voltaram dos grupos em até 11 s, e as 8 perguntas abriram.
+
+**Testado:** a `wifi-resposta` no Node, com o banco, a IA e a Z-API de mentira (33 conferências da leitura e 25
+do envio da pergunta; a versão de antes passa em 18 das 33), e o modo de teste dela em produção, com a IA de
+verdade (8 leituras certas); o painel no Chromium com o supabase-js de verdade (56 de 56 no Wi-Fi e 66 de 66 no
+teste da data de instalação); o lembrete da véspera no Node; o banco num Postgres 16 local, com as obras de
+verdade.
 
 ### Obra cancelada: sai de tudo, não se apaga
 Cliente que desistiu **se cancela, não se exclui** (23/10, BARBARA EDEN BINE 4756 —
@@ -1411,13 +1493,14 @@ não pelo nome nem pelo número:
 
 | coluna | quem é hoje | o que chega |
 |---|---|---|
-| `resp_posvenda` | Lívia de Paula | 19 tipos de aviso: conferência das 7h30, pendências das 8h, obras sem usina, régua das 11h, mensagens da IA para aprovar, resumo do mês, autoleitura, aniversário, usinas para olhar, mensagem que não chegou, cliente esperando há 2 h, conversa que a IA não consegue ler (12/12), indicação, "pediu para sair?", número desconhecido no privado, nota baixa, resposta da pesquisa para conferir (05/12), transcrição parada e tarifa |
+| `resp_posvenda` | Lívia de Paula | 20 tipos de aviso: conferência das 7h30, pendências das 8h, obras sem usina, régua das 11h, mensagens da IA para aprovar, resumo do mês, autoleitura, aniversário, usinas para olhar, mensagem que não chegou, cliente esperando há 2 h, conversa que a IA não consegue ler (12/12), Wi-Fi da instalação que não serve (15/12), indicação, "pediu para sair?", número desconhecido no privado, nota baixa, resposta da pesquisa para conferir (05/12), transcrição parada e tarifa |
 | `resp_alertas` | Vitor | obras há 30 dias ou mais (8h, todo dia), vencimento de plano, transcrição parada |
 
 `definir_responsavel(equipe, funcao)` troca a pessoa (`is_admin()`), e
 `get_responsavel_posvenda()` diz quem são os dois. A tela é **👥 Equipe ›
 Responsáveis**, no painel (02/12, item 11). Desde 05/12 ela mostra a lista inteira de cada papel
-(18 e 3; 19 e 3 desde as 20h15 de 12/12, #96, com o aviso de leitura que falha da escada); aviso novo entra lá
+(18 e 3; 19 e 3 desde as 20h15 de 12/12, #96, com o aviso de leitura que falha da escada; 20 e 3 desde 15/12, com o
+Wi-Fi da instalação); aviso novo entra lá
 (`AVISOS_POSVENDA` e `AVISOS_ALERTAS` no `painel.html`) e aqui. A frase de cima dizia que só os quatro avisos
 fixos iam ao grupo e *"o resto, no privado"*; desde 12/12 diz que os da pós-venda vão ao grupo, o de 1 hora
 vai ao vendedor e os de alertas vão no privado. O site serviu o painel novo às 20h15, igual à `main`, com a sintaxe validada e o teste
@@ -1497,7 +1580,8 @@ erro do `fetch` traz a URL inteira da Z-API, com o id da instância e o token, e
 `avisar_equipe.ts` troca a URL da Z-API por `[Z-API]` e o valor das quatro chaves da Z-API por
 `***`. Ela limpa o erro do helper e a resposta inteira de cada uma das 18 funções que usam o helper
 (a `json()` de cada uma passa por ela), porque o erro de um envio direto, sem o helper, também volta
-na resposta. São 18 pastas com a mesma cópia (md5 6445ec01…; a 18ª é a `resumo-mensal`): mudou uma,
+na resposta. São 18 pastas com a mesma cópia (md5 6445ec01…; a 18ª é a `resumo-mensal`; desde 15/12, 19, com a
+`wifi-resposta`): mudou uma,
 copie para as outras. No teste, a versão de antes deixava 8 letras do token passarem, e a nova, nenhuma;
 o JSON da resposta continua válido e o aviso sai igual. Publicadas em 12/12, a primeira às 12h33 (a
 `alerta-pendencias` v13) e a última depois das 20h (o `webhook-whatsapp-v2` v18). Nas 18, o que foi enviado
@@ -2461,6 +2545,11 @@ Pedidos novos do mesmo dia (Vitor):
 | `isabela_conversa_abrir(p)` · `isabela_conversa_fechar(p)` | abre a pergunta (trava de repetida, teto do dia e o contexto: quem pergunta, a mensagem respondida, a conversa recente do grupo, as propostas abertas) · guarda a resposta, as ferramentas, os tokens e o custo. Desde 11/12 aceita `expira_horas` (padrão 2, a lição da revisão vale 72). Só service_role (10/12) |
 | `isabela_t_tempo(a)` · `isabela_sem_acento(texto)` | a consulta do tempo da Isabela (ferramenta `tempo`): sol, chuva e geração por cliente, usina, cidade ou região, num período de até 93 dias, com a bandeira; sem previsão · o texto sem acento e em minúsculas, para comparar nomes. Só service_role (11/12) |
 | `isabela_prova_iniciar(p)` · `isabela_prova_semanal()` · `isabela_prova_pendentes(rodada, ids)` · `isabela_prova_registrar(p)` · `isabela_prova_fechar(rodada)` · `isabela_prova_resumo(rodada)` | a prova fixa da Isabela: abre a rodada (a de sexta continua a do dia), lista o que falta com o telefone de quem pergunta, confere cada resposta no banco na hora (o esperado, as regras, as ferramentas, a ação, o rascunho) e fecha com o resumo; só as perguntas ligadas contam. Só service_role (11/12) |
+| `wifi_conferir(nome, marcas)` · `inversor_marcas(texto)` | **a regra do nome da rede Wi-Fi** pela marca do inversor (lida da descrição do card): `ok`, `atencao` ou `nao_serve`, os problemas, a frase do cliente, um nome que serve e `regra_senha`. Imutável; o card, a leitura da resposta e a véspera passam por ela (15/12) |
+| `obra_wifi_registrar(obra, nome, origem, mensagem, simular)` · `obra_wifi_definir(obra, nome)` · `obra_wifi_conferir(obra, nome)` · `obra_wifi_evento(obra, evento, ...)` | grava o nome da rede (do cliente ou da equipe), confere, guarda o histórico (`obra_wifi_hist`) e devolve o que mandar · o campo do card · a conferência enquanto se digita · os passos de cada aviso (a explicação, a senha, a equipe; o repetido volta `repetido`) (15/12) |
+| `wifi_texto_pergunta(obra)` · `wifi_texto_cliente(obra, nome)` · `wifi_texto_senha(obra, nome)` · `wifi_texto_equipe(obra, tipo, trecho)` · `wifi_linha_equipe(obra)` · `wifi_vespera(obra)` | os textos do Wi-Fi: a pergunta sozinha (a mesma do 📣), a explicação do nome que não serve, o aviso da senha, o aviso à equipe, a linha da rede na agenda da equipe e o pedaço da véspera. Só service_role (15/12) |
+| `wifi_resposta_tratada(mensagem, motivo, simular)` | a resposta do Wi-Fi já tratada ganha `metodo = 'wifi'` e sai da escada da Isabela (`atendimento_candidatos`). Recusa mensagem da equipe e a nossa. Só service_role (15/12) |
+| `instalador_wifi(slug, token, conectou, motivo, sinal)` | o «Conectou o inversor no Wi-Fi?» da página do instalador, sem login (o token da obra é a senha) (15/12) |
 | `isabela_revisao_dados(de, ate)` · `isabela_revisao_licao_abrir(texto)` | a semana da Isabela para a revisão: as perguntas de verdade, os sinais de problema (com o que a equipe escreveu depois), as lacunas, as ações, as lições, o glossário e a última prova · a conversa de cada lição proposta, para o *sim* em cima dela confirmar só ela. Só service_role (11/12) |
 
 ---
@@ -2486,6 +2575,7 @@ Pedidos novos do mesmo dia (Vitor):
 dia 2 fechamento · dia 5 resumo mensal da IA (desligado desde 02/12) · dia 6 marcos · dia 10 lembrete de
 tarifa · domingo 11h30 limpa órfãos ·
 **a qualquer hora, quando alguém a chama: a Isabela responde no grupo do pós-venda** (`isabela-grupo`, pelo webhook; §4, "Isabela no grupo do pós-venda") ·
+**a qualquer hora, quando o cliente responde com a pergunta do Wi-Fi aberta: a `wifi-resposta` lê o nome da rede** (gatilho `trg_wifi_mensagem`; §4, "A rede Wi-Fi da obra") ·
 **sexta, das 15h às 15h55: a prova fixa da Isabela; sexta às 16h05: a revisão da semana no grupo do pós-venda** (`isabela-prova` e `isabela-revisao`, dia útil; §4, "A Isabela treinável")
 
 Desde 03/12 a conferência das 7h30, as pendências das 8h, o aviso das 10h40 e a régua das 11h
@@ -2600,7 +2690,7 @@ Prefira criar parâmetro a chumbar número no código.
 | `atendimento_sugestao_ativa` · `atendimento_sugestao_modelo` | 1 · o maior modelo | a sugestão de resposta junto do aviso da escada; o modelo é separado do `ia_modelo` da triagem (02/12) |
 | `ia_modelo` · `ia_esforco` | **`claude-haiku-5-5`** (desde 11/12; era `claude-haiku-4-5-20251001`, escrito no código) · `low` | o modelo das quatro funções de IA do dia a dia (classificação, triagem da escada, nota da pesquisa e textos de usina; §4, "O modelo das funções de IA do dia a dia") · quanto ele pensa nos modelos da geração 5 (`low`, `medium`...; `sem_pensar` só para teste: sem pensar, o Haiku 5.5 responde ao cliente em vez de classificar). Para voltar: `ia_modelo` = `claude-haiku-4-5-20251001` (o esforço não pesa nele) |
 | `posvenda_grupo_id` | o grupo "Polaris - Pós venda" | o grupo interno da pós-venda (02/12). A Isabela está nele. É para onde vão os avisos que `avisos_destino` manda ao grupo |
-| `avisos_destino` | `conferencia`, `pendencias`, `vinculo` e `regua_resumo` desde 03/12; `resumo` (resumo do mês) desde a manhã de 07/12; `indicacao`, `aniversario`, `autoleitura`, `entrega`, `marcos`, `ia_aprovar`, `regua_disparo`, `tarifa`, `transcricao`, `usinas`, `escada` e `nps` desde a noite de 07/12; `optout` e `privado_desconhecido` desde 08/12 — todos `grupo` (19 tipos) | para onde vai cada aviso fixo da equipe: `grupo` (com menção), `privado` ou `ambos`. Tipo fora da lista vai no privado; grupo que falha cai no privado (`avisar_equipe.ts`) |
+| `avisos_destino` | `conferencia`, `pendencias`, `vinculo` e `regua_resumo` desde 03/12; `resumo` (resumo do mês) desde a manhã de 07/12; `indicacao`, `aniversario`, `autoleitura`, `entrega`, `marcos`, `ia_aprovar`, `regua_disparo`, `tarifa`, `transcricao`, `usinas`, `escada` e `nps` desde a noite de 07/12; `optout` e `privado_desconhecido` desde 08/12; `wifi` desde 15/12 — todos `grupo` (20 tipos) | para onde vai cada aviso fixo da equipe: `grupo` (com menção), `privado` ou `ambos`. Tipo fora da lista vai no privado; grupo que falha cai no privado (`avisar_equipe.ts`) |
 | `aprovacao_grupo_ativa` · `aprovacao_grupo_pode` · `aprovacao_grupo_pausa_seg` | **1** (desde 07/12) · `resp_posvenda` e o id do Vitor · 6 | a aprovação pelo grupo do pós-venda: liga/desliga (em 0, o grupo volta a ser "grupo interno" no webhook) · quem aprova, pelo papel ou pelo id na equipe · a pausa entre as mensagens postadas (§4) |
 | `aprovacao_grupo_auto` · `aprovacao_grupo_postando_em` | **1** (desde 09/12) · carimbo | a lista automática das :35 (cron `aprovacao-grupo`; em 0, só o pedido de lista e o "ok todos" postam) · a trava de uma postagem por vez (vazia quando livre) |
 | `cron_vigia_ativo` · `cron_vigia_tentativas` · `cron_vigia_janela_min` | 1 · 3 · 45 | o vigia dos crons (armadilha 55): liga/desliga, tentativas no total, e até quantos minutos depois da primeira ele ainda refaz. Desligar o vigia não desliga os crons |
@@ -2609,6 +2699,9 @@ Prefira criar parâmetro a chumbar número no código.
 | `isabela_grupo_cache_ttl` · `isabela_licoes_max` | `1h` · 40 | quanto tempo o texto fixo (e as lições) fica no cache: `1h` ou `5m` · quantas lições ativas a Isabela guarda; passou disso, ela pede para esquecer uma |
 | `isabela_fone` · `isabela_lid` | o número da Isabela · o LID dela, gravado pela própria `isabela-grupo` (`{descobrir_lid: true}`) | para reconhecer a menção com @ no grupo (armadilha 54) |
 | `isabela_prova_semanal_ativa` · `isabela_revisao_ativa` | **1** · **1** (desde 11/12) | a prova fixa de sexta às 15h e a revisão da semana às 16h05 (§4, "A Isabela treinável"). Em 0, o agendamento roda e não faz nada |
+| `wifi_pergunta_marca` | `Responda só o nome` | a frase que abre a pergunta do Wi-Fi quando a cópia da nossa mensagem volta do grupo (`trg_wifi_mensagem`). Está no agendamento, na remarcação, na pergunta sozinha e na véspera: mudou o texto, mude a marca (15/12) |
+| `wifi_resposta_ativa` · `wifi_aviso_auto_ativo` | **1** · **1** (desde 17h35 de 15/12) | a leitura da resposta pela `wifi-resposta` · a explicação do nome que não serve e o aviso da senha, sozinhos no grupo do cliente (exceção à regra 3.5). Em 0, só a equipe é avisada |
+| `wifi_aviso_dias_antes` | 3 | a instalação dos próximos N dias com a rede não conferida entra na lista das 8h e na aba Hoje, para a pós-venda ligar |
 | `isabela_grupo_continua_min` | 10 (desde 11/12) | por quantos minutos depois de falar com a Isabela a pergunta solta da mesma pessoa ainda é para ela (`isabela_grupo_continua`). Em 0, só o nome, o @ e a resposta em cima de uma mensagem dela a chamam |
 
 ⚠️ A `config` tem RLS: a tela só enxerga `agenda_token`, `grupo_fixos`,
@@ -2633,7 +2726,7 @@ function.
 | `usina_limite_geral` | 0,5 | `usina-status` — se mais que isso está ruim, cala: é pane geral, não usina |
 | `usina_alerta_comunicacao_dias` | 2 | `usina-status` — dias mudo **e sem gerar** antes de avisar |
 | `solarview_vincular_ativo` | 1 | `solarview-vincular` |
-| `solarview_etapa_minima` | 7 | `solarview-vincular` |
+| `solarview_etapa_minima` | 7 | `solarview-vincular` — só as obras de onde sai a frequência das palavras do nome. Procurar usina e avisar no das 10h40 vale só para a obra ativa (a etapa 8), desde 15/12 (armadilha 66) |
 | `vinculo_palavra_comum` | 3 | `solarview-vincular` — palavra que aparece demais não vale como prova |
 | `vinculo_min_palavras_iguais` | 2 | `solarview-vincular` |
 | `solarview_avisa_pendente` | 1 | `solarview-vincular` |
@@ -3870,6 +3963,18 @@ número. Os dois estão calibrados: o `perf_ratio` (0,78) e o `economia_por_kwh`
     (`usina_leitura`), como no resumo do mês. Na simulação, nas 100 usinas ativas, a queda saiu das cinco e
     não entrou em nenhuma outra. **Uma regra de "não medi" que olha o estado de agora esquece o passado quando
     o estado muda: o dia tem de levar a própria evidência.**
+
+66. **Passar da instalação não é estar ligada: o vinculador procurava usina para obra na Vistoria.** O aviso das
+    10h40 de 15/12 (*"🔌 5 obras sem usina no monitoramento"*) listou o Wilson Neves (5034) e o Humberto Keller
+    (4970), os dois na Vistoria e Conexão (etapa 7), e a Lívia respondeu no grupo *"E o Wilson ainda não ligou a
+    CPFL"*. Na Vistoria o inversor ainda espera a concessionária. O `solarview-vincular` procurava usina e
+    avisava desde a etapa `solarview_etapa_minima` (7), e o Vitor lembrou a regra: *"ele entra no monitoramento
+    somente após a ativação dele"*. Desde 15/12 (v14), procurar usina e avisar vale só para a obra ativa, a da
+    última etapa da trilha padrão (a 8, a mesma conta da `obra_ativa`). A etapa 7 continua escolhendo as obras de
+    onde sai a frequência das palavras do nome, para a regra do vínculo não mudar para as outras. Simulado em
+    produção: o aviso ficou com as 3 obras ativas (5067, 4875 e 5056). Nenhuma outra função escolhe obra para o
+    monitoramento por "etapa 7 ou mais", e nenhuma usina estava ligada a obra que não está ativa. **Quem diz que a
+    obra está ligada é a `obra_ativa()`, não um número de etapa escrito à mão** (é a armadilha 41 de novo).
 
 ---
 
@@ -5351,10 +5456,29 @@ Conferido no banco em **22/09/2026**.
         foi salva numa aba aberta antes da publicação.
 
       Até as 13h01 de 15/12 ninguém tinha usado: nenhuma mudança de etapa nem envio do painel desde a publicação.
-- [ ] **Mensagens mais curtas e o Wi-Fi no agendamento: esperando as 7 decisões do Vitor** (pedido de 15/12:
+- [ ] **Wi-Fi: ver as primeiras respostas** (15/12; §4, "A rede Wi-Fi da obra"). As 8 obras perguntadas às 17h35 e
+      as agendadas daqui em diante. Conferir em `obra_wifi` e `obra_wifi_hist`:
+      - o que a IA leu (o nome, a situação, o aviso da senha, a explicação);
+      - se alguma resposta ficou sem leitura (a resposta da `wifi-resposta` em `net._http_response`);
+      - se a escada deixou de contar a resposta (`metodo = 'wifi'`);
+      - o que o instalador marcou no «Conectou?».
+
+      A 4950 instala em 17/12, e a véspera dela, às 9h de 16/12, é a primeira com o Wi-Fi.
+- [ ] **Mensagens mais curtas e o Wi-Fi no agendamento: aprovadas em 15/12, metade no ar** (pedido de 15/12:
       *"a maioria das vezes os clientes acabam nem lendo a mensagem ... mensagens mais diretas e mais simples e
       autodidáticas"*, e perguntar no agendamento pelo Wi-Fi, porque nome com caractere especial faz a obra ser
-      remarcada). Proposta em https://claude.ai/artifact/Q26oE7UM8HuF6iUgd6hRjC. Nada foi mudado. Os números
+      remarcada). Proposta em https://claude.ai/artifact/Q26oE7UM8HuF6iUgd6hRjC; Vitor: *"pode fazer todas as
+      recomendações"*. **No ar** (§4, "A rede Wi-Fi da obra"): as regras (1) no agendamento, na remarcação e na
+      véspera; a pergunta do Wi-Fi conferida pela marca (3); a explicação automática (4); o «Conectou o Wi-Fi?» do
+      instalador (5). **Falta**, na ordem aprovada (2):
+      - a mensagem de etapa curta, com a notícia na primeira linha;
+      - os pedidos da conta de 30 e 150 dias e a revisão de 6 meses;
+      - o relatório da instalação, de 11 mensagens para 5;
+      - o número do mês na primeira linha do resumo;
+      - a indicação, que espera a conversa do R$ 300.
+
+      Faltam também a (6), guardar o «lido» da Z-API por 2 semanas e testar a enquete num grupo de teste, e a (7),
+      o Vitor desligar no SolarView a automação de fora dos 6 meses (item acima). Os números da proposta
       (mensagens de 15/10 a 13/12):
       - do contrato à usina ligada, o cliente recebe de 5 a 13 textos e mais 8 fotos, cerca de 3.150 caracteres em 29
         dias (mediana de 8 obras com contrato desde 16/10);
