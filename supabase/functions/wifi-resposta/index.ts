@@ -1,0 +1,315 @@
+// wifi-resposta — lê a resposta do cliente à pergunta do Wi-Fi (15/12)
+//
+// A mensagem do agendamento pergunta o nome da rede Wi-Fi do local ("Responda só o nome"). Quando
+// a cópia dela volta do grupo, o banco abre a pergunta (obra_wifi.pedido_em, gatilho
+// trg_wifi_mensagem). Daí em diante, cada mensagem de texto do cliente nesse grupo chama esta
+// função, até a rede ser conferida, a instalação passar ou o relatório sair.
+//
+// O que ela faz:
+//   1. lê as mensagens do cliente desde a pergunta (wifi_contexto) e pede à IA só o nome da rede
+//      (o mesmo modelo das outras funções do dia a dia, ia_modelo). O nome tem de estar escrito nas
+//      mensagens, letra por letra: a IA não inventa nem corrige. A senha já chega escondida
+//      ("senha: ***", mascara_credencial), e nunca é gravada;
+//   2. grava o nome e a conferência pela marca do inversor (obra_wifi_registrar). Serve: reage ✅ à
+//      mensagem do cliente, e mais nada vai ao grupo. Na marca em que a senha também tem de ser só
+//      letras e números (Growatt, Solis, GoodWe e a marca não lida; Vitor, 15/12: a Growatt não
+//      conectou com símbolo na senha), no lugar do ✅ vai uma vez o aviso da senha, em cima da
+//      mensagem do cliente (wifi_texto_senha; mesma chave da explicação);
+//   3. não serve: a explicação sai sozinha no grupo, em cima da mensagem do cliente (exceção à regra
+//      3.5, decidida pelo Vitor em 15/12; chave wifi_aviso_auto_ativo), e o vendedor (no privado) e a
+//      pós-venda (no grupo do pós-venda, tipo "wifi") são avisados. Com a chave desligada, só a
+//      equipe é avisada, e o aviso diz que a explicação não saiu;
+//   4. o cliente disse que não tem internet no local, ou pediu que a gente ligue: só a equipe;
+//   5. a mensagem tratada (o nome gravado, ou a equipe avisada) que não fala de outro assunto ganha
+//      metodo = 'wifi' (wifi_resposta_tratada), e a escada da Isabela não a conta: sem isso, o vendedor
+//      seria avisado de "cliente esperando" e, à noite, a Isabela diria "amanhã alguém retoma" a quem
+//      só mandou o nome da rede. A que traz outro assunto (outro_assunto, lido pela IA) segue com a escada.
+//
+// Modos: {simular: true} lê e responde o que faria, sem gravar nem mandar nada;
+// {teste: {casos: [{textos: [...], explicacao: bool}]}} só a leitura da IA, sem obra nenhuma;
+// {perguntar: {obras: [ids], enviar: true}} manda a pergunta do nome da rede no grupo de cada obra (o
+// texto do 📣 "Perguntar o nome do Wi-Fi", montado no banco: wifi_texto_pergunta), para as obras
+// agendadas antes de a pergunta existir (Vitor, 15/12). Sem enviar: true, só mostra os textos.
+// Chamada pelo gatilho com o cron_token; verify_jwt false.
+
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { avisarEquipe, semSegredo } from './avisar_equipe.ts';
+
+const SISTEMA = `Você lê as respostas de um cliente da Polaris Energia Solar (interior de São Paulo) no grupo de WhatsApp da obra. A instalação do sistema solar está marcada, e nós perguntamos: «Qual é o nome da rede Wi-Fi da casa? Responda só o nome, do jeito que aparece no celular.» O inversor usa essa rede para mandar a geração.
+
+Responda no formato pedido:
+- nome_da_rede: o nome da rede Wi-Fi exatamente como o cliente escreveu: as mesmas letras, maiúsculas e minúsculas, números, espaços, acentos, símbolos e emojis, sem as aspas e sem palavras como "rede", "wifi", "o nome é" em volta. Se o cliente mandou mais de um nome, o último. Se não há nome de rede, null.
+- Não corrija nem complete o nome. Se não está escrito, é null.
+- "senha: ***" é uma senha escondida: nunca é o nome. Nunca devolva senha.
+- Frases comuns não são nome de rede: "ok", "obrigado", "vou ver com meu filho", "não sei", "pode ser", "quinta de manhã", um horário, uma data, um endereço, um nome de pessoa sozinho respondendo outra coisa.
+- sem_internet: true só se o cliente disser que no local não tem Wi-Fi ou internet.
+- pediu_ligacao: true se o cliente pedir que a gente ligue ou ajude a configurar, ou se responder só "1" depois de pedirmos "responda 1 que a gente liga".
+- confianca: de 0 a 10, a certeza de que nome_da_rede é mesmo o nome da rede Wi-Fi do local.
+- outro_assunto: true se a mensagem MAIS NOVA do cliente traz outra coisa além da rede Wi-Fi e da internet: uma pergunta, um pedido, uma reclamação ou um recado sobre a obra, a instalação, a data, o pagamento ou qualquer outro assunto. Um cumprimento ou um agradecimento junto com o nome não conta: false.
+
+Exemplos:
+«A rede é CLARO_2G1A2B3C» → nome_da_rede "CLARO_2G1A2B3C"
+«VIVOFIBRA-8B21 senha: ***» → "VIVOFIBRA-8B21"
+«Família Ribeiro ❤️» → "Família Ribeiro ❤️"
+«wifi: Casa da Vó 2.4» → "Casa da Vó 2.4"
+«Ok, obrigado» → null
+«Vou ver com meu filho e te falo» → null
+«Lá não tem internet ainda» → null, sem_internet true
+«1» (depois de pedirmos 1 para a gente ligar) → null, pediu_ligacao true
+«Bom dia! CasaSilva2024» → "CasaSilva2024", outro_assunto false
+«CasaSilva2024. A equipe chega que horas?» → "CasaSilva2024", outro_assunto true`;
+
+const ouNulo = (t: string) => ({ anyOf: [{ type: t }, { type: 'null' }] });
+const FORMATO = {
+  type: 'object',
+  properties: {
+    nome_da_rede: ouNulo('string'),
+    sem_internet: { type: 'boolean' },
+    pediu_ligacao: { type: 'boolean' },
+    confianca: { type: 'integer' },
+    outro_assunto: { type: 'boolean' },
+    resumo: { type: 'string' },
+  },
+  required: ['nome_da_rede', 'sem_internet', 'pediu_ligacao', 'confianca', 'outro_assunto', 'resumo'],
+  additionalProperties: false,
+};
+
+// o mesmo pedido das outras funções de IA do dia a dia (11/12): na geração 5, pensando pouco e com
+// o formato fechado
+const MODELO_PADRAO = 'claude-haiku-4-5-20251001';
+const GERACAO5 = /^claude-(haiku|sonnet|opus|fable|mythos)-5/;
+function pedidoIA(base: Record<string, unknown>, modelo: string, esforco = '', formato?: Record<string, unknown>): Record<string, unknown> {
+  const p: Record<string, unknown> = { ...base, model: modelo };
+  if (!GERACAO5.test(modelo)) return p;
+  const oc: Record<string, unknown> = formato ? { format: { type: 'json_schema', schema: formato } } : {};
+  if (esforco === 'sem_pensar' && /^claude-haiku-5/.test(modelo)) {
+    p.thinking = { type: 'disabled' };
+  } else {
+    oc.effort = esforco && esforco !== 'sem_pensar' ? esforco : 'low';
+    p.max_tokens = Math.max(Number(base.max_tokens) || 0, 4000);
+  }
+  if (Object.keys(oc).length) p.output_config = oc;
+  return p;
+}
+
+function json(b: unknown, s = 200) {
+  return new Response(semSegredo(JSON.stringify(b)), { status: s, headers: { 'Content-Type': 'application/json' } });
+}
+const dorme = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const com55 = (t: unknown) => {
+  const d = String(t ?? '').replace(/\D/g, '');
+  if (d.length < 10) return '';
+  return d.length <= 11 && !d.startsWith('55') ? '55' + d : d;
+};
+const hora = (iso: string) => new Date(iso).toLocaleString('pt-BR', {
+  timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
+});
+
+// a conversa que vai para a IA: as mensagens de texto do cliente desde a pergunta
+function conversa(textos: { em?: string; texto: string }[], explicacao: boolean) {
+  return (explicacao
+    ? '(Antes destas mensagens, nós explicamos que o nome que o cliente mandou não serve para o inversor e pedimos o nome da rede nova, ou que responda 1 para a gente ligar.)\n\n'
+    : '')
+    + 'Mensagens do cliente, da mais antiga para a mais nova:\n'
+    + textos.map((m) => `[${m.em ? hora(m.em) : '-'}] ${m.texto}`).join('\n');
+}
+
+async function lerResposta(chave: string, modelo: string, esforco: string, texto: string) {
+  const t0 = Date.now();
+  for (let tentativa = 1; tentativa <= 2; tentativa++) {
+    const r = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-api-key': chave, 'anthropic-version': '2023-06-01' },
+      body: JSON.stringify(pedidoIA({ max_tokens: 300, system: SISTEMA, messages: [{ role: 'user', content: texto }] }, modelo, esforco, FORMATO)),
+    }).catch(() => null);
+    if (r && r.ok) {
+      const d = await r.json();
+      const bruto = (d.content || []).filter((c: any) => c.type === 'text').map((c: any) => c.text).join('');
+      try {
+        return { p: JSON.parse(bruto.replace(/```json|```/g, '').trim()), ms: Date.now() - t0, uso: d.usage || null };
+      } catch (_) {
+        return { erro: 'json invalido', bruto: bruto.slice(0, 200), fim: d.stop_reason || null };
+      }
+    }
+    // o limite da API (429) e a sobrecarga (529) passam; o resto não
+    if (r && r.status !== 429 && r.status !== 529) return { erro: 'ia respondeu ' + r.status };
+    if (tentativa === 1) await dorme(1500);
+  }
+  return { erro: 'ia indisponivel' };
+}
+
+// o nome tem de estar escrito nas mensagens; devolve como o cliente escreveu (maiúsculas, acentos)
+function nomeNasMensagens(nome: string, textos: string) {
+  const n = nome.trim().replace(/^["'«“]+|["'»”]+$/g, '').trim();
+  if (!n) return '';
+  const i = textos.toLowerCase().indexOf(n.toLowerCase());
+  return i < 0 ? '' : textos.slice(i, i + n.length);
+}
+
+Deno.serve(async (req: Request) => {
+  try {
+    const body = await req.json().catch(() => ({}));
+    const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+    const { data: cfg } = await admin.from('config').select('chave, valor').in('chave', [
+      'cron_token', 'anthropic_key', 'ia_modelo', 'ia_esforco', 'wifi_resposta_ativa', 'wifi_aviso_auto_ativo',
+      'posvenda_grupo_id', 'avisos_destino',
+    ]);
+    const C: Record<string, string> = Object.fromEntries((cfg || []).map((x: any) => [x.chave, x.valor ?? '']));
+    if (!C.cron_token || body.token !== C.cron_token) return json({ error: 'Não autorizado.' }, 403);
+    if (!C.anthropic_key) return json({ ok: false, erro: 'sem chave da IA' });
+    const modelo = String(body.modelo || C.ia_modelo || MODELO_PADRAO);
+    const esforco = String(body.esforco ?? C.ia_esforco ?? '');
+
+    const ZI = (Deno.env.get('ZAPI_INSTANCE_ID') || '').trim();
+    const ZT = (Deno.env.get('ZAPI_TOKEN') || Deno.env.get('ZAPI_INSTANCE_TOKEN') || '').trim();
+    const ZC = (Deno.env.get('ZAPI_CLIENT_TOKEN') || '').trim();
+    const zapi = async (rota: string, corpo: Record<string, unknown>) => {
+      if (!ZI || !ZT || !ZC) return { ok: false, erro: 'Z-API não configurada' };
+      try {
+        const r = await fetch(`https://api.z-api.io/instances/${ZI}/token/${ZT}/${rota}`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json', 'Client-Token': ZC }, body: JSON.stringify(corpo),
+        });
+        const j = await r.json().catch(() => ({}));
+        return { ok: r.ok && !!(j?.messageId || j?.zaapId || j?.id || rota === 'send-reaction'), erro: r.ok ? undefined : semSegredo(`${r.status}`) };
+      } catch (e) {
+        return { ok: false, erro: semSegredo(e).slice(0, 120) };
+      }
+    };
+
+    // a pergunta do nome da rede, para as obras agendadas antes de 15/12 (o 📣 do painel, sem a tela).
+    // Cada envio é reservado (envio_grupo_reservar: o mesmo texto não vai duas vezes ao mesmo grupo em
+    // 24 h, e obra cancelada é recusada) e marcado (envio_grupo_concluir). A cópia que volta do grupo
+    // abre a pergunta (trg_wifi_mensagem), como no 📣. Uma por vez, com pausa: sem rajada no número da
+    // Isabela.
+    if (body.perguntar) {
+      const ids = (Array.isArray(body.perguntar.obras) ? body.perguntar.obras : []).slice(0, 20);
+      const enviar = body.perguntar.enviar === true;
+      const out: unknown[] = [];
+      for (const obra of ids) {
+        const { data: t, error: eT } = await admin.rpc('wifi_texto_pergunta', { p_obra: obra });
+        if (eT || !t?.ok) { out.push({ obra, pulou: eT?.message || t?.motivo || 'sem texto' }); continue; }
+        if (!enviar) { out.push({ obra, contrato: t.contrato, texto: t.texto, enviado: false }); continue; }
+        if (out.some((x: any) => x.enviado)) await dorme(4000);
+        const { data: res, error: eRes } = await admin.rpc('envio_grupo_reservar', { p_grupo: t.grupo, p_texto: t.texto });
+        if (res?.bloqueio) { out.push({ obra, contrato: t.contrato, pulou: res.bloqueio }); continue; }
+        if (eRes || !res || res.erro || (!res.id && !res.ja_enviado)) { out.push({ obra, contrato: t.contrato, erro: 'não consegui reservar o envio' }); continue; }
+        if (res.ja_enviado) { out.push({ obra, contrato: t.contrato, pulou: 'a mesma pergunta já foi em ' + (res.quando || 'menos de 24 h') }); continue; }
+        const e = await zapi('send-text', { phone: t.grupo, message: t.texto });
+        await admin.rpc('envio_grupo_concluir', { p_id: res.id, p_ok: e.ok });
+        out.push({ obra, contrato: t.contrato, enviado: e.ok, erro: e.erro });
+      }
+      return json({ ok: true, enviar, obras: out });
+    }
+
+    // só a leitura da IA, sem obra: para testar o pedido com respostas de exemplo
+    if (body.teste) {
+      const casos = Array.isArray(body.teste.casos) ? body.teste.casos.slice(0, 40) : [];
+      const out: unknown[] = [];
+      for (const c of casos) {
+        const textos = (c.textos || []).map((t: string) => ({ texto: String(t) }));
+        const r: any = await lerResposta(C.anthropic_key, modelo, esforco, conversa(textos, !!c.explicacao));
+        const todos = textos.map((t: any) => t.texto).join('\n');
+        out.push({ textos: c.textos, leitura: r.p || r, nome: r.p?.nome_da_rede ? nomeNasMensagens(r.p.nome_da_rede, todos) : '' });
+      }
+      return json({ ok: true, modelo, casos: out });
+    }
+
+    const simular = !!body.simular;
+    const id = Number(body.mensagem_id);
+    if (!id) return json({ ok: false, erro: 'sem mensagem_id' });
+    const { data: ctx, error: eCtx } = await admin.rpc('wifi_contexto', { p_mensagem: id });
+    if (eCtx) return json({ ok: false, erro: 'contexto: ' + eCtx.message });
+    if (!ctx?.aberta) return json({ ok: true, pulou: 'a pergunta do Wi-Fi não está aberta' });
+    if (!ctx.mensagem?.do_cliente) return json({ ok: true, pulou: 'não é mensagem do cliente' });
+    if (C.wifi_resposta_ativa !== '1' && !simular) return json({ ok: true, pulou: 'wifi_resposta_ativa desligada' });
+
+    const msgs: { id: number; em: string; texto: string }[] = (ctx.mensagens || []).filter((m: any) => (m.texto || '').trim());
+    if (!msgs.length) return json({ ok: true, pulou: 'sem texto' });
+    const lido: any = await lerResposta(C.anthropic_key, modelo, esforco, conversa(msgs, !!ctx.cliente_avisado_em));
+    if (!lido.p) return json({ ok: false, erro: lido.erro, bruto: lido.bruto });
+    const p = lido.p;
+    const nome = p.nome_da_rede ? nomeNasMensagens(String(p.nome_da_rede), msgs.map((m) => m.texto).join('\n')) : '';
+    const feito: Record<string, unknown> = { simulado: simular, leitura: p, nome, ms: lido.ms };
+    let tratada = '';
+    if (p.nome_da_rede && !nome) feito.descartado = 'o nome que a IA leu não está escrito nas mensagens';
+
+    // o aviso à equipe: a pós-venda (grupo do pós-venda, tipo wifi) e o vendedor (privado)
+    const avisar = async (tipo: string, trecho?: string) => {
+      const { data: texto } = await admin.rpc('wifi_texto_equipe', { p_obra: ctx.obra_id, p_tipo: tipo, p_trecho: trecho ?? null });
+      if (!texto) return { ok: false, erro: 'sem texto' };
+      if (simular) return { texto, enviado: false };
+      const pos = com55(ctx.posvenda_telefone);
+      const r = await avisarEquipe({ C, tipo: 'wifi', texto, privado: pos });
+      const vend = com55(ctx.vendedor?.telefone);
+      let vendedor: unknown = null;
+      if (vend && vend !== pos) vendedor = await zapi('send-text', { phone: vend, message: texto });
+      await admin.rpc('obra_wifi_evento', { p_obra: ctx.obra_id, p_evento: 'aviso_equipe', p_detalhe: { tipo } });
+      return { texto, posvenda: r, vendedor };
+    };
+
+    if (nome && (p.confianca ?? 0) >= 7) {
+      const { data: r, error: eR } = await admin.rpc('obra_wifi_registrar', {
+        p_obra: ctx.obra_id, p_nome: nome, p_origem: 'cliente', p_mensagem: ctx.mensagem.id, p_simular: simular,
+      });
+      if (eR) return json({ ok: false, erro: 'registrar: ' + eR.message, ...feito });
+      feito.registro = r;
+      if (r?.ok && r.mudou) tratada = 'nome';
+      if (r?.ok && r.mudou && (r.situacao === 'ok' || r.situacao === 'atencao')) {
+        // serve: na marca com a regra da senha, o aviso da senha uma vez (em cima da mensagem do cliente);
+        // senão, um ✅ na mensagem do cliente diz que recebemos, sem mais uma mensagem no grupo
+        const auto = C.wifi_aviso_auto_ativo === '1';
+        let senhaEnviada = false;
+        if (r.texto_senha && auto && !simular && ctx.grupo) {
+          const { data: ev } = await admin.rpc('obra_wifi_evento', { p_obra: ctx.obra_id, p_evento: 'senha', p_mensagem: ctx.mensagem.id });
+          if (ev?.ok && !ev.repetido) {
+            const e = await zapi('send-text', { phone: ctx.grupo, message: r.texto_senha, messageId: ctx.mensagem.zapi || undefined });
+            senhaEnviada = e.ok;
+            if (!e.ok) await admin.rpc('obra_wifi_evento', { p_obra: ctx.obra_id, p_evento: 'senha_falhou', p_mensagem: ctx.mensagem.id, p_detalhe: { erro: e.erro ?? null } });
+          }
+        }
+        if (r.texto_senha) feito.senha = { texto: r.texto_senha, automatica: auto, enviada: senhaEnviada };
+        if (!senhaEnviada && !simular && ctx.mensagem.zapi) {
+          feito.reacao = await zapi('send-reaction', { phone: ctx.grupo, reaction: '✅', messageId: ctx.mensagem.zapi });
+        }
+      }
+      if (r?.ok && r.explicar) {
+        const auto = C.wifi_aviso_auto_ativo === '1';
+        let enviada = false;
+        if (auto && !simular && ctx.grupo && r.texto_cliente) {
+          const e = await zapi('send-text', { phone: ctx.grupo, message: r.texto_cliente, messageId: ctx.mensagem.zapi || undefined });
+          enviada = e.ok;
+          if (enviada) await admin.rpc('obra_wifi_evento', { p_obra: ctx.obra_id, p_evento: 'explicacao', p_mensagem: ctx.mensagem.id });
+        }
+        feito.explicacao = { texto: r.texto_cliente, automatica: auto, enviada };
+        feito.equipe = await avisar('nao_serve');
+      }
+    } else if (p.sem_internet && (p.confianca ?? 0) >= 7) {
+      const trecho = msgs[msgs.length - 1]?.texto || '';
+      if (simular) feito.sem_internet = { equipe: await avisar('sem_internet', trecho) };
+      else {
+        const { data: ev } = await admin.rpc('obra_wifi_evento', { p_obra: ctx.obra_id, p_evento: 'sem_internet', p_mensagem: ctx.mensagem.id });
+        feito.sem_internet = ev?.repetido ? { repetido: true } : { equipe: await avisar('sem_internet', trecho) };
+      }
+      tratada = 'sem_internet';
+    } else if (p.pediu_ligacao && (ctx.cliente_avisado_em || ctx.situacao === 'nao_serve' || ctx.situacao === 'sem_internet')) {
+      if (simular) feito.ligacao = { equipe: await avisar('ligacao') };
+      else {
+        const { data: ev } = await admin.rpc('obra_wifi_evento', { p_obra: ctx.obra_id, p_evento: 'ligacao', p_mensagem: ctx.mensagem.id });
+        feito.ligacao = ev?.repetido ? { repetido: true } : { equipe: await avisar('ligacao') };
+      }
+      tratada = 'ligacao';
+    }
+    // a mensagem tratada sai da escada da Isabela, se não traz outro assunto (na dúvida, fica)
+    if (tratada) {
+      if (p.outro_assunto === false) {
+        const { data: t, error: eT } = await admin.rpc('wifi_resposta_tratada', { p_mensagem: ctx.mensagem.id, p_motivo: tratada, p_simular: simular });
+        feito.escada = eT ? { erro: eT.message } : { fora: !!t?.mudou, motivo: tratada, ...(t || {}) };
+      } else {
+        feito.escada = { fora: false, por_que: 'a mensagem traz outro assunto' };
+      }
+    }
+    return json({ ok: true, ...feito });
+  } catch (err) {
+    return json({ ok: false, erro: 'Erro interno: ' + (err as Error).message });
+  }
+});

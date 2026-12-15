@@ -2584,6 +2584,13 @@ function renderHoje(){
 
   // 4) o mesmo que a Lívia recebe às 8h
   var acomp='';
+  // 15/12: a instalação dos próximos 3 dias com a rede Wi-Fi ainda não conferida (o cliente não mandou o
+  // nome, mandou um que não serve ou disse que não há internet). Não vai lembrete ao cliente: é ligar.
+  (P.wifi||[]).filter(function(w){ return casa(w.cliente, w.contrato); }).forEach(function(w){
+    acomp+=hjLinha('📶', '<b>'+esc(w.cliente||'')+'</b>'+(w.contrato?' #'+esc(w.contrato):'')
+      +' <span>· instalação '+esc(w.quando||'')+' · '+esc(w.frase||'Wi-Fi não conferido')+' · vale ligar antes de a equipe sair</span>',
+      '<a class="stb" href="painel.html" target="_blank" rel="noopener">Painel ›</a>');
+  });
   (P.usinas_paradas||[]).filter(function(u){ return casa(u.cliente, u.contrato); }).forEach(function(u){
     // 11/12: a frase vem do banco (situacao), a mesma do aviso das 8h e da Isabela. Antes a usina sem internet
     // saía "sem gerar há N dias" e a que está no SolarView sem mandar a geração, "nunca gerou".

@@ -69,9 +69,12 @@ async function baixarPortfolio(tk: string) {
   return { lista };
 }
 
+// os acentos soltos depois do NFD (U+0300 a U+036F), montados pelo número: o \u com quatro dígitos vira o
+// próprio caractere no envio pelo MCP, e o código publicado deixa de ser o do repositório (armadilha 64)
+const ACENTOS = new RegExp('[' + String.fromCharCode(0x300) + '-' + String.fromCharCode(0x36f) + ']', 'g');
 function palavras(s: string): string[] {
   return String(s || '').toLowerCase()
-    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .normalize('NFD').replace(ACENTOS, '')
     .replace(/[^a-z0-9 ]/g, ' ').split(/\s+/)
     .filter((w) => w.length > 2 && !['dos','das','ltda','mei','epp','eireli','outro'].includes(w));
 }
@@ -127,6 +130,15 @@ Deno.serve(async (req) => {
     if ((C.solarview_vincular_ativo || '0') !== '1' && !body.forcar) return json({ ok: true, desligado: true });
 
     const etapaMin = parseInt(C.solarview_etapa_minima || '7', 10);
+    // 15/12 (Vitor): a usina entra no monitoramento só depois da ATIVAÇÃO. Na Vistoria (etapa 7) o
+    // inversor ainda espera a concessionária, e o aviso das 10h40 de 15/12 dizia "sem usina no
+    // monitoramento" do Wilson Neves (5034) e do Humberto Keller (4970), os dois na Vistoria. Procurar
+    // usina e avisar, só para a obra ativa: a que chegou à última etapa da trilha padrão (a mesma conta
+    // da obra_ativa: a 8). A solarview_etapa_minima (7) continua escolhendo as obras da conta das
+    // palavras comuns, para a regra do nome não mudar para as outras.
+    const { data: ult } = await admin.from('etapas').select('numero').eq('trilha', 'padrao')
+      .order('numero', { ascending: false }).limit(1);
+    const etapaAtiva = Number((ult as any)?.[0]?.numero) || 8;
     const limiteComum = parseInt(C.vinculo_palavra_comum || '3', 10);
     const minIguais = parseInt(C.vinculo_min_palavras_iguais || '2', 10);
 
@@ -134,7 +146,7 @@ Deno.serve(async (req) => {
     // SOLAR do mesmo cliente. Em 24/09 o 4674 (eletroposto do Bassetto) seria
     // ligado a usina da Rua dos Fundadores, que e outra obra.
     const { data: obras } = await admin.from('obras')
-      .select('id, cliente, contrato, potencia_kwp, cidade, cliente_id, data_conclusao, data_instalacao, etapa_numero, sem_monitoramento')
+      .select('id, cliente, contrato, potencia_kwp, cidade, cliente_id, data_conclusao, data_instalacao, etapa_numero, trilha, sem_monitoramento')
       .gte('etapa_numero', etapaMin)
       .is('cancelada_em', null)   // o status 'Cancelado' não existe (armadilha 40)
       .or('trilha.is.null,trilha.neq.eletroposto');
@@ -151,7 +163,8 @@ Deno.serve(async (req) => {
     // 10/12: obra que não deve ter usina no monitoramento (obras.sem_monitoramento, ex. 4975: expansão
     // de um sistema que a Polaris não instalou) não é procurada nem entra no aviso. Ela continua na
     // conta das palavras comuns acima, para a regra do nome não mudar para as outras obras.
-    const pendentes = (obras as any[]).filter((o) => !jaTem.has(o.id) && !o.sem_monitoramento);
+    const pendentes = (obras as any[]).filter((o) => !jaTem.has(o.id) && !o.sem_monitoramento
+      && (o.trilha || 'padrao') === 'padrao' && Number(o.etapa_numero) >= etapaAtiva);
     if (!pendentes.length) return json({ ok: true, pendentes: 0 });
 
     const tk = await pegarToken(admin, C);
