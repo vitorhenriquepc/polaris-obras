@@ -1,0 +1,23 @@
+-- 2026-12-14_aviso_da_noite_ate_22h.sql
+-- O aviso da noite da Isabela (dia útil, depois das 18h) passa a sair até as 22h. Era até as 21h.
+--
+-- Vitor, 14/12, à pergunta "Quer que eu estenda o aviso da noite das 21h para as 22h, para que quem
+-- escreve até as 21h também receba?": "E hoje a noite tbm". Aplicado às 22h24 de 14/12, valendo já
+-- naquela noite. Às 22h22 ninguém mais esperava resposta: o único cliente que tinha escrito depois das
+-- 18h e seguia sem resposta era o Wilson (5034), avisado às 22h02 (2026-12-14_aviso_de_horario_1h.sql).
+--
+-- Com a espera de 1 h, quem escreve até as 21h de um dia útil recebe o aviso, e o que vence até as 22h sai
+-- na rodada seguinte, até as 22h20 (atendimento_aviso_tolerancia_min). Quem escreve depois das 21h não
+-- recebe à noite: a equipe responde a partir das 8h. O aviso de fim de semana e de feriado continua das
+-- 8h às 20h.
+--
+-- Não passe de 23 sem mudar o código: o aviso que saísse depois da meia-noite diria "amanhã
+-- (quarta-feira)" na madrugada de terça, um dia depois do certo (a quandoNoite conta o próximo dia útil a
+-- partir da hora do envio).
+--
+-- Testado no Node com o index.ts da isabela-atendimento v17 e a janela até as 22h, em 11 cenários
+-- (segunda 18h55, 20h40, 20h50, 20h59, 21h00 e 21h10; sexta 20h55 e 21h05; sábado 18h58 e 19h30) e uma
+-- rodada fora do modo simulado, com o banco, a IA e a Z-API de mentira.
+--
+-- Para voltar: update public.config set valor = '21' where chave = 'atendimento_noite_hora_fim';
+update public.config set valor = '22' where chave = 'atendimento_noite_hora_fim';

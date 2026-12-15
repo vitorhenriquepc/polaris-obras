@@ -1,0 +1,28 @@
+-- 2026-12-15_aviso_de_fim_de_semana_ate_22h.sql
+-- O aviso de horário da Isabela no fim de semana e no feriado passa a sair até as 22h, como o da noite
+-- do dia útil (2026-12-14_aviso_da_noite_ate_22h.sql). Era das 8h às 20h; o começo continua às 8h.
+--
+-- Vitor, 15/12, à pergunta "Quer que eu estenda também o aviso de fim de semana e feriado das 20h para as
+-- 22h?": "Pode se estender sim". Aplicado às 07h52 de 15/12 (terça). O primeiro fim de semana com a regra
+-- é o de 19 e 20/12, e o primeiro feriado, 25/12.
+--
+-- Com a espera de 1 h (atendimento_fds_min), quem escreve no sábado, no domingo ou no feriado até as 21h
+-- recebe o aviso no mesmo dia, e o que vence até as 22h sai na rodada seguinte, até as 22h20
+-- (atendimento_aviso_tolerancia_min). Antes, quem escrevia depois das 19h só recebia às 8h do dia seguinte
+-- se ele também fosse de folga (do sábado para o domingo), e no domingo à noite não recebia nada. Quem
+-- escreve depois das 21h continua assim: no sábado, o aviso sai às 8h do domingo; no domingo e na noite
+-- do feriado que antecede um dia útil, não sai, e a equipe responde a partir das 8h.
+--
+-- O texto do fim de semana diz "na segunda-feira (21/12)" com a data do próximo dia útil (quandoRetorno),
+-- então vale também no domingo à noite. Não passe de 23 sem mudar o código, pelo mesmo motivo do aviso da
+-- noite: o aviso que saísse depois da meia-noite contaria o próximo dia útil a partir da madrugada.
+--
+-- Testado no Node com o index.ts da isabela-atendimento v17 (o que está no ar), em 14 cenários e uma
+-- rodada fora do modo simulado, com o banco, a IA e a Z-API de mentira: sábado 19h30, 20h50, 20h59, 21h00
+-- e 21h30 (este com a rodada das 8h de domingo); domingo 20h30 e 21h10 (com a rodada das 22h15 e a das 8h
+-- de segunda); o feriado de 25/12 às 20h30; a véspera, 24/12, às 20h30 (aviso da noite, "na
+-- segunda-feira (28/12)"); sexta 20h55 e 21h05; sábado já avisado na mesma folga; sábado 07h30. Com a
+-- janela até as 20h, os mesmos cenários dão o resultado de antes.
+--
+-- Para voltar: update public.config set valor = '20' where chave = 'atendimento_fds_hora_fim';
+update public.config set valor = '22' where chave = 'atendimento_fds_hora_fim';

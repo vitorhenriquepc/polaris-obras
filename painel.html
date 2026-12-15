@@ -1619,7 +1619,14 @@ function tarjaTravaK(o){
 function esperaMaterial(o){
   if(!o || !o.entrega_material_em) return false;
   const t=o.trilha||'padrao';
-  return t==='padrao' ? (o.etapa_numero||0)<6 : (t==='eletroposto' ? (o.etapa_numero||0)<4 : false);
+  if(t==='padrao'){
+    if((o.etapa_numero||0)<ETAPA_EXECUCAO) return true;
+    // marcar a data leva a obra para a Execução antes da instalação (15/12): a entrega que
+    // ainda vai acontecer continua no cartão até lá; a que já passou, não (na Execução
+    // ninguém confere mais se chegou)
+    return agendaNaExecucao(o) && o.entrega_material_em>=hojeLocal();
+  }
+  return t==='eletroposto' ? (o.etapa_numero||0)<4 : false;
 }
 function tarjaEntrega(o){
   if(!esperaMaterial(o)) return '';
@@ -1709,6 +1716,7 @@ function ftRemoto(v){
   ftAtualiza();
 }
 function ftAtualiza(){
+  agendaPrevia();   // a trava da compra muda o que a data de instalação faz
   var inv=document.getElementById('f_inv'), dica=document.getElementById('invKw');
   var box=document.getElementById('ftRes'), sum=document.getElementById('ftSum');
   var tr=((document.getElementById('f_trilha')||{}).value)||'padrao';
@@ -2017,6 +2025,87 @@ function getObra(id){ return OBRAS.find(o=>o.id===id) || CANCELADAS.find(o=>o.id
 const ETAPA_VISTORIA = 7;
 const ETAPA_MOSTRA_VISTORIA = ETAPA_VISTORIA - 1;
 
+/* Marcar a data da instalação leva a obra para a Execução, com uma mensagem só ao
+   cliente (Vitor, 15/12: "quando marcasse a data da obra, já avançasse para essa etapa
+   e já mandasse uma mensagem só"). Eram dois movimentos e dois textos longos: a
+   mensagem da etapa ("a instalação ... está em andamento", "Prazo: 1 a 7 dias úteis")
+   e a do agendamento. Desde 15/10, 26 de 36 obras receberam as duas, 14 delas com
+   menos de 10 minutos entre uma e outra (sete em 14/12, das 8h52 às 9h11). Vale para a
+   trilha padrão e para a obra que já existe; a data que já passou continua sendo
+   registro (dataQueJaPassou), e a trava da compra (Fast Track) continua valendo. */
+const ETAPA_EXECUCAO = 6;
+// a Execução com a instalação marcada e por fazer: a mensagem da etapa é a do agendamento
+function agendaNaExecucao(o){
+  return !!o && (o.trilha||'padrao')==='padrao' && o.etapa_numero===ETAPA_EXECUCAO && !o.cancelada_em
+    && !!o.data_instalacao && o.data_instalacao>=hojeLocal() && !o.relatorio_enviado_em;
+}
+function msgAgendaExecucao(o){
+  const primeiro=(o.cliente||'').split(' ')[0];
+  return '📅 *'+primeiro+', sua instalação está agendada!*\n\n'
+    +'Data: *'+periodoBR(o.data_instalacao,o.data_fim)+'*\n'
+    +(o.endereco?'📍 Local: '+o.endereco+'\n':'')
+    +'\n🔨 Com a data marcada, sua obra entrou na etapa *Execução da Obra*. '
+    +'Um dia antes enviamos um lembrete com tudo que precisa ficar liberado no local. 😉\n\n'
+    +'Se essa data não for boa para você, é só nos avisar por aqui.\n\n'
+    +'Acompanhe sua obra em tempo real neste link:\n'+CLIENT_BASE_URL+'?id='+o.slug+'\n\n'
+    +'*Equipe Polaris Energia Solar* ☀️';
+}
+/* Marcar a data leva para a Execução? {leva, trava}. Só a data nova (ou trocada) de hoje
+   em diante, na obra que ainda não chegou à Execução e sem a etapa voltando para trás.
+   trava: o motivo da trava da compra, quando ela segura (sem Fast Track e sem aprovação). */
+function agendaLevaExecucao(oAntes, rec, dtiAntes){
+  const nada={leva:false, trava:null};
+  if(!oAntes || oAntes.cancelada_em || (rec.trilha||'padrao')!=='padrao') return nada;
+  const antes=oAntes.etapa_numero||0, escolhida=parseInt(rec.etapa_numero,10);
+  if(antes>=ETAPA_EXECUCAO || isNaN(escolhida) || escolhida>=ETAPA_EXECUCAO || escolhida<antes) return nada;
+  const dti=rec.data_instalacao||null;
+  if(!dti || dti===(dtiAntes||null) || dti<hojeLocal()) return nada;
+  const trava=bloqueioCompra(oAntes, ETAPA_EXECUCAO, {trilha:rec.trilha, desc:rec.inversor_descricao,
+                             remoto:rec.autoconsumo_remoto, aprovado:rec.projeto_aprovado_em});
+  return trava ? {leva:false, trava:trava} : {leva:true, trava:null};
+}
+// levar para a Execução sem data: com a data no card, a obra vai sozinha e o cliente lê uma mensagem só
+function semDataNaExecucao(o, n){
+  return !!o && (o.trilha||'padrao')==='padrao' && parseInt(n,10)===ETAPA_EXECUCAO
+    && (o.etapa_numero||0)<ETAPA_EXECUCAO && !o.data_instalacao;
+}
+function avisoExecucaoSemData(o){
+  return '📅 '+o.cliente+' ainda não tem data de instalação.\n\n'
+    +'Marque a data no card (📅 Agenda e equipe): a obra vai sozinha para a Execução '
+    +'e o cliente recebe uma mensagem só, com a data.\n\n'
+    +'Levar para a Execução mesmo assim, sem data?';
+}
+function abrirNaDataInstalacao(id){
+  openForm(id);
+  setTimeout(function(){
+    var e=document.getElementById('f_dti'); if(!e) return;
+    var bd=e.closest('details'); if(bd) bd.open=true;
+    e.classList.add('faltando'); if(e.scrollIntoView) e.scrollIntoView({block:'center',behavior:'smooth'}); e.focus();
+  }, 80);
+}
+/* O que acontece ao salvar a data de instalação, dito embaixo do campo (como o aviso da
+   vistoria): a obra vai para a Execução e o cliente recebe uma mensagem só. */
+function agendaPrevia(){
+  const box=document.getElementById('agAcao'); if(!box) return;
+  const o=window._oForm;
+  if(!o || !FORM_ID || o.id!==FORM_ID){ box.innerHTML=''; return; }
+  const v=function(id){ const e=document.getElementById(id); return e ? e.value : undefined; };
+  const rec={ trilha:v('f_trilha')||o.trilha||'padrao', etapa_numero:parseInt(v('f_et'),10),
+    data_instalacao:v('f_dti')||null,
+    inversor_descricao: v('f_inv')===undefined ? o.inversor_descricao : v('f_inv'),
+    autoconsumo_remoto: v('f_remoto')===undefined ? !!o.autoconsumo_remoto : v('f_remoto')==='1',
+    projeto_aprovado_em: v('f_papr')===undefined ? (o.projeto_aprovado_em||null) : (v('f_papr')||null) };
+  const r=agendaLevaExecucao(o, rec, window._dtiAntes||null);
+  const quando=periodoBR(rec.data_instalacao, v('f_dfim')||null);
+  if(r.leva) box.innerHTML='<div class="okAviso" style="color:#F5A623">📣 Ao salvar, a obra vai para <b>Execução da Obra</b> e o cliente recebe <b>uma</b> mensagem'
+    +(o.whatsapp_grupo_id?' no grupo':' (sem grupo: pelo WhatsApp pessoal)')+': '
+    +(window._dtiAntes ? 'a da nova data, '+esc(quando)+'.' : 'a instalação agendada para '+esc(quando)+', com a etapa.')+'</div>';
+  else if(r.trava) box.innerHTML='<div class="okAviso" style="color:#e0a33e">🔒 A obra continua em <b>'
+    +esc(nomeEtapaPadrao(isNaN(rec.etapa_numero)?(o.etapa_numero||0):rec.etapa_numero))+'</b>. '+esc(r.trava)
+    +' O cliente recebe só o aviso da data.</div>';
+  else box.innerHTML='';
+}
+
 /* E antes da Execucao, quando a instalacao ja esta marcada (14/12). Desde 05/11 a
    vistoria e pedida antes da instalacao, as vezes com a obra ainda na Entrega do
    Material: o Wilson Neves (5034) teve o pedido em 11/12, na etapa 5, e a data so
@@ -2093,6 +2182,9 @@ if(blC){
   if(confirm('🔒 '+blC+'\n\nAbrir o card de '+o.cliente+' na data da aprovação?')) abrirNaAprovacao(id);
   return;
 }
+// Execução sem data (15/12): com a data no card, a obra vai sozinha e o cliente lê uma
+// mensagem só. Desistir abre o card na data.
+if(mudou && semDataNaExecucao(o, n) && !confirm(avisoExecucaoSemData(o))){ abrirNaDataInstalacao(id); return; }
 const patch={etapa_numero:n};
 const dConc=dataDeConclusao(n,o); if(dConc) patch.data_conclusao=dConc;
 // Passou da execução sem data de instalação (TANAKA 4745, 16/10: foi da 6 para
@@ -2563,6 +2655,24 @@ if(r.error) toast(r.repetida ? r.error : '⚠️ Não consegui avisar no grupo (
 else toast('✓ Cliente avisado no grupo 📅');
 return r.error ? r : {ok:true};
 }
+/* A data de instalação que levou a obra para a Execução (15/12): o aviso do agendamento
+   e o da etapa numa mensagem só (msgAgendaExecucao). Pergunta antes, como o aviso do
+   agendamento perguntava; sem grupo, abre o WhatsApp pessoal com o texto pronto. */
+async function avisarAgendaExecucao(o){
+  const semGrupo=!o.whatsapp_grupo_id;
+  if(semGrupo && !waPhone(o.telefone)){ toast('ℹ️ Cliente não avisado: esta obra não tem grupo nem telefone'); return {nada:true}; }
+  if(!confirm('Avisar o cliente '+(semGrupo?'no WhatsApp pessoal':'no grupo')+'?\n\n'
+      +'Vai uma mensagem só: a instalação agendada para '+periodoBR(o.data_instalacao,o.data_fim)
+      +', com a obra na etapa Execução da Obra.')) return {nada:true};
+  const msg=buildWA(o);
+  if(semGrupo){ abrirWhatsPessoal(o.telefone, msg); return {ok:true, pessoal:true}; }
+  toast('Avisando o cliente... 📅');
+  const r=await invokeFn('notificar-grupo',{grupo_id:o.whatsapp_grupo_id,message:msg});
+  anotaAviso(r, o, 'etapa');
+  if(r.error) toast(r.repetida ? r.error : '⚠️ Não consegui avisar no grupo ('+r.error+') — use o 📣 para reenviar');
+  else toast('✓ Cliente avisado no grupo: a data e a Execução, numa mensagem só 📅');
+  return r.error ? r : {ok:true};
+}
 /* O selo "Pós-venda · N" (15/10): mensagens da IA esperando aprovação, clientes
    esperando resposta no grupo (a escada da Isabela) e indicações novas — o
    mesmo número da aba Hoje do posvenda.html. Medido em 08–15/10: a Lívia não
@@ -2717,6 +2827,10 @@ return `☀️ *${o.cliente}*, seu sistema solar foi *ativado*! Parabéns! 🚀\
 // (cpfl_texto) e sai por avisarCpfl(), o caminho unico. Ate 30/09 havia aqui
 // uma segunda versao, que escrevia o prazo um dia antes (fmtD lia a data em
 // UTC) e mandava por fora do controle de "ja avisado".
+// A Execução com a instalação marcada e por fazer (15/12): a mensagem da etapa é a do
+// agendamento, com a etapa junto (msgAgendaExecucao). Sem data, ou com ela passada, segue o
+// texto da trilha.
+if(agendaNaExecucao(o)) return msgAgendaExecucao(o);
 let msg=`Olá *${o.cliente}*! 👋\n\n`;
 if(e.mensagem_wa) msg+=e.mensagem_wa+'\n\n';
 msg+=`📍 Etapa atual: *${(e.nome||'').replace('!','')}*`;
@@ -2889,6 +3003,7 @@ if(!id && _tn==='manutencao') return openFormManutencao();
 const o = id ? getObra(id) : {trilha:_tn, etapa_numero:(_tn==='manutencao'?0:1)};
 const novo = !id;
 FORM_ID = id || null;
+window._oForm = null;   // o aviso embaixo da data (agendaPrevia) só olha a obra deste card, gravada no fim
 const ov=document.createElement('div'); ov.className='ov on'; ov.id='ovForm';
 ov.addEventListener('click', function(ev){ if(ev.target===ov) fecharForm(); });
 document.addEventListener('keydown', escFecha);
@@ -2930,7 +3045,7 @@ ${novo?`<button class="act act-gh" style="margin:-4px 0 12px 6px" onclick="fecha
 <div class="fld"><label>Vendedor</label><select id="f_vend">${vendOpts}</select></div>
 <div class="fld"><label>Origem do lead</label><select id="f_org">${origOpts}</select></div>
 </div>
-<div class="fld"><label>Etapa</label><select id="f_et" onchange="ftAtualiza();vistRevela()">${etOpts}</select></div>
+<div class="fld"><label>Etapa</label><select id="f_et" onchange="ftAtualiza();vistRevela();agendaPrevia()">${etOpts}</select></div>
 ${o.trilha==='manutencao'?`
 <div class="grid2">
 <div class="fld"><label>Tipo de manutenção</label><select id="f_tipoman">
@@ -2976,11 +3091,12 @@ ${ehMan?'':`
 <summary>📅 Agenda e equipe ${o.data_instalacao||o.instalador_id||o.entrega_material_em?'<span class="pt"></span>':''}<span class="qt">${ehMan?4:7} campos</span><span class="seta">▶</span></summary>
 <div class="blocoIn">
 <div class="grid2">
-<div class="fld"><label>${o.trilha==='manutencao'?'Início do atendimento 📣':'Data instalação (agenda)'}</label><input id="f_dti" type="date" value="${o.data_instalacao||''}" onchange="calcDias();vistRevela()"></div>
+<div class="fld"><label>${o.trilha==='manutencao'?'Início do atendimento 📣':'Data instalação (agenda)'}</label><input id="f_dti" type="date" value="${o.data_instalacao||''}" onchange="calcDias();vistRevela();agendaPrevia()"></div>
 <div class="fld"><label>Término previsto <span id="difDias" style="color:#8fa6b8;font-weight:600"></span></label>
-<input id="f_dfim" type="date" value="${o.data_fim||''}" onchange="calcDias()">
+<input id="f_dfim" type="date" value="${o.data_fim||''}" onchange="calcDias();agendaPrevia()">
 <div style="font-size:10.5px;color:#8fa6b8;margin-top:4px">Deixe vazio se for de um dia só.</div></div>
 </div>
+${!temVistoria(o)||novo?'':'<div id="agAcao"></div>'}
 <div class="fld"><label>Instalador</label><select id="f_inst">${instOpts}</select></div>
 ${ehMan?'':`
 <div class="grid2">
@@ -3164,6 +3280,21 @@ if(id && _oA){
     return;
   }
 }
+// Execução escolhida aqui sem data de instalação: o mesmo aviso do quadro (15/12). Aqui o
+// campo está na tela -- desistir leva até ele.
+if(id && _oA && semDataNaExecucao(Object.assign({}, _oA, {trilha:rec.trilha, data_instalacao:rec.data_instalacao}), rec.etapa_numero)
+   && !confirm(avisoExecucaoSemData(rec))){
+  const fd=document.getElementById('f_dti');
+  if(fd){ fd.classList.add('faltando'); const bd=fd.closest('details'); if(bd) bd.open=true;
+          if(fd.scrollIntoView) fd.scrollIntoView({block:'center',behavior:'smooth'}); fd.focus(); }
+  return;
+}
+// Data de instalação marcada (hoje ou depois) numa obra antes da Execução: a obra vai para
+// a Execução neste mesmo salvar (15/12), e o cliente recebe uma mensagem só. Sem Fast Track e
+// sem a aprovação do projeto, a trava da compra segura: a data é salva, a obra fica onde está
+// e o cliente recebe só o aviso da data, como antes.
+const execAuto = id ? agendaLevaExecucao(_oA, rec, window._dtiAntes||null) : {leva:false, trava:null};
+if(execAuto.leva) rec.etapa_numero = ETAPA_EXECUCAO;
 // Etapa 7 escolhida aqui sem data da solicitação: a vistoria foi pedida hoje,
 // igual a arrastar no kanban. (O contrario -- data preenchida com a obra antes
 // da 7 -- o banco resolve: o trg_cpfl leva a obra para a 7.)
@@ -3212,7 +3343,7 @@ rec.slug = await slugUnico(slugify(cli));
 if(error){ toast('Erro: '+error.message); document.getElementById('f_save').textContent='Salvar'; return; }
 
 fecharForm();
-toast(id?'Obra salva ✓':'Obra criada ✓');
+toast(id?(execAuto.leva?'Obra salva ✓ e levada para a Execução da Obra':'Obra salva ✓'):'Obra criada ✓');
 const dtiDepois = rec.data_instalacao || null;
 const dtiAntes = window._dtiAntes || null;
 const instDepois = rec.instalador_id || null;
@@ -3229,6 +3360,10 @@ const oAtual = id ? getObra(id) : OBRAS.find(o => o.slug === rec.slug);
 // A etapa que vale e a do banco DEPOIS de salvar: preencher a data da vistoria
 // leva a obra para a 7 pelo trg_cpfl, sem ninguem mexer na etapa.
 const etapaMudou = !!(id && oAtual && window._etapaAntes != null && oAtual.etapa_numero !== window._etapaAntes);
+// A data marcada agora, com a obra na Execução e a instalação por fazer (15/12): UMA
+// mensagem, a do agendamento com a etapa (ou a da nova data, se foi remarcação). Eram duas:
+// a da etapa e a do agendamento.
+const agendaUnica = !!(id && oAtual && etapaMudou && agendaNaExecucao(oAtual) && dtiDepois !== dtiAntes);
 const dataVistMudou = !!(id && (rec.cpfl_solicitado_em||null) !== (CPFL_ANTES||null));
 const ehVistoria = !!(id && oAtual && temVistoria(oAtual) && oAtual.etapa_numero===ETAPA_VISTORIA
                       && oAtual.cpfl_solicitado_em && (dataVistMudou || etapaMudou));
@@ -3241,7 +3376,7 @@ if(ehVistoria){
   // UMA mensagem: a da vistoria, com o prazo. A da etapa 7 seria a mesma noticia.
   await avisarCpfl(id);
 } else {
-  if(etapaMudou){
+  if(etapaMudou && !agendaUnica){
     if(!oAtual.whatsapp_grupo_id){
       toast('Etapa salva, mas o cliente nao foi avisado: esta obra nao tem grupo');
     } else {
@@ -3254,7 +3389,7 @@ if(ehVistoria){
     }
   }
   // relê as obras: o 📣 olha o "avisado" da tela para oferecer este aviso
-  if(vistAntes && await avisarCpfl(id)) await loadObras();
+  if(vistAntes && !agendaUnica && await avisarCpfl(id)) await loadObras();
 }
 
 if(oAtual && dtiDepois){
@@ -3265,14 +3400,20 @@ if(oAtual && dtiDepois){
     // Data que já passou é registro, não agendamento (TANAKA 4745)
     await dataQueJaPassou(oAtual);
   } else if(mudouData){
-    // Data nova ou remarcada → avisa cliente e equipe
-    await avisarAgendamento(oAtual, dtiAntes, dtiDepois);
+    // Data nova ou remarcada → avisa cliente e equipe. A data nova que levou a obra para a
+    // Execução vai numa mensagem só, com a etapa (15/12); a remarcação segue a dela.
+    if(agendaUnica && !dtiAntes) await avisarAgendaExecucao(oAtual);
+    else await avisarAgendamento(oAtual, dtiAntes, dtiDepois);
     await avisarInstalador(oAtual, dtiAntes, dtiDepois);
   } else if(mudouInst && instDepois){
     // Só trocou/definiu a equipe → avisa apenas a equipe nova
     await avisarInstalador(oAtual, null, dtiDepois);
   }
 }
+// a vistoria pedida antes da instalação no mesmo salvar vai depois do agendamento (15/12)
+if(vistAntes && agendaUnica && await avisarCpfl(id)) await loadObras();
+if(execAuto.trava && oAtual)
+  toast('📅 Data salva. A obra continua em '+nomeEtapaPadrao(oAtual.etapa_numero||0)+', sem ir para a Execução. '+execAuto.trava, 9000);
 }
 async function slugUnico(base){
 if(!base) base='cliente';
@@ -3540,12 +3681,15 @@ function opcoesAviso(o){
   if(o.whatsapp_grupo_id){
     if(temVistoria(o) && o.etapa_numero===ETAPA_VISTORIA) L.push({g:'cliente', k:'vistoria', txt:'📣 Aviso da vistoria'});
     else {
-      L.push({g:'cliente', k:'etapa', txt:'📍 Mensagem da etapa: '+(etOf(o).nome||'').replace('!','')});
+      // na Execução com a instalação marcada, a mensagem da etapa é a do agendamento (15/12)
+      L.push({g:'cliente', k:'etapa', txt: agendaNaExecucao(o)
+        ? '📅 Instalação agendada para '+periodoBR(dti,o.data_fim)+' · Execução da Obra'
+        : '📍 Mensagem da etapa: '+(etOf(o).nome||'').replace('!','')});
       // vistoria pedida antes da instalação que o cliente ainda não leu (05/11)
       if(temVistoria(o) && o.cpfl_solicitado_em && !o.cpfl_avisado_em && (o.etapa_numero||0)<ETAPA_VISTORIA)
         L.push({g:'cliente', k:'vistoria', txt:'📋 Vistoria pedida antes da instalação'+(o.cpfl_prazo_em?': até '+fmtD(o.cpfl_prazo_em):'')});
     }
-    if(futura) L.push({g:'cliente', k:'agendamento',
+    if(futura && !agendaNaExecucao(o)) L.push({g:'cliente', k:'agendamento',
       txt:'📅 '+(ehMan?'Atendimento agendado':'Instalação agendada')+' para '+periodoBR(dti,o.data_fim)});
   }
   const cEq=canalEquipe(eq), noZap=(cEq==='privado'?' (no WhatsApp)':'');

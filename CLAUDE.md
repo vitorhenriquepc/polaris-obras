@@ -252,7 +252,11 @@ mesmo dia, sem mensagem (na linha do tempo: *"claude, a pedido do Vitor (05/11)"
   Execução) no card faz o campo aparecer na hora. Nas etapas do começo, nada (o card limpo de
   22/09). A data salva com a instalação marcada deixa a obra na etapa em que está e manda o
   texto da vistoria pedida antes da instalação; o banco, a agenda e o 📣 já aceitavam isso em
-  qualquer etapa antes da Vistoria.
+  qualquer etapa antes da Vistoria. **No ar às 18h09 de 14/12** (#98): o site serviu o painel
+  igual à `main`, byte a byte, com a sintaxe validada no arquivo publicado. Os testes do
+  Chromium (a vistoria, 28 de 28; o geral, 16; a trava, 9; o card, 22; o Fast Track, 34)
+  passaram no arquivo do commit, que é o mesmo publicado, e não foram repetidos contra o site:
+  a sessão trocou de máquina antes da publicação, e os testes ficaram na anterior.
 
 ⚠️ O gatilho e o painel sobem **juntos** (painel primeiro): com o gatilho novo e o
 painel velho, a obra que fica na 6 não recebe aviso nenhum e a tela diz "Obra salva ✓"
@@ -303,6 +307,49 @@ aparecem se alguma obra tiver trava. Nada a ligava ao Fast Track.
 ⚠️ Coluna calculada ainda não existe no `NEW` de um gatilho `BEFORE`: o `trg_trava_compra`
 refaz a conta da descrição. E, se a leitura da descrição mudar, as colunas calculadas das
 obras antigas só se refazem quando a linha for alterada.
+
+### A data de instalação leva a obra para a Execução, com uma mensagem só
+Pedido do Vitor em 15/12 (*"quando a gente já marca a data de instalação da equipe, eu queria que já
+automaticamente já avançasse para a parte de execução de obra ... e já mandasse uma mensagem só"*). Até então
+eram dois movimentos no card e duas mensagens longas ao cliente: a da etapa 6 (*"A instalação dos painéis e
+inversor está em andamento no seu imóvel!"*, *"Prazo: 1 a 7 dias úteis"*) e a do agendamento. Desde 15/10, 26
+de 36 obras receberam as duas; em 14, com menos de 10 minutos entre uma e outra (sete na manhã de 14/12, das
+8h52 às 9h11). Muda só o `painel.html` e o `cliente.html`; o banco não mudou. **Ainda não está no ar:** espera
+o OK do Vitor no texto e vai depois das 18h (§11).
+
+- **Marcar a data de instalação (hoje ou depois) no card de uma obra da trilha padrão que ainda não chegou à
+  Execução** grava a obra na Execução (6) no mesmo salvar (`agendaLevaExecucao`). O cliente recebe **uma**
+  mensagem (`msgAgendaExecucao`): *"📅 Maria, sua instalação está agendada! / Data: 28/12/2026 / 📍 Local: ...
+  / 🔨 Com a data marcada, sua obra entrou na etapa Execução da Obra. Um dia antes enviamos um lembrete com tudo
+  que precisa ficar liberado no local. 😉 / Se essa data não for boa para você, é só nos avisar por aqui. /
+  Acompanhe sua obra em tempo real neste link: ..."*. A tela pergunta antes, como o agendamento perguntava, e
+  sem grupo abre o WhatsApp pessoal com o texto. A equipe recebe o aviso de sempre. Embaixo do campo da data, o
+  card diz o que vai acontecer ao salvar (`agendaPrevia`).
+- **A trava da compra continua valendo:** sem Fast Track e sem a data da aprovação, a data é salva, a obra fica
+  onde está, o cliente recebe o aviso da data de antes e a tela diz por que a obra não foi. É o caso da 4950 em
+  15/12: na Aprovação, sem Fast Track (18 kW), com a instalação marcada para 17/12.
+- **A remarcação** que leva a obra para a Execução manda só a mensagem da nova data. **A data que já passou**
+  continua sendo registro: não leva a obra e não avisa o cliente. **A etapa escolhida para trás** no mesmo salvar
+  não é empurrada para a Execução. **A obra nova** e **a manutenção** ficam como eram.
+- **Na Execução com a instalação marcada e por fazer, a mensagem da etapa é a mensagem única**
+  (`agendaNaExecucao`), por qualquer caminho: arrastar no quadro (ou o "Avançar ▶") uma obra que já tem a data,
+  escolher a Execução no card, o 📣 (um botão, *"📅 Instalação agendada para 28/12/2026 · Execução da Obra"*, no
+  lugar dos dois de antes) e o WhatsApp pessoal. Sem data, ou com ela passada, segue o texto da etapa de sempre.
+- **Levar para a Execução sem data**, no quadro ou no card, pergunta antes: *"... ainda não tem data de
+  instalação. Marque a data no card: a obra vai sozinha para a Execução e o cliente recebe uma mensagem só, com a
+  data. Levar para a Execução mesmo assim, sem data?"*. Desistir abre o card na data.
+- A data e a vistoria no mesmo salvar mandam duas mensagens, nesta ordem: a única e a da vistoria pedida antes da
+  instalação. Antes, a da vistoria saía primeiro.
+- **O 📦 da entrega do material** continua no cartão da Execução enquanto a entrega e a instalação estão por vir;
+  a entrega que já passou não aparece na Execução, como antes.
+- **A página do cliente**, na Execução com a instalação por vir, mostra *"📅 Instalação agendada para 28/12/2026
+  (segunda-feira)"* no lugar do *"Prazo: 1 a 7 dias úteis"*. Com a data passada, o prazo de sempre.
+
+**Testado no Chromium** com o supabase-js de verdade (o arquivo do jsDelivr) e um Supabase de mentira, sem tocar
+em produção: 66 de 66 conferências em 21 cenários (os de cima, a aba velha guardando a mensagem única para o 📣, a
+trava da compra no quadro, o campo da vistoria aparecendo com a data e a página do cliente). Contra o painel de
+antes, 37 de 66: falham só os comportamentos que mudaram, e o cenário da data com a Execução no mesmo salvar
+reproduz as duas mensagens.
 
 ### Obra cancelada: sai de tudo, não se apaga
 Cliente que desistiu **se cancela, não se exclui** (23/10, BARBARA EDEN BINE 4756 —
@@ -499,6 +546,28 @@ geração baixa para cliente cujo problema acabou. Por isso o contexto traz
 quando a IA escreveu — e o card pinta em vermelho quando é `false`. Não
 bloqueia o envio (regra 3.5, quem decide é a pessoa); garante que ela decida
 vendo.
+
+⚠️ **O dia sem internet não entra na conta da queda, nem depois de a usina voltar** (15/12,
+armadilha 65; `migrations/2026-12-15_queda_sem_os_dias_sem_internet.sql`). Às 10h20 de 15/12 a IA
+escreveu aviso de geração baixa para quatro clientes que tinham acabado de voltar da falta de
+internet:
+- Ismael (4336), com 72%;
+- LUZIA (4418), com 48%;
+- ENI (4659), com 48%;
+- Zuleica (4618), com 46%.
+
+A saúde da usina dizia 102%, 96%, 100% e 97%. A `usina_dias` só chamava de "sem medição" o zero de
+depois da última geração, e só enquanto a usina estava sem comunicar: quando ela voltava, os dias sem
+internet viravam dias de sol com 0%. Hoje:
+- o zero de um dia em que o SolarView disse "datalogger" em alguma leitura (`usina_leitura`) é "sem
+  medição" sempre;
+- sem leitura nenhuma no dia, vale a de logo antes ou a de logo depois, como no resumo do mês;
+- o fator da usina contra as vizinhas não conta dia zerado;
+- o zero com o SolarView dizendo "operando" continua contando, porque é usina desligada.
+
+Com a conta certa, os quatro dão 96%, 92%, 96% e 104%. Os avisos saíram da fila como recusados, com o
+número de antes no motivo (*"aviso falso: os dias sem internet contavam como geração zero (dava 72%;
+com a conta certa, 96%)"*), e nada foi ao cliente.
 
 ### Usina sem internet: aviso ao cliente só com 48 h seguidas
 Pedido do Vitor (04/11: "não compensa mandar um alerta" para a usina que cai e
@@ -1503,8 +1572,8 @@ instância POS-VENDA da Z-API) — os clientes já falam com ela pelo nome. Em
 |---|---|
 | 1 h útil sem resposta | aviso no privado do **vendedor** da obra (sem vendedor, vai direto ao pós-venda) |
 | 2 h úteis | aviso ao **pós-venda** (`resp_posvenda`, a Lívia) |
-| mensagem mandada no sábado, domingo ou feriado | passadas 2 h (entre 8h e 20h), a Isabela diz **no grupo** que o atendimento é de segunda a sexta e em que dia alguém retoma |
-| mensagem mandada depois das 18h de um dia útil (desde 10/12) | passadas 2 h (até as 21h), a Isabela diz **no grupo** que alguém retoma no próximo dia útil, a partir das 8h |
+| mensagem mandada no sábado, domingo ou feriado | passada 1 h (entre 8h e 22h; eram 2 h até 14/12, e até as 20h até 15/12), a Isabela diz **no grupo** que o atendimento é de segunda a sexta e em que dia alguém retoma |
+| mensagem mandada depois das 18h de um dia útil (desde 10/12) | passada 1 h (até as 22h; eram 2 h e 21h até 14/12), a Isabela diz **no grupo** que alguém retoma no próximo dia útil, a partir das 8h |
 
 "Hora útil" é segunda a sexta, `atendimento_hora_ini`–`atendimento_hora_fim`
 (8h–18h), fora dos `feriados` — `minutos_uteis(ini, fim)`. Mensagem de sexta
@@ -1537,21 +1606,21 @@ final de semana ... se ninguém responder ele em 2 horas, pode lançar essa mens
 falando que no próximo dia ... a partir do horário das 8 horas"*;
 `migrations/2026-12-10_aviso_da_noite.sql` e `..._liga.sql`, `isabela-atendimento` v10). Ligado às
 20h30 de 10/12.
-- A mensagem mandada **depois das 18h** de um dia útil, 2 h sem resposta (`atendimento_noite_min`),
-  ganha no grupo, **até as 21h** (`atendimento_noite_hora_fim`), o texto fixo
+- A mensagem mandada **depois das 18h** de um dia útil, 2 h sem resposta (`atendimento_noite_min`; 1 h desde 14/12),
+  ganha no grupo, **até as 21h** (`atendimento_noite_hora_fim`; 22h desde 14/12), o texto fixo
   `atendimento_noite_texto`: *"Recebemos sua mensagem! Nosso atendimento é de segunda a sexta, das
   8h às 18h — amanhã (sexta-feira, 11/12), a partir das 8h, alguém da nossa equipe retoma o contato
   com você por aqui."* Na sexta e na véspera de feriado, *"na segunda-feira (15/12)"*. Chave
   própria: `atendimento_noite_ativo`.
-- A de sexta (ou de véspera de feriado) que passa das 21h sem resposta ganha o aviso de fim de semana
-  no dia seguinte, das 8h às 20h. Ela foi mandada fora do expediente, então o aviso não expõe que
+- A de sexta (ou de véspera de feriado) que passa das 21h (22h desde 14/12) sem resposta ganha o aviso de fim de semana
+  no dia seguinte, das 8h às 20h (22h desde 15/12). Ela foi mandada fora do expediente, então o aviso não expõe que
   ninguém respondeu no horário.
 - **Um aviso de horário por folga** em cada grupo. A folga vai das 18h de um dia útil às 8h do
   próximo, e só conta a mensagem mandada dentro dela: a do expediente sem resposta continua com a
   escada. Antes era "um a cada 3 dias".
 - A IA lê a conversa antes, como no fim de semana: "ok", agradecimento e o que já foi respondido não
   ganham aviso. A mensagem que chega depois das 19h, cujas 2 h passam das 21h, não ganha aviso no meio
-  da semana: a equipe responde a partir das 8h.
+  da semana: a equipe responde a partir das 8h (com 1 h, desde 14/12, a que chega depois das 20h).
 
 **Simulado antes de ligar** (o replay, que nunca envia), nas noites de 17 a 21/11, de 03 a 05/12 e de
 08 a 10/12, das 18h às 23h, e no fim de semana de 06 e 07/12: o aviso da noite teria saído **4 vezes**
@@ -1584,6 +1653,49 @@ avisam; com 50 minutos avisa; já avisado não avisa de novo, e 25 h depois avis
 20h00 foi a primeira de verdade da v16: 22 candidatos e nenhum erro. A simulação das 20h02, com a falha
 forçada nos dois grupos com espera aberta (4865 e 5146), devolveu os dois avisos com o texto e *"fora do
 expediente"* (era sábado), e `atendimento_falha_ia` continuou vazia.
+
+**Desde 14/12, 1 hora, e o aviso que vence no fim da janela não se perde** (Vitor: *"a Isabela não está
+falando do horário de funcionamento para os clientes, cliente 5034. Deixei padrão depois do horário de
+funcionamento depois de 1 hora sem mensagem dispara"*; `migrations/2026-12-14_aviso_de_horario_1h.sql`,
+`isabela-atendimento` v17).
+- O Wilson Neves (5034) mandou uma foto às 18h54 de 14/12 e duas perguntas sobre a instalação às 18h55, e
+  seguiu escrevendo até as 21h51. Com a espera de 2 h, o aviso venceu às 20h55. A Isabela confere de 15 em
+  15 minutos e só manda o aviso da noite até as 21h: às 20h45 faltavam 10 minutos, e às 21h00 a janela já
+  tinha fechado. Era assim para todo aviso que vencia nos últimos 15 minutos da janela: das 20h45 às 21h,
+  na noite de dia útil, não saía nunca; das 19h45 às 20h, no fim de semana, saía às 8h do dia seguinte.
+- A espera dos dois avisos de horário (`atendimento_noite_min` e `atendimento_fds_min`) passou de 120 para
+  60 minutos, às 22h02 de 14/12.
+- A janela passou a valer para o vencimento do aviso, não para a hora da rodada: o que vence dentro dela
+  sai na rodada seguinte, até `atendimento_aviso_tolerancia_min` (20) minutos depois do vencimento, mesmo
+  que essa rodada já caia depois do fim da janela. No ar às 22h17 de 14/12. O que vence fora da janela
+  segue como era.
+- **A janela da noite vai até as 22h** desde as 22h24 de 14/12 (era 21h; Vitor, à pergunta de estender das
+  21h para as 22h: *"E hoje a noite tbm"*; `migrations/2026-12-14_aviso_da_noite_ate_22h.sql`). Naquela
+  noite ninguém mais esperava resposta além do Wilson. A do fim de semana e do feriado foi até as 22h em
+  15/12 (abaixo). ⚠️ Não passe de 23 sem mudar o código: o aviso que saísse depois da meia-noite diria *"amanhã
+  (quarta-feira)"* na madrugada de terça, um dia depois do certo.
+- Com 1 h e a janela até as 22h, a mensagem mandada depois das 21h de um dia útil não ganha aviso à noite: a equipe responde a
+  partir das 8h, e o vendedor é avisado depois de 1 h útil, às 9h (a de sexta ganha o aviso de fim de
+  semana às 8h de sábado). No fim de semana e no feriado, desde 15/12, a mandada até as 21h ganha o aviso no
+  mesmo dia; a mandada depois das 21h ganha às 8h do dia seguinte se ele também for de folga (do sábado para
+  o domingo); se o dia seguinte for útil (domingo à noite), não ganha, e a equipe responde a partir das 8h.
+- **A janela do fim de semana e do feriado também vai até as 22h** desde as 07h52 de 15/12 (era 20h; Vitor,
+  à pergunta de estender das 20h para as 22h: *"Pode se estender sim"*;
+  `migrations/2026-12-15_aviso_de_fim_de_semana_ate_22h.sql`). O começo continua às 8h. O texto diz *"na
+  segunda-feira (21/12)"* com a data do próximo dia útil, então vale também no domingo à noite. Antes,
+  quem escrevia no domingo depois das 19h não recebia aviso nenhum. Testado no Node com o `index.ts` da v17
+  em 14 cenários (sábado, domingo, o feriado de 25/12 e a véspera, sexta à noite, já avisado na folga) e
+  uma rodada fora do modo simulado; com a janela até as 20h, os mesmos cenários dão o resultado de antes.
+  O primeiro fim de semana com a regra é o de 19 e 20/12.
+- **Testado** no Node, com o `index.ts` de verdade e o banco, a IA e a Z-API de mentira: 23 cenários de
+  horário (noite de dia útil, sexta, véspera de feriado, sábado, domingo, feriado, já avisado na folga,
+  mensagem do expediente) e uma rodada fora do modo simulado. O código novo manda nos casos da borda
+  (mensagem às 19h50 e às 19h59 com a rodada das 21h00; sábado às 18h58 com a rodada das 20h00), e o de
+  antes reproduz a falha. Depois de publicar, o que foi enviado é igual ao repositório (conferido no
+  registro da sessão), o token errado leva 403 e a rodada simulada das 22h18 leu os 23 grupos sem erro.
+- O aviso do Wilson saiu às 22h02: a janela da noite foi aberta até as 23h só para uma rodada de verdade,
+  que mandou o aviso a ele (era o único cliente nessa situação), e voltou a 21h antes da rodada das 22h15.
+  A cópia voltou do grupo 10 s depois.
 
 ⚠️ **Até 15/10 o que saía pelo número da Isabela não era gravado** — nem as
 automáticas, nem o que alguém **digitava** no WhatsApp dela —, e resposta
@@ -2245,8 +2357,8 @@ Pedidos novos do mesmo dia (Vitor):
 | Função | Para quê |
 |---|---|
 | `usina_estado(usina)` | normal, sem comunicação, parada, recém-ligada… |
-| `usina_dias(usina, dias)` | geração diária com esperado, clima e base usada |
-| `queda_geracao(usina)` | queda contra o padrão da própria usina |
+| `usina_dias(usina, dias)` | geração diária com esperado, clima e base usada. Desde 15/12 o zero de um dia sem internet (o SolarView disse "datalogger" naquele dia) é `sem_medicao`, antes e depois de a usina voltar, e o fator contra as vizinhas não conta dia zerado (armadilha 65) |
+| `queda_geracao(usina)` | queda contra o padrão da própria usina: os últimos 10 dias de sol em 21, sem o dia sem medição |
 | `usina_retorno(usina)` | quanto já se pagou do investimento |
 | `linha_do_tempo(obra)` | história completa da obra |
 | `conferir_saude()` | conferência geral das 7h30 |
@@ -2330,7 +2442,7 @@ Pedidos novos do mesmo dia (Vitor):
 | `usina_quedas(dias)` | as quedas de comunicação de cada usina, montadas das leituras do SolarView: quantas, a mediana até voltar, a mais longa, se está em curso. Não conta a queda que começa num dia de `desliga_dias_semana` (02/12) |
 | `obra_por_fone(fone)` · `contato_privado_registrar(...)` | a obra de quem escreveu no privado da Isabela, pelo telefone (com ou sem o 9) · o número desconhecido que escreveu no privado, um registro por número (02/12) |
 | `atendimento_fatos(obra)` · `atendimento_respostas_parecidas(texto, obra, limite)` | o que a sugestão de resposta pode afirmar (etapa, prazo, datas, relatório, link, usinas) · como a equipe respondeu perguntas parecidas em outros grupos (180 dias). Só service_role (02/12) |
-| `mascarar_credenciais(texto)` | esconde só o valor da senha (e o login da mesma mensagem), sem apagar a conversa; o gatilho `mascara_credencial` usa no insert e no update (02/12). Desde 11/12 pula o que vem entre "senha" e o valor (até 4 palavras: *"do Wi-Fi"*, *"da CPFL"*, *"nova"*, *"padrão"*) e aceita *"é"*, *"era"*, *"fica"*, *"a seguinte"* e *"abaixo"* como separador. Esconde o valor que vem depois de ":" ou "=", o que tem cara de senha (4 letras ou mais, com número, símbolo ou maiúscula no meio) e, no Wi-Fi, o que vem depois de "é" e não é palavra comum ("a mesma", "errada"). O `webhook-whatsapp-v2` e a `isabela-atendimento` têm a mesma regra em JavaScript (`mascara`): mudou uma, mude as três |
+| `mascarar_credenciais(texto)` | esconde só o valor da senha (e o login da mesma mensagem), sem apagar a conversa; o gatilho `mascara_credencial` usa no insert e no update (02/12). Desde 11/12 pula o que vem entre "senha" e o valor (até 4 palavras: *"do Wi-Fi"*, *"da CPFL"*, *"nova"*, *"padrão"*) e aceita *"é"*, *"era"*, *"fica"*, *"a seguinte"* e *"abaixo"* como separador. Esconde o valor que vem depois de ":" ou "=", o que tem cara de senha (4 letras ou mais, com número, símbolo ou maiúscula no meio) e, no Wi-Fi, o que vem depois de "é" e não é palavra comum ("a mesma", "errada"). Desde 15/12 o modem conta como Wi-Fi (*"a senha do modem é X"*), e as palavras de onde a senha fica (*"atrás"*, *"embaixo"*, *"escrita"*, *"colada"*...) contam como palavra comum: *"a senha do wifi fica atrás do roteador"* escondia o "atrás". O `webhook-whatsapp-v2` e a `isabela-atendimento` têm a mesma regra em JavaScript (`mascara`): mudou uma, mude as três |
 | `obra_no_posvenda(obra)` | quem é cliente do pós-venda: chegou na última etapa da trilha, não foi cancelada, não é a obra da visita do plano, e a manutenção só conta se o cliente não tiver outra obra ativa (02/12) |
 | `cliente_da_obra_achar(nome, telefone)` · `obra_cliente_auto()` (gatilho `trg_obra_cliente_auto`) · `clientes_criar_das_obras(simular)` | **toda obra ganha cliente** (02/12): junta a um cadastro que já existe só com o mesmo telefone (`fone_nucleo`) **e** uma palavra do nome em comum (`nomes_tem_palavra_comum`); senão cria com os dados da obra. O gatilho age na obra sem `cliente_id` ao inserir ou salvar e nunca derruba a gravação; a rotina faz as que já existem, uma a uma, e simula por padrão. Só service_role |
 | `aprovacao_grupo_montar(modo, itens)` · `aprovacao_grupo_registrar(tipo, msg, ids, lote, ordem, texto)` | o que postar no grupo do pós-venda para aprovação: `novas` (o horário automático: o que não foi mostrado no grupo em 3 dias), `todas` (o pedido de lista; o que foi mandado há menos de 15 minutos fica com ↑) ou `itens` (a versão nova de um texto ajustado); a lista com o número do dia e uma mensagem por item · guarda o id da Z-API de cada mensagem postada (com o mesmo texto, a anterior não vira "versão antiga"). A `aprovacao_grupo_preparar(itens)` de 07/12 chama a montar. Só service_role (07/12; 09/12) |
@@ -2461,9 +2573,10 @@ Prefira criar parâmetro a chumbar número no código.
 | `atendimento_ativo` · `atendimento_fds_ativo` | **1** · **1** (desde 15/10 17:17) | a escada da Isabela (avisos à equipe) · o aviso de horário no grupo no fim de semana e feriado |
 | `atendimento_vendedor_min` · `atendimento_posvenda_min` | **60 · 120** (desde 15/10; eram 120 · 240) | minutos úteis sem resposta até avisar o vendedor · o pós-venda |
 | `atendimento_hora_ini` · `atendimento_hora_fim` | 8 · 18 | o horário que conta como "hora útil" |
-| `atendimento_fds_min` · `atendimento_fds_hora_ini` · `atendimento_fds_hora_fim` | 120 · 8 · 20 | espera e janela do aviso de fim de semana |
+| `atendimento_fds_min` · `atendimento_fds_hora_ini` · `atendimento_fds_hora_fim` | **60** (desde 14/12; era 120) · 8 · **22** (desde 15/12; era 20) | espera e janela do aviso de fim de semana |
 | `atendimento_fds_texto` | texto fixo | o que a Isabela diz no grupo; `{quando}` vira "na segunda-feira (DD/MM)" |
-| `atendimento_noite_ativo` · `atendimento_noite_min` · `atendimento_noite_hora_fim` | **1** (desde 20h30 de 10/12) · 120 · 21 | o aviso da noite no meio da semana (§4): liga/desliga, os minutos sem resposta e até que hora ele sai |
+| `atendimento_noite_ativo` · `atendimento_noite_min` · `atendimento_noite_hora_fim` | **1** (desde 20h30 de 10/12) · **60** (desde 14/12; era 120) · **22** (desde 14/12; era 21) | o aviso da noite no meio da semana (§4): liga/desliga, os minutos sem resposta e até que hora ele sai |
+| `atendimento_aviso_tolerancia_min` | 20 (desde 14/12) | até quantos minutos depois do vencimento o aviso de horário ainda sai, quando venceu dentro da janela e a rodada seguinte já caiu fora dela (as rodadas são de 15 em 15 minutos; §4, a escada) |
 | `atendimento_noite_texto` | texto fixo | o aviso da noite; `{quando}` vira "amanhã (sexta-feira, 11/12)" ou, na sexta e na véspera de feriado, "na segunda-feira (15/12)" |
 | `atendimento_desde` | 2026-10-15T20:17:01Z | ao ligar, só olha mensagem depois disto |
 | `atendimento_falha_ia_aviso` · `atendimento_falha_ia_min` | **1** (desde 12/12) · 45 | o aviso à pós-venda quando a IA não consegue ler a conversa de um grupo (§4, a escada): liga/desliga (em 0, a falha continua gravada) e os minutos de falha até avisar |
@@ -3735,6 +3848,25 @@ número. Os dois estão calibrados: o `perf_ratio` (0,78) e o `economia_por_kwh`
     (64 KB, copiada em partes): faltou uma linha em branco na emenda de dois trechos. O código funcionava igual.
     A linha saiu do repositório, e a leitura de volta deu igual. **Depois de publicar, compare com o disco o que
     foi de fato enviado (ou o código lido de volta), não o que se pretendia mandar.**
+
+65. **O dia sem internet só era "não medi" enquanto a usina estava sem comunicar.** Às 10h20 de 15/12 a IA
+    escreveu aviso de geração baixa para quatro clientes que tinham voltado da falta de internet. Às 10h35 eles
+    foram para aprovação no grupo do pós-venda:
+    - Ismael (4336), com 72%;
+    - LUZIA (4418), com 48%;
+    - ENI (4659), com 48%;
+    - Zuleica (4618), com 46%.
+
+    O Vitor abriu o SolarView do Ismael e viu a geração normal (18,98 kWh em 14/12), e a saúde da usina dizia
+    102%. A conta da queda (`queda_geracao`, pela `usina_dias`) contava os dias sem internet como dias de sol
+    com 0%. A `usina_dias` marcava `sem_medicao` só no zero de depois da última geração, e só com o status de
+    agora sem comunicar. Quando a usina voltava, o passado virava geração zero: é a armadilha 5 num lugar que
+    só aparece depois da volta. A saúde não errou porque nunca conta dia zerado. Em 14/12 o Vitor já tinha
+    recusado no grupo o aviso do JOSE OLIONI (4599), que era o mesmo caso, perguntando *"como está o tempo lá
+    no local desse cliente?"*. Corrigido em 15/12: o dia vale pelo que o SolarView disse naquele dia
+    (`usina_leitura`), como no resumo do mês. Na simulação, nas 100 usinas ativas, a queda saiu das cinco e
+    não entrou em nenhuma outra. **Uma regra de "não medi" que olha o estado de agora esquece o passado quando
+    o estado muda: o dia tem de levar a própria evidência.**
 
 ---
 
@@ -5083,6 +5215,12 @@ Conferido no banco em **22/09/2026**.
       ela disse que os avisos de 03/11 (LUCINEI, 781) e 05/11 (SOLANGE, 819) estavam "aguardando aprovação".
       Hoje a aprovação `aguardando` só aparece com a mensagem ainda na fila (`pendente`), e a "usina" diz o
       motivo de quem saiu da fila ou foi cancelado.
+- [ ] **Aviso de horário com 1 hora: ver a primeira semana** (14/12; §4, a escada). Conferir em
+      `atendimento_espera` os `fds_avisado_em` de 15 a 21/12: quantos avisos saíram, a que horas (o que vence
+      até as 22h sai até as 22h20) e se algum cliente estranhou. A janela da noite foi até as 22h a pedido do
+      Vitor (14/12): quem escreve depois das 21h de um dia útil não recebe o aviso à noite, só a resposta da
+      equipe a partir das 8h. A do fim de semana e do feriado também foi até as 22h (15/12): conferir em 19 e
+      20/12 os avisos depois das 20h.
 - [ ] **Isabela treinável, fase 1: ver a primeira sexta** (§4, "A Isabela treinável"; no ar em 11/12). Em 18/12, a
       prova das 15h (`isabela_prova_rodada` com motivo `semanal`: quantas passaram, quanto custou, se alguma reprovou
       por defeito da pergunta) e a primeira revisão de verdade às 16h05 (`isabela_revisao`; o resumo e as lições no
@@ -5141,6 +5279,27 @@ Conferido no banco em **22/09/2026**.
       - o `nps-resposta` manda à IA a resposta inteira da pesquisa;
       - o `grupo_posvenda_mensagens.payload` e a `aprovacao_grupo_resposta` guardam o corpo que a Z-API
         mandou, sem máscara. Em 11/12 nenhuma das duas tinha senha.
+
+      **Conferido de novo em 15/12** (o Vitor repetiu o pedido). Desde a correção, 14 mensagens falavam de
+      senha, Wi-Fi ou rede, e nenhuma tinha senha sem máscara. A que parecia (4970, *"Vou ter que mudar a
+      senha ..."*) era *"primeiro"*. Das 15 frases de teste, só *"a senha do modem é ..."* passou, porque a
+      regra não trata "modem" como Wi-Fi (trata wi-fi, wifi, internet, rede e roteador).
+
+      **Corrigido em 15/12** (Vitor: *"Pode fazer suas recomendações"*;
+      `migrations/2026-12-15_senha_do_modem_escondida.sql`). O banco foi às 12h32; o `webhook-whatsapp-v2` v19, às
+      12h39; e a `isabela-atendimento` v18, às 12h43. O que mudou:
+      - o modem entrou na lista do Wi-Fi;
+      - as palavras de onde a senha fica (atrás, embaixo, debaixo, dentro, escrita, anotada, colada, impressa)
+        entraram nas palavras comuns. Antes, *"a senha do wifi fica atrás do roteador"* escondia o "atrás".
+
+      Como foi conferido:
+      - simulado antes de gravar, nenhuma mensagem gravada muda (nenhuma cita a senha do modem);
+      - o banco e as duas funções escondem igual nas 65.824 frases de teste, bloco por bloco;
+      - os testes da escada (24, 12 e 15) e o do webhook passaram;
+      - nas duas funções, o que foi enviado é igual ao repositório, o token errado leva 403, e o modo simulado
+        respondeu normal.
+
+      Fica de fora *"a senha do modem e do wifi é X"*: o "e" é lido como separador, como já era na do Wi-Fi.
 - [ ] **Agente SDR na OpenAI: confirmar onde ele roda** (10/12). A pesquisa de 10/12 achou que a OpenAI
       desligou a Assistants API em 26/08/2026 e o construtor de agentes (Agent Builder) em 30/11/2026.
       A planilha "BASE ATENDIMENTOS IA" foi atualizada em 10/12 às 20h06, então o SDR continua rodando:
@@ -5165,6 +5324,16 @@ Conferido no banco em **22/09/2026**.
       (§4, "Quem recebe o quê"). Numa falha de rede, o erro do `fetch` trazia a URL com o id da instância e o
       token: ia para o `net._http_response` (as chamadas pelo cron) ou, no `notificar-grupo`, para a resposta
       que volta para a tela. Falta ver uma falha de rede de verdade passar limpa.
+- [ ] **A rodada das 10h20 de 16/12, depois da correção da queda** (15/12, armadilha 65). Conferir que não
+      sai aviso de geração baixa para usina que voltou da falta de internet (`regua_contatos`, modelo
+      `geracao_baixa`, criado em 16/12). Quando voltarem, as que estavam sem internet em 15/12 são o teste:
+      JACIR (4143), SANDRA (4739), Patrick (4872), JORGE NAKAZA (4846, desde 14/12) e LUCINEI (4201).
+      Simulada às 12h50 de 15/12 com o código novo, a rodada não escreveria nenhum aviso. O plural *"4 mensagems"*
+      do aviso das 10h20 foi corrigido no `mensagens-usina-auto` v12, às 12h50 de 15/12. Na mesma passada, a
+      cobrança das fotos à equipe (`cobranca-fotos` v7, às 12h51) passou a dizer *"Falta 1 item obrigatório"* e
+      *"Faltam 3 itens obrigatórios"*; antes era *"Faltam 1 item"* e *"3 items"*. Nas duas funções, o que foi
+      enviado é igual ao repositório, e o token errado leva 403. A cobrança das fotos não tem modo simulado: a
+      primeira de verdade é a das 8h de 16/12.
 
 Próximos módulos: garantia e nota fiscal · tela de indicação com o funil novo ·
 comercial (o mapa do Ploomes está a caminho; ver acima).
