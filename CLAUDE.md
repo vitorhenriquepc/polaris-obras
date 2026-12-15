@@ -314,8 +314,11 @@ automaticamente já avançasse para a parte de execução de obra ... e já mand
 eram dois movimentos no card e duas mensagens longas ao cliente: a da etapa 6 (*"A instalação dos painéis e
 inversor está em andamento no seu imóvel!"*, *"Prazo: 1 a 7 dias úteis"*) e a do agendamento. Desde 15/10, 26
 de 36 obras receberam as duas; em 14, com menos de 10 minutos entre uma e outra (sete na manhã de 14/12, das
-8h52 às 9h11). Muda só o `painel.html` e o `cliente.html`; o banco não mudou. **Ainda não está no ar:** espera
-o OK do Vitor no texto e vai depois das 18h (§11).
+8h52 às 9h11). Muda só o `painel.html` e o `cliente.html`; o banco não mudou. **No ar às 12h58 de 15/12** (#99),
+antes das 18h, a pedido do Vitor (*"Pode publicar AGORA"*). O site serviu os dois arquivos iguais à `main`, byte a
+byte, às 12h59, com a sintaxe validada no arquivo publicado e o teste do Chromium repetido contra ele (66 de 66). A
+aba do painel aberta antes disso mostra a faixa vermelha e segura as mensagens até o F5 (armadilha 31), mas grava:
+a data salva nela não leva a obra para a Execução.
 
 - **Marcar a data de instalação (hoje ou depois) no card de uma obra da trilha padrão que ainda não chegou à
   Execução** grava a obra na Execução (6) no mesmo salvar (`agendaLevaExecucao`). O cliente recebe **uma**
@@ -5334,6 +5337,16 @@ Conferido no banco em **22/09/2026**.
       *"Faltam 3 itens obrigatórios"*; antes era *"Faltam 1 item"* e *"3 items"*. Nas duas funções, o que foi
       enviado é igual ao repositório, e o token errado leva 403. A cobrança das fotos não tem modo simulado: a
       primeira de verdade é a das 8h de 16/12.
+- [ ] **A data de instalação leva à Execução: ver a primeira semana** (no ar às 12h58 de 15/12, #99; §4, "A data de
+      instalação leva a obra para a Execução"). Conferir:
+      - pelas cópias que voltam dos grupos (`mensagens_recebidas`, `Sistema/Polaris`, *"sua obra entrou na etapa
+        Execução da Obra"*), quantas obras receberam a mensagem única;
+      - se alguma recebeu no mesmo dia também a da etapa 6 (*"está em andamento no seu imóvel"*) ou o agendamento de
+        antes;
+      - obra da trilha padrão com a data marcada depois das 12h58 que ficou fora da Execução sem a trava da compra:
+        foi salva numa aba aberta antes da publicação.
+
+      Até as 13h01 de 15/12 ninguém tinha usado: nenhuma mudança de etapa nem envio do painel desde a publicação.
 
 Próximos módulos: garantia e nota fiscal · tela de indicação com o funil novo ·
 comercial (o mapa do Ploomes está a caminho; ver acima).
