@@ -25,8 +25,19 @@
 //      seria avisado de "cliente esperando" e, à noite, a Isabela diria "amanhã alguém retoma" a quem
 //      só mandou o nome da rede. A que traz outro assunto (outro_assunto, lido pela IA) segue com a escada.
 //
+//   6. (v4, 15/12 à noite) a leitura em dúvida (um nome escrito pelo cliente, com confiança de 4 a 6) vai
+//      para a equipe conferir (wifi_texto_equipe 'conferir', uma vez por nome), e nada vai ao cliente: quem
+//      confere escreve o nome no card, que diz na hora se serve. Até a v3, abaixo de 7 nada acontecia (a
+//      Zilda, 5160, mandou "Vivo" e "Antonio 206", e ninguém soube). A IA lê a conversa desde a pergunta,
+//      com quem escreveu e o texto entre « e » (wifi_contexto 'conversa', parte 7): a v3 mandava só as
+//      linhas do cliente, e o "Mario" do Mario (5172) foi lido como o cabeçalho. O ✅ e o aviso da senha
+//      vão em cima da mensagem do cliente que tem o nome, e não da última. Dois textos seguidos sem dizer
+//      qual é a rede também ficam em dúvida: o outro pode ser a senha, mandada sem a palavra "senha" (a
+//      Zilda: "Vivo" e, 33 s depois, "Antonio 206").
+//
 // Modos: {simular: true} lê e responde o que faria, sem gravar nem mandar nada;
-// {teste: {casos: [{textos: [...], explicacao: bool}]}} só a leitura da IA, sem obra nenhuma;
+// {teste: {casos: [{textos: [...], explicacao: bool}]}} só a leitura da IA, sem obra nenhuma (ou
+// {conversa: [{quem: 'polaris' | 'equipe' | 'cliente', texto}]} no lugar de textos);
 // {perguntar: {obras: [ids], enviar: true}} manda a pergunta do nome da rede no grupo de cada obra (o
 // texto do 📣 "Perguntar o nome do Wi-Fi", montado no banco: wifi_texto_pergunta), para as obras
 // agendadas antes de a pergunta existir (Vitor, 15/12). Sem enviar: true, só mostra os textos.
@@ -35,23 +46,33 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { avisarEquipe, semSegredo } from './avisar_equipe.ts';
 
-const SISTEMA = `Você lê as respostas de um cliente da Polaris Energia Solar (interior de São Paulo) no grupo de WhatsApp da obra. A instalação do sistema solar está marcada, e nós perguntamos: «Qual é o nome da rede Wi-Fi da casa? Responda só o nome, do jeito que aparece no celular.» O inversor usa essa rede para mandar a geração.
+const SISTEMA = `Você lê a conversa no grupo de WhatsApp de uma obra da Polaris Energia Solar (interior de São Paulo). A instalação do sistema solar está marcada, e nós perguntamos ao cliente: «Qual é o nome da rede Wi-Fi da casa? Responda só o nome, do jeito que aparece no celular.» O inversor usa essa rede para mandar a geração.
+
+A conversa vem uma mensagem por linha, da mais antiga para a mais nova, com a hora, quem escreveu e o texto entre « e »:
+- Polaris (mensagem automática): o que nós mandamos, como a pergunta ou a explicação de que o nome não serve;
+- Equipe: alguém da Polaris escrevendo no grupo;
+- Cliente: o cliente.
+Só o que o Cliente escreveu responde à pergunta. As outras mensagens servem para entender a que ele respondeu.
 
 Responda no formato pedido:
-- nome_da_rede: o nome da rede Wi-Fi exatamente como o cliente escreveu: as mesmas letras, maiúsculas e minúsculas, números, espaços, acentos, símbolos e emojis, sem as aspas e sem palavras como "rede", "wifi", "o nome é" em volta. Se o cliente mandou mais de um nome, o último. Se não há nome de rede, null.
-- Não corrija nem complete o nome. Se não está escrito, é null.
+- nome_da_rede: o nome da rede Wi-Fi exatamente como o cliente escreveu: as mesmas letras, maiúsculas e minúsculas, números, espaços, acentos, símbolos e emojis, sem as aspas e sem palavras como "rede", "wifi", "o nome é" em volta. Se o cliente mandou mais de um nome, o último que ele deu como o da rede. Se não há nome de rede, null.
+- Não corrija nem complete o nome. Se não está escrito numa mensagem do Cliente, é null.
+- Muita gente dá à rede o próprio nome, o da família, da casa, da rua ou do apartamento ("Joana", "Familia Souza", "Casa 12", "Apto 31"). Um nome assim, mandado em resposta à nossa pergunta, é o nome da rede. Se depois o cliente confirma ("esse é o nome do Wi-Fi", "é esse aí"), vale o nome que ele mandou antes.
 - "senha: ***" é uma senha escondida: nunca é o nome. Nunca devolva senha.
-- Frases comuns não são nome de rede: "ok", "obrigado", "vou ver com meu filho", "não sei", "pode ser", "quinta de manhã", um horário, uma data, um endereço, um nome de pessoa sozinho respondendo outra coisa.
+- Frases comuns não são nome de rede: "ok", "obrigado", "vou ver com meu filho", "não sei", "pode ser", "quinta de manhã", um horário, uma data, um endereço, ou um nome que responde a outra pergunta (da Equipe, por exemplo "quem vai estar em casa?").
 - sem_internet: true só se o cliente disser que no local não tem Wi-Fi ou internet.
 - pediu_ligacao: true se o cliente pedir que a gente ligue ou ajude a configurar, ou se responder só "1" depois de pedirmos "responda 1 que a gente liga".
-- confianca: de 0 a 10, a certeza de que nome_da_rede é mesmo o nome da rede Wi-Fi do local.
-- outro_assunto: true se a mensagem MAIS NOVA do cliente traz outra coisa além da rede Wi-Fi e da internet: uma pergunta, um pedido, uma reclamação ou um recado sobre a obra, a instalação, a data, o pagamento ou qualquer outro assunto. Um cumprimento ou um agradecimento junto com o nome não conta: false.
+- confianca: de 0 a 10, a certeza de que nome_da_rede é mesmo o nome da rede Wi-Fi do local. De 8 a 10: o cliente respondeu à pergunta com um nome. De 4 a 6: pode ser o nome da rede, mas há dúvida, como só o nome da operadora ("Vivo", "Claro", "Tim", "Oi", "Net"), que costuma ser a empresa e não a rede; dois textos seguidos sem dizer qual é o nome da rede (o outro pode ser a senha, que às vezes o cliente manda sem escrever "senha"); ou um nome que pode estar respondendo a outra coisa. De 0 a 3: não há nome de rede.
+- outro_assunto: true se a mensagem MAIS NOVA do cliente traz outra coisa além da rede Wi-Fi e da internet: uma pergunta, um pedido, uma reclamação ou um recado sobre a obra, a instalação, a data, o pagamento ou qualquer outro assunto. Um cumprimento, um agradecimento ou um "ok" junto com o nome não conta: false.
 
-Exemplos:
-«A rede é CLARO_2G1A2B3C» → nome_da_rede "CLARO_2G1A2B3C"
+Exemplos (só as mensagens do Cliente):
+«A rede é CLARO_2G1A2B3C» → nome_da_rede "CLARO_2G1A2B3C", confianca 9
 «VIVOFIBRA-8B21 senha: ***» → "VIVOFIBRA-8B21"
 «Família Ribeiro ❤️» → "Família Ribeiro ❤️"
 «wifi: Casa da Vó 2.4» → "Casa da Vó 2.4"
+«Joana» e, depois, «Esse é o nome do Wi-Fi» → "Joana", confianca 9
+«Claro» → "Claro", confianca 5 (pode ser só a operadora)
+«Claro» e, logo depois, «Joana 12» → "Joana 12", confianca 5 (um dos dois pode ser a senha)
 «Ok, obrigado» → null
 «Vou ver com meu filho e te falo» → null
 «Lá não tem internet ainda» → null, sem_internet true
@@ -105,13 +126,18 @@ const hora = (iso: string) => new Date(iso).toLocaleString('pt-BR', {
   timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
 });
 
-// a conversa que vai para a IA: as mensagens de texto do cliente desde a pergunta
-function conversa(textos: { em?: string; texto: string }[], explicacao: boolean) {
-  return (explicacao
+// a conversa que vai para a IA (v4): desde a pergunta, com quem escreveu e o texto entre « e », para o
+// nome da rede não se confundir com quem mandou (o "Mario" do Mario foi lido como o cabeçalho pela v3).
+// Sem a conversa (o modo de teste com textos soltos), só as mensagens do cliente.
+type Linha = { em?: string; quem?: string; texto: string };
+const QUEM: Record<string, string> = { polaris: 'Polaris (mensagem automática)', equipe: 'Equipe', cliente: 'Cliente' };
+function conversa(itens: Linha[], explicacao: boolean) {
+  const temNossa = itens.some((m) => m.quem === 'polaris');
+  return (explicacao && !temNossa
     ? '(Antes destas mensagens, nós explicamos que o nome que o cliente mandou não serve para o inversor e pedimos o nome da rede nova, ou que responda 1 para a gente ligar.)\n\n'
     : '')
-    + 'Mensagens do cliente, da mais antiga para a mais nova:\n'
-    + textos.map((m) => `[${m.em ? hora(m.em) : '-'}] ${m.texto}`).join('\n');
+    + 'A conversa no grupo, da mensagem mais antiga para a mais nova:\n'
+    + itens.map((m) => `[${m.em ? hora(m.em) : '-'}] ${QUEM[m.quem || 'cliente'] || 'Cliente'}: «${String(m.texto ?? '').trim()}»`).join('\n');
 }
 
 async function lerResposta(chave: string, modelo: string, esforco: string, texto: string) {
@@ -206,10 +232,13 @@ Deno.serve(async (req: Request) => {
       const casos = Array.isArray(body.teste.casos) ? body.teste.casos.slice(0, 40) : [];
       const out: unknown[] = [];
       for (const c of casos) {
-        const textos = (c.textos || []).map((t: string) => ({ texto: String(t) }));
-        const r: any = await lerResposta(C.anthropic_key, modelo, esforco, conversa(textos, !!c.explicacao));
-        const todos = textos.map((t: any) => t.texto).join('\n');
-        out.push({ textos: c.textos, leitura: r.p || r, nome: r.p?.nome_da_rede ? nomeNasMensagens(r.p.nome_da_rede, todos) : '' });
+        const itens: Linha[] = Array.isArray(c.conversa)
+          ? c.conversa.map((m: any) => ({ quem: String(m.quem || 'cliente'), texto: String(m.texto ?? '') }))
+          : (c.textos || []).map((t: string) => ({ quem: 'cliente', texto: String(t) }));
+        const r: any = await lerResposta(C.anthropic_key, modelo, esforco, conversa(itens, !!c.explicacao));
+        // o nome só vale se estiver escrito numa mensagem do cliente
+        const todos = itens.filter((m) => m.quem === 'cliente').map((m) => m.texto).join('\n');
+        out.push({ conversa: itens, leitura: r.p || r, nome: r.p?.nome_da_rede ? nomeNasMensagens(r.p.nome_da_rede, todos) : '' });
       }
       return json({ ok: true, modelo, casos: out });
     }
@@ -223,13 +252,22 @@ Deno.serve(async (req: Request) => {
     if (!ctx.mensagem?.do_cliente) return json({ ok: true, pulou: 'não é mensagem do cliente' });
     if (C.wifi_resposta_ativa !== '1' && !simular) return json({ ok: true, pulou: 'wifi_resposta_ativa desligada' });
 
-    const msgs: { id: number; em: string; texto: string }[] = (ctx.mensagens || []).filter((m: any) => (m.texto || '').trim());
+    const msgs: { id: number; em: string; texto: string; zapi?: string }[] = (ctx.mensagens || []).filter((m: any) => (m.texto || '').trim());
     if (!msgs.length) return json({ ok: true, pulou: 'sem texto' });
-    const lido: any = await lerResposta(C.anthropic_key, modelo, esforco, conversa(msgs, !!ctx.cliente_avisado_em));
+    // a conversa desde a pergunta (parte 7); sem ela, as mensagens do cliente, como na v3
+    const itens: Linha[] = Array.isArray(ctx.conversa) && ctx.conversa.length
+      ? ctx.conversa.map((m: any) => ({ em: m.em, quem: m.quem, texto: String(m.texto ?? '') }))
+      : msgs.map((m) => ({ em: m.em, quem: 'cliente', texto: m.texto }));
+    const lido: any = await lerResposta(C.anthropic_key, modelo, esforco, conversa(itens, !!ctx.cliente_avisado_em));
     if (!lido.p) return json({ ok: false, erro: lido.erro, bruto: lido.bruto });
     const p = lido.p;
     const nome = p.nome_da_rede ? nomeNasMensagens(String(p.nome_da_rede), msgs.map((m) => m.texto).join('\n')) : '';
+    // a mensagem do cliente que tem o nome (a mais nova com ele): é nela que vão o ✅, o aviso da senha e
+    // a explicação. O cliente pode ter mandado o nome e, depois, "esse é o nome do Wi-Fi"
+    const comNome = nome ? [...msgs].reverse().find((m) => m.texto.toLowerCase().includes(nome.toLowerCase())) : undefined;
+    const alvo = { id: comNome?.id || ctx.mensagem.id, zapi: comNome?.zapi || ctx.mensagem.zapi || undefined };
     const feito: Record<string, unknown> = { simulado: simular, leitura: p, nome, ms: lido.ms };
+    if (nome && alvo.id !== ctx.mensagem.id) feito.mensagem_com_o_nome = alvo.id;
     let tratada = '';
     if (p.nome_da_rede && !nome) feito.descartado = 'o nome que a IA leu não está escrito nas mensagens';
 
@@ -249,7 +287,7 @@ Deno.serve(async (req: Request) => {
 
     if (nome && (p.confianca ?? 0) >= 7) {
       const { data: r, error: eR } = await admin.rpc('obra_wifi_registrar', {
-        p_obra: ctx.obra_id, p_nome: nome, p_origem: 'cliente', p_mensagem: ctx.mensagem.id, p_simular: simular,
+        p_obra: ctx.obra_id, p_nome: nome, p_origem: 'cliente', p_mensagem: alvo.id, p_simular: simular,
       });
       if (eR) return json({ ok: false, erro: 'registrar: ' + eR.message, ...feito });
       feito.registro = r;
@@ -260,25 +298,25 @@ Deno.serve(async (req: Request) => {
         const auto = C.wifi_aviso_auto_ativo === '1';
         let senhaEnviada = false;
         if (r.texto_senha && auto && !simular && ctx.grupo) {
-          const { data: ev } = await admin.rpc('obra_wifi_evento', { p_obra: ctx.obra_id, p_evento: 'senha', p_mensagem: ctx.mensagem.id });
+          const { data: ev } = await admin.rpc('obra_wifi_evento', { p_obra: ctx.obra_id, p_evento: 'senha', p_mensagem: alvo.id });
           if (ev?.ok && !ev.repetido) {
-            const e = await zapi('send-text', { phone: ctx.grupo, message: r.texto_senha, messageId: ctx.mensagem.zapi || undefined });
+            const e = await zapi('send-text', { phone: ctx.grupo, message: r.texto_senha, messageId: alvo.zapi });
             senhaEnviada = e.ok;
-            if (!e.ok) await admin.rpc('obra_wifi_evento', { p_obra: ctx.obra_id, p_evento: 'senha_falhou', p_mensagem: ctx.mensagem.id, p_detalhe: { erro: e.erro ?? null } });
+            if (!e.ok) await admin.rpc('obra_wifi_evento', { p_obra: ctx.obra_id, p_evento: 'senha_falhou', p_mensagem: alvo.id, p_detalhe: { erro: e.erro ?? null } });
           }
         }
         if (r.texto_senha) feito.senha = { texto: r.texto_senha, automatica: auto, enviada: senhaEnviada };
-        if (!senhaEnviada && !simular && ctx.mensagem.zapi) {
-          feito.reacao = await zapi('send-reaction', { phone: ctx.grupo, reaction: '✅', messageId: ctx.mensagem.zapi });
+        if (!senhaEnviada && !simular && alvo.zapi) {
+          feito.reacao = await zapi('send-reaction', { phone: ctx.grupo, reaction: '✅', messageId: alvo.zapi });
         }
       }
       if (r?.ok && r.explicar) {
         const auto = C.wifi_aviso_auto_ativo === '1';
         let enviada = false;
         if (auto && !simular && ctx.grupo && r.texto_cliente) {
-          const e = await zapi('send-text', { phone: ctx.grupo, message: r.texto_cliente, messageId: ctx.mensagem.zapi || undefined });
+          const e = await zapi('send-text', { phone: ctx.grupo, message: r.texto_cliente, messageId: alvo.zapi });
           enviada = e.ok;
-          if (enviada) await admin.rpc('obra_wifi_evento', { p_obra: ctx.obra_id, p_evento: 'explicacao', p_mensagem: ctx.mensagem.id });
+          if (enviada) await admin.rpc('obra_wifi_evento', { p_obra: ctx.obra_id, p_evento: 'explicacao', p_mensagem: alvo.id });
         }
         feito.explicacao = { texto: r.texto_cliente, automatica: auto, enviada };
         feito.equipe = await avisar('nao_serve');
@@ -298,6 +336,21 @@ Deno.serve(async (req: Request) => {
         feito.ligacao = ev?.repetido ? { repetido: true } : { equipe: await avisar('ligacao') };
       }
       tratada = 'ligacao';
+    } else if (nome && (p.confianca ?? 0) >= 4) {
+      // v4: em dúvida, a equipe confere, uma vez por nome, e nada vai ao cliente. Quem confere escreve o
+      // nome no card, que diz na hora se serve
+      let foi = simular;
+      if (simular) feito.conferir = { equipe: await avisar('conferir', nome) };
+      else {
+        const { data: ev } = await admin.rpc('obra_wifi_evento', {
+          p_obra: ctx.obra_id, p_evento: 'conferir', p_mensagem: alvo.id, p_detalhe: { candidato: nome, confianca: p.confianca ?? null },
+        });
+        if (ev?.repetido) { feito.conferir = { repetido: true }; foi = true; }
+        else if (ev?.ok) { feito.conferir = { equipe: await avisar('conferir', nome) }; foi = true; }
+        else feito.conferir = { erro: ev?.erro || 'não consegui registrar' };
+      }
+      // a equipe sabe: a mensagem sai da escada (se não traz outro assunto)
+      if (foi) tratada = 'conferir';
     }
     // a mensagem tratada sai da escada da Isabela, se não traz outro assunto (na dúvida, fica)
     if (tratada) {
