@@ -1508,7 +1508,7 @@ instância POS-VENDA da Z-API) — os clientes já falam com ela pelo nome. Em
 | 1 h útil sem resposta | aviso no privado do **vendedor** da obra (sem vendedor, vai direto ao pós-venda) |
 | 2 h úteis | aviso ao **pós-venda** (`resp_posvenda`, a Lívia) |
 | mensagem mandada no sábado, domingo ou feriado | passada 1 h (entre 8h e 20h; eram 2 h até 14/12), a Isabela diz **no grupo** que o atendimento é de segunda a sexta e em que dia alguém retoma |
-| mensagem mandada depois das 18h de um dia útil (desde 10/12) | passada 1 h (até as 21h; eram 2 h até 14/12), a Isabela diz **no grupo** que alguém retoma no próximo dia útil, a partir das 8h |
+| mensagem mandada depois das 18h de um dia útil (desde 10/12) | passada 1 h (até as 22h; eram 2 h e 21h até 14/12), a Isabela diz **no grupo** que alguém retoma no próximo dia útil, a partir das 8h |
 
 "Hora útil" é segunda a sexta, `atendimento_hora_ini`–`atendimento_hora_fim`
 (8h–18h), fora dos `feriados` — `minutos_uteis(ini, fim)`. Mensagem de sexta
@@ -1542,12 +1542,12 @@ falando que no próximo dia ... a partir do horário das 8 horas"*;
 `migrations/2026-12-10_aviso_da_noite.sql` e `..._liga.sql`, `isabela-atendimento` v10). Ligado às
 20h30 de 10/12.
 - A mensagem mandada **depois das 18h** de um dia útil, 2 h sem resposta (`atendimento_noite_min`; 1 h desde 14/12),
-  ganha no grupo, **até as 21h** (`atendimento_noite_hora_fim`), o texto fixo
+  ganha no grupo, **até as 21h** (`atendimento_noite_hora_fim`; 22h desde 14/12), o texto fixo
   `atendimento_noite_texto`: *"Recebemos sua mensagem! Nosso atendimento é de segunda a sexta, das
   8h às 18h — amanhã (sexta-feira, 11/12), a partir das 8h, alguém da nossa equipe retoma o contato
   com você por aqui."* Na sexta e na véspera de feriado, *"na segunda-feira (15/12)"*. Chave
   própria: `atendimento_noite_ativo`.
-- A de sexta (ou de véspera de feriado) que passa das 21h sem resposta ganha o aviso de fim de semana
+- A de sexta (ou de véspera de feriado) que passa das 21h (22h desde 14/12) sem resposta ganha o aviso de fim de semana
   no dia seguinte, das 8h às 20h. Ela foi mandada fora do expediente, então o aviso não expõe que
   ninguém respondeu no horário.
 - **Um aviso de horário por folga** em cada grupo. A folga vai das 18h de um dia útil às 8h do
@@ -1602,9 +1602,14 @@ funcionamento depois de 1 hora sem mensagem dispara"*; `migrations/2026-12-14_av
   60 minutos, às 22h02 de 14/12.
 - A janela passou a valer para o vencimento do aviso, não para a hora da rodada: o que vence dentro dela
   sai na rodada seguinte, até `atendimento_aviso_tolerancia_min` (20) minutos depois do vencimento, mesmo
-  que essa rodada já caia depois das 21h (ou das 20h no fim de semana). No ar às 22h17 de 14/12. As
-  janelas não mudaram, e o que vence fora delas segue como era.
-- Com 1 h, a mensagem mandada depois das 20h de um dia útil não ganha aviso à noite: a equipe responde a
+  que essa rodada já caia depois do fim da janela. No ar às 22h17 de 14/12. O que vence fora da janela
+  segue como era.
+- **A janela da noite vai até as 22h** desde as 22h24 de 14/12 (era 21h; Vitor, à pergunta de estender das
+  21h para as 22h: *"E hoje a noite tbm"*; `migrations/2026-12-14_aviso_da_noite_ate_22h.sql`). Naquela
+  noite ninguém mais esperava resposta além do Wilson. A do fim de semana e do feriado continua das 8h às
+  20h. ⚠️ Não passe de 23 sem mudar o código: o aviso que saísse depois da meia-noite diria *"amanhã
+  (quarta-feira)"* na madrugada de terça, um dia depois do certo.
+- Com 1 h e a janela até as 22h, a mensagem mandada depois das 21h de um dia útil não ganha aviso à noite: a equipe responde a
   partir das 8h, e o vendedor é avisado depois de 1 h útil, às 9h (a de sexta ganha o aviso de fim de
   semana às 8h de sábado). No fim de semana e no feriado, a mandada depois das 19h ganha o aviso às 8h do
   dia seguinte se ele também for de folga (do sábado para o domingo); se o dia seguinte for útil (domingo à
@@ -2497,7 +2502,7 @@ Prefira criar parâmetro a chumbar número no código.
 | `atendimento_hora_ini` · `atendimento_hora_fim` | 8 · 18 | o horário que conta como "hora útil" |
 | `atendimento_fds_min` · `atendimento_fds_hora_ini` · `atendimento_fds_hora_fim` | **60** (desde 14/12; era 120) · 8 · 20 | espera e janela do aviso de fim de semana |
 | `atendimento_fds_texto` | texto fixo | o que a Isabela diz no grupo; `{quando}` vira "na segunda-feira (DD/MM)" |
-| `atendimento_noite_ativo` · `atendimento_noite_min` · `atendimento_noite_hora_fim` | **1** (desde 20h30 de 10/12) · **60** (desde 14/12; era 120) · 21 | o aviso da noite no meio da semana (§4): liga/desliga, os minutos sem resposta e até que hora ele sai |
+| `atendimento_noite_ativo` · `atendimento_noite_min` · `atendimento_noite_hora_fim` | **1** (desde 20h30 de 10/12) · **60** (desde 14/12; era 120) · **22** (desde 14/12; era 21) | o aviso da noite no meio da semana (§4): liga/desliga, os minutos sem resposta e até que hora ele sai |
 | `atendimento_aviso_tolerancia_min` | 20 (desde 14/12) | até quantos minutos depois do vencimento o aviso de horário ainda sai, quando venceu dentro da janela e a rodada seguinte já caiu fora dela (as rodadas são de 15 em 15 minutos; §4, a escada) |
 | `atendimento_noite_texto` | texto fixo | o aviso da noite; `{quando}` vira "amanhã (sexta-feira, 11/12)" ou, na sexta e na véspera de feriado, "na segunda-feira (15/12)" |
 | `atendimento_desde` | 2026-10-15T20:17:01Z | ao ligar, só olha mensagem depois disto |
@@ -5120,9 +5125,9 @@ Conferido no banco em **22/09/2026**.
       motivo de quem saiu da fila ou foi cancelado.
 - [ ] **Aviso de horário com 1 hora: ver a primeira semana** (14/12; §4, a escada). Conferir em
       `atendimento_espera` os `fds_avisado_em` de 15 a 21/12: quantos avisos saíram, a que horas (o que vence
-      até as 21h sai até as 21h20) e se algum cliente estranhou. Falta o Vitor dizer se a janela da noite
-      continua até as 21h (`atendimento_noite_hora_fim`): com 1 h, quem escreve depois das 20h de um dia útil
-      não recebe o aviso à noite, só a resposta da equipe a partir das 8h.
+      até as 22h sai até as 22h20) e se algum cliente estranhou. A janela da noite foi até as 22h a pedido do
+      Vitor (14/12): quem escreve depois das 21h de um dia útil não recebe o aviso à noite, só a resposta da
+      equipe a partir das 8h.
 - [ ] **Isabela treinável, fase 1: ver a primeira sexta** (§4, "A Isabela treinável"; no ar em 11/12). Em 18/12, a
       prova das 15h (`isabela_prova_rodada` com motivo `semanal`: quantas passaram, quanto custou, se alguma reprovou
       por defeito da pergunta) e a primeira revisão de verdade às 16h05 (`isabela_revisao`; o resumo e as lições no
