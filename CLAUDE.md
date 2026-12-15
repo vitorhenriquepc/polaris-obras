@@ -547,6 +547,28 @@ quando a IA escreveu — e o card pinta em vermelho quando é `false`. Não
 bloqueia o envio (regra 3.5, quem decide é a pessoa); garante que ela decida
 vendo.
 
+⚠️ **O dia sem internet não entra na conta da queda, nem depois de a usina voltar** (15/12,
+armadilha 65; `migrations/2026-12-15_queda_sem_os_dias_sem_internet.sql`). Às 10h20 de 15/12 a IA
+escreveu aviso de geração baixa para quatro clientes que tinham acabado de voltar da falta de
+internet:
+- Ismael (4336), com 72%;
+- LUZIA (4418), com 48%;
+- ENI (4659), com 48%;
+- Zuleica (4618), com 46%.
+
+A saúde da usina dizia 102%, 96%, 100% e 97%. A `usina_dias` só chamava de "sem medição" o zero de
+depois da última geração, e só enquanto a usina estava sem comunicar: quando ela voltava, os dias sem
+internet viravam dias de sol com 0%. Hoje:
+- o zero de um dia em que o SolarView disse "datalogger" em alguma leitura (`usina_leitura`) é "sem
+  medição" sempre;
+- sem leitura nenhuma no dia, vale a de logo antes ou a de logo depois, como no resumo do mês;
+- o fator da usina contra as vizinhas não conta dia zerado;
+- o zero com o SolarView dizendo "operando" continua contando, porque é usina desligada.
+
+Com a conta certa, os quatro dão 96%, 92%, 96% e 104%. Os avisos saíram da fila como recusados, com o
+número de antes no motivo (*"aviso falso: os dias sem internet contavam como geração zero (dava 72%;
+com a conta certa, 96%)"*), e nada foi ao cliente.
+
 ### Usina sem internet: aviso ao cliente só com 48 h seguidas
 Pedido do Vitor (04/11: "não compensa mandar um alerta" para a usina que cai e
 volta); no ar em 05/11 (`migrations/2026-11-05_usina_aviso_so_com_48h.sql`,
@@ -2335,8 +2357,8 @@ Pedidos novos do mesmo dia (Vitor):
 | Função | Para quê |
 |---|---|
 | `usina_estado(usina)` | normal, sem comunicação, parada, recém-ligada… |
-| `usina_dias(usina, dias)` | geração diária com esperado, clima e base usada |
-| `queda_geracao(usina)` | queda contra o padrão da própria usina |
+| `usina_dias(usina, dias)` | geração diária com esperado, clima e base usada. Desde 15/12 o zero de um dia sem internet (o SolarView disse "datalogger" naquele dia) é `sem_medicao`, antes e depois de a usina voltar, e o fator contra as vizinhas não conta dia zerado (armadilha 65) |
+| `queda_geracao(usina)` | queda contra o padrão da própria usina: os últimos 10 dias de sol em 21, sem o dia sem medição |
 | `usina_retorno(usina)` | quanto já se pagou do investimento |
 | `linha_do_tempo(obra)` | história completa da obra |
 | `conferir_saude()` | conferência geral das 7h30 |
@@ -3827,6 +3849,25 @@ número. Os dois estão calibrados: o `perf_ratio` (0,78) e o `economia_por_kwh`
     A linha saiu do repositório, e a leitura de volta deu igual. **Depois de publicar, compare com o disco o que
     foi de fato enviado (ou o código lido de volta), não o que se pretendia mandar.**
 
+65. **O dia sem internet só era "não medi" enquanto a usina estava sem comunicar.** Às 10h20 de 15/12 a IA
+    escreveu aviso de geração baixa para quatro clientes que tinham voltado da falta de internet. Às 10h35 eles
+    foram para aprovação no grupo do pós-venda:
+    - Ismael (4336), com 72%;
+    - LUZIA (4418), com 48%;
+    - ENI (4659), com 48%;
+    - Zuleica (4618), com 46%.
+
+    O Vitor abriu o SolarView do Ismael e viu a geração normal (18,98 kWh em 14/12), e a saúde da usina dizia
+    102%. A conta da queda (`queda_geracao`, pela `usina_dias`) contava os dias sem internet como dias de sol
+    com 0%. A `usina_dias` marcava `sem_medicao` só no zero de depois da última geração, e só com o status de
+    agora sem comunicar. Quando a usina voltava, o passado virava geração zero: é a armadilha 5 num lugar que
+    só aparece depois da volta. A saúde não errou porque nunca conta dia zerado. Em 14/12 o Vitor já tinha
+    recusado no grupo o aviso do JOSE OLIONI (4599), que era o mesmo caso, perguntando *"como está o tempo lá
+    no local desse cliente?"*. Corrigido em 15/12: o dia vale pelo que o SolarView disse naquele dia
+    (`usina_leitura`), como no resumo do mês. Na simulação, nas 100 usinas ativas, a queda saiu das cinco e
+    não entrou em nenhuma outra. **Uma regra de "não medi" que olha o estado de agora esquece o passado quando
+    o estado muda: o dia tem de levar a própria evidência.**
+
 ---
 
 ## 10. Estado e pendências
@@ -5238,6 +5279,11 @@ Conferido no banco em **22/09/2026**.
       - o `nps-resposta` manda à IA a resposta inteira da pesquisa;
       - o `grupo_posvenda_mensagens.payload` e a `aprovacao_grupo_resposta` guardam o corpo que a Z-API
         mandou, sem máscara. Em 11/12 nenhuma das duas tinha senha.
+
+      **Conferido de novo em 15/12** (o Vitor repetiu o pedido). Desde a correção, 14 mensagens falavam de
+      senha, Wi-Fi ou rede, e nenhuma tinha senha sem máscara. A que parecia (4970, *"Vou ter que mudar a
+      senha ..."*) era *"primeiro"*. Das 15 frases de teste, só *"a senha do modem é ..."* passou, porque a
+      regra não trata "modem" como Wi-Fi (trata wi-fi, wifi, internet, rede e roteador).
 - [ ] **Agente SDR na OpenAI: confirmar onde ele roda** (10/12). A pesquisa de 10/12 achou que a OpenAI
       desligou a Assistants API em 26/08/2026 e o construtor de agentes (Agent Builder) em 30/11/2026.
       A planilha "BASE ATENDIMENTOS IA" foi atualizada em 10/12 às 20h06, então o SDR continua rodando:
@@ -5262,6 +5308,12 @@ Conferido no banco em **22/09/2026**.
       (§4, "Quem recebe o quê"). Numa falha de rede, o erro do `fetch` trazia a URL com o id da instância e o
       token: ia para o `net._http_response` (as chamadas pelo cron) ou, no `notificar-grupo`, para a resposta
       que volta para a tela. Falta ver uma falha de rede de verdade passar limpa.
+- [ ] **A rodada das 10h20 de 16/12, depois da correção da queda** (15/12, armadilha 65). Conferir que não
+      sai aviso de geração baixa para usina que voltou da falta de internet (`regua_contatos`, modelo
+      `geracao_baixa`, criado em 16/12). Quando voltarem, as que estavam sem internet em 15/12 são o teste:
+      JACIR (4143), SANDRA (4739), Patrick (4872), JORGE NAKAZA (4846, desde 14/12) e LUCINEI (4201).
+      O aviso das 10h20 escreve *"4 mensagems esperando sua revisão"*: é o plural do
+      `mensagens-usina-auto` (linha 184), para corrigir na próxima publicação dessa função.
 
 Próximos módulos: garantia e nota fiscal · tela de indicação com o funil novo ·
 comercial (o mapa do Ploomes está a caminho; ver acima).
