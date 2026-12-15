@@ -365,7 +365,8 @@ véspera (`lembrete-instalacao` v12), a lista das 8h (`alerta-pendencias` v14), 
 instalador. O banco e as três funções foram ao ar na tarde de 15/12. As telas foram às 18h01 (#100): o site serviu
 o painel, a aba Hoje e a página do instalador iguais à `main`, byte a byte, com a sintaxe validada no arquivo
 publicado e os testes do Chromium repetidos contra ele (56 de 56 e 66 de 66). A parte 7 e a `wifi-resposta` v4 e
-v5 vieram às 18h05 e 18h11, depois das primeiras respostas de verdade (abaixo).
+v5 vieram às 18h05 e 18h11, depois das primeiras respostas de verdade (abaixo), e o painel de novo às 18h17 (#101),
+só com a linha do aviso do Wi-Fi na lista de quem recebe o quê (conferido igual, com os mesmos testes).
 
 - **A pergunta vai no agendamento.** A mensagem da instalação marcada (`msgAgendaExecucao`) e a da remarcação
   ficaram curtas, com a notícia na primeira linha e o primeiro nome (*"📅 Maria, sua instalação: segunda,
@@ -1522,7 +1523,7 @@ não pelo nome nem pelo número:
 
 | coluna | quem é hoje | o que chega |
 |---|---|---|
-| `resp_posvenda` | Lívia de Paula | 20 tipos de aviso: conferência das 7h30, pendências das 8h, obras sem usina, régua das 11h, mensagens da IA para aprovar, resumo do mês, autoleitura, aniversário, usinas para olhar, mensagem que não chegou, cliente esperando há 2 h, conversa que a IA não consegue ler (12/12), Wi-Fi da instalação que não serve (15/12), indicação, "pediu para sair?", número desconhecido no privado, nota baixa, resposta da pesquisa para conferir (05/12), transcrição parada e tarifa |
+| `resp_posvenda` | Lívia de Paula | 20 tipos de aviso: conferência das 7h30, pendências das 8h, obras sem usina, régua das 11h, mensagens da IA para aprovar, resumo do mês, autoleitura, aniversário, usinas para olhar, mensagem que não chegou, cliente esperando há 2 h, conversa que a IA não consegue ler (12/12), Wi-Fi da instalação que não serve ou ficou em dúvida (15/12), indicação, "pediu para sair?", número desconhecido no privado, nota baixa, resposta da pesquisa para conferir (05/12), transcrição parada e tarifa |
 | `resp_alertas` | Vitor | obras há 30 dias ou mais (8h, todo dia), vencimento de plano, transcrição parada |
 
 `definir_responsavel(equipe, funcao)` troca a pessoa (`is_admin()`), e
