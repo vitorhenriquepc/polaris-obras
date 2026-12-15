@@ -2052,7 +2052,7 @@ function agendaNaExecucao(o){
 const WIFI_PERGUNTA='📶 *Qual é o nome da rede Wi-Fi da casa?* Responda só o nome, do jeito que aparece no celular. É por ela que a usina manda a geração.';
 async function loadWifi(){
   const r=await Promise.all([
-    sb.from('obra_wifi').select('obra_id,nome,situacao,motivo,pedido_em,informado_em,informado_por,cliente_avisado_em,instalacao_conectou,instalacao_motivo,instalacao_sinal,instalacao_em'),
+    sb.from('obra_wifi').select('obra_id,nome,situacao,motivo,regra_senha,pedido_em,informado_em,informado_por,cliente_avisado_em,instalacao_conectou,instalacao_motivo,instalacao_sinal,instalacao_em'),
     sb.from('clientes').select('id,chamar_de').not('chamar_de','is',null)
   ]);
   if(!r[0].error){ const m={}; (r[0].data||[]).forEach(function(x){ m[x.obra_id]=x; }); WIFI=m; }
@@ -2103,11 +2103,14 @@ function msgWifiPergunta(o){
     +(o.data_instalacao && o.data_instalacao>=hojeLocal() ? ', e a instalação é '+diaBR(o.data_instalacao)+'.' : '.')+'\n'
     +'*Equipe Polaris Energia Solar* ☀️';
 }
-// a linha da rede no aviso à equipe (a mesma do banco, wifi_linha_equipe, que vai na agenda da véspera)
+// a linha da rede no aviso à equipe (a mesma do banco, wifi_linha_equipe, que vai na agenda da véspera).
+// regra_senha: na Growatt, Solis, GoodWe e sem a marca, a senha também tem de ser só letras e números
+// (Vitor, 15/12: no campo, a Growatt não conectou com símbolo na senha)
+const WIFI_SENHA_EQ=' · senha só letras e números';
 function wifiLinhaEquipe(o){
   const w=wifiDe(o);
-  if(w && w.situacao==='ok') return '📶 Wi-Fi: '+w.nome+' ✅';
-  if(w && w.situacao==='atencao') return '📶 Wi-Fi: '+w.nome+' ⚠️ '+(w.motivo||'');
+  if(w && w.situacao==='ok') return '📶 Wi-Fi: '+w.nome+' ✅'+(w.regra_senha?WIFI_SENHA_EQ:'');
+  if(w && w.situacao==='atencao') return '📶 Wi-Fi: '+w.nome+' ⚠️ '+(w.motivo||'')+(w.regra_senha?WIFI_SENHA_EQ:'');
   if(w && w.situacao==='nao_serve') return '📶 Wi-Fi: «'+w.nome+'» ❌ '+(w.motivo||'não serve')+(w.cliente_avisado_em?' (o cliente foi avisado)':'');
   if(w && w.situacao==='sem_internet') return '📶 Wi-Fi: o cliente disse que não tem internet no local';
   return '📶 Wi-Fi: o cliente ainda não mandou o nome (a agenda da véspera traz a resposta)';
@@ -2128,8 +2131,9 @@ function wifiInfoHtml(w){
   const quem = w.informado_por==='cliente' ? ' pelo cliente no grupo' : (w.informado_por ? ' pela equipe' : '');
   const em = w.informado_em ? ' em '+fmtDH(w.informado_em) : '';
   let h;
-  if(w.situacao==='ok') h='✅ Serve. Informada'+quem+em+'.';
-  else if(w.situacao==='atencao') h='⚠️ Serve, com atenção: '+esc(w.motivo||'')+'. Informada'+quem+em+'.';
+  const senha = w.regra_senha ? ' A senha também tem de ser só letras e números.' : '';
+  if(w.situacao==='ok') h='✅ Serve. Informada'+quem+em+'.'+senha;
+  else if(w.situacao==='atencao') h='⚠️ Serve, com atenção: '+esc(w.motivo||'')+'. Informada'+quem+em+'.'+senha;
   else if(w.situacao==='nao_serve') h='<span style="color:#e57373">❌ Não serve: '+esc(w.motivo||'')+'.</span>'
     +(w.cliente_avisado_em?' O cliente recebeu como acertar em '+fmtDH(w.cliente_avisado_em)+'.':' O cliente ainda não foi avisado.');
   else if(w.situacao==='sem_internet') h='📵 O cliente disse que não tem internet no local.';
@@ -2151,9 +2155,9 @@ function wifiPrevia(){
     if(!v){ box.innerHTML='Ao salvar, o nome sai do card (fica no histórico).'; return; }
     const r=await sb.rpc('obra_wifi_conferir',{p_obra:FORM_ID, p_nome:v});
     if(r.error || !r.data){ box.innerHTML='Não consegui conferir agora; o nome é conferido ao salvar.'; return; }
-    const d=r.data, mk=esc(d.marcas_texto||'');
-    box.innerHTML = d.situacao==='ok' ? 'Ao salvar: ✅ serve ('+mk+').'
-      : d.situacao==='atencao' ? 'Ao salvar: ⚠️ serve, com atenção: '+esc(d.motivo||'')+'.'
+    const d=r.data, mk=esc(d.marcas_texto||''), senha=d.regra_senha?' A senha também tem de ser só letras e números.':'';
+    box.innerHTML = d.situacao==='ok' ? 'Ao salvar: ✅ serve ('+(mk||'marca não lida')+').'+senha
+      : d.situacao==='atencao' ? 'Ao salvar: ⚠️ serve, com atenção: '+esc(d.motivo||'')+'.'+senha
       : '<span style="color:#e57373">Ao salvar: ❌ não serve: '+esc(d.motivo||'')+' ('+esc(d.regra||mk)+').</span>'
         +(d.sugestao?' Um nome que serve: '+esc(d.sugestao)+'.':'');
   }, 400);
