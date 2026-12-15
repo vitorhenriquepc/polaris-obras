@@ -96,6 +96,14 @@ color:var(--muted);border-radius:8px;padding:5px 10px;font-size:11px;font-weight
 .btn2{width:100%;border:none;border-radius:12px;padding:14px;font-family:inherit;font-size:14px;font-weight:800;cursor:pointer;margin-top:8px}
 .btn-main{background:linear-gradient(135deg,var(--green),#2f7030);color:#fff}
 .btn-main:active{transform:scale(.98)}
+/* 15/12: o Wi-Fi do inversor (Conectou? Sim / Não, e por quê) */
+.wfq{font-size:12.5px;font-weight:800;margin:12px 0 7px}
+.wfbts{display:flex;flex-wrap:wrap;gap:7px}
+.wfbt{background:var(--card2);border:1.5px solid var(--border);color:var(--txt);border-radius:20px;padding:8px 14px;font-family:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
+.wfbt.on{border-color:var(--gold);color:var(--gold);background:rgba(245,166,35,.12)}
+.wfres{margin-top:10px;font-size:12.5px;font-weight:700}
+.wflink{background:none;border:none;color:var(--muted);text-decoration:underline;font-family:inherit;font-size:12px;cursor:pointer;padding:0 0 0 6px}
+#wifiBox .fld{margin-top:12px}
 .btn-main:disabled{opacity:.45}
 .footer{position:fixed;bottom:0;left:0;right:0;background:var(--card);backdrop-filter:blur(8px);
 border-top:1px solid var(--border);padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
@@ -231,7 +239,7 @@ try{applyTheme(localStorage.getItem('polaris-tema-inst')||'dark')}catch(e){}
 
 var qs=new URLSearchParams(location.search);
 var SLUG=qs.get('id'), TOKEN=qs.get('t'), AGENDA=qs.get('agenda');
-var OBRA=null, ITENS=[], FOTOS=[], APONT=[], OPTIN_TXT='';
+var OBRA=null, ITENS=[], FOTOS=[], APONT=[], OPTIN_TXT='', WIFI=null;
 
 function toast(m){var t=document.getElementById('tst');if(!t){t=document.createElement('div');t.id='tst';t.className='toast';document.body.appendChild(t);}t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(function(){t.classList.remove('on')},3200);}
 function esc(s){return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
@@ -240,6 +248,7 @@ async function bootObra(){
   var r=await sb.rpc('get_obra_instalador',{p_slug:SLUG,p_token:TOKEN});
   if(r.error||!r.data){document.getElementById('app').innerHTML='<div class="center"><span class="i">🔒</span><b>Link inválido.</b><br>Confirme com o escritório o link correto desta obra.</div>';return;}
   OBRA=r.data.obra; ITENS=r.data.itens; FOTOS=r.data.fotos; APONT=r.data.apontamentos||[]; OPTIN_TXT=r.data.optin_texto||'';
+  WIFI=r.data.wifi||null;   // só na trilha padrão (15/12)
   renderChecklist();
 }
 function fichaHtml(o){
@@ -257,6 +266,7 @@ function fichaHtml(o){
 }
 function fotosDoItem(id){return FOTOS.filter(function(f){return f.item_id===id && !f.apontamento_id});}
 function renderChecklist(){
+  wifiGuarda();   // o que já foi digitado no bloco do Wi-Fi sobrevive ao redesenho (foto nova, apontamento)
   var obrig=ITENS.filter(function(i){return i.obrigatorio});
   var feitos=obrig.filter(function(i){return fotosDoItem(i.id).length>0}).length;
   var pct=obrig.length?Math.round(feitos/obrig.length*100):0;
@@ -267,7 +277,8 @@ function renderChecklist(){
     +'<div class="prog"><div class="bar"><div class="fill" style="width:'+pct+'%"></div></div>'
     +'<div class="lbl">'+feitos+' de '+obrig.length+' itens obrigatórios com foto ('+pct+'%)</div></div>'
     +fichaHtml(OBRA)
-    +'</div>';
+    +'</div>'
+    +wifiHtml();
   ITENS.forEach(function(it){
     var fts=fotosDoItem(it.id);
     h+='<div class="item '+(fts.length?'done':'')+'" id="item'+it.id+'">'
@@ -305,6 +316,82 @@ function renderChecklist(){
   document.getElementById('foot').innerHTML=foot;
 }
 function pick(id,camera){document.getElementById((camera?'cam':'gal')+id).click();}
+
+/* O Wi-Fi do inversor (15/12, proposta das mensagens curtas). A rede que o cliente mandou no grupo,
+   conferida pela marca do inversor, e a pergunta: conectou? Se não, por quê, e o sinal ao lado do
+   inversor. Grava pela instalador_wifi (o token da obra é a senha, como no resto da página). Em 2
+   meses dá para saber quantas voltas o Wi-Fi custa. Não segura o envio do relatório. */
+var WF={conectou:null, motivo:'', outro:'', sinal:''};
+var WF_MOTIVOS=['Nome da rede com símbolo','Rede de 5 GHz','Sinal fraco','Senha errada','Cliente ausente','Sem internet no local','Outro'];
+function fmtDH(iso){
+  if(!iso) return '';
+  var d=new Date(iso);
+  return d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' às '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+}
+function wifiHtml(){
+  if(!WIFI) return '';
+  var w=WIFI, resp=(w.conectou===true||w.conectou===false);
+  var h='<div class="item'+(w.conectou===true?' done':'')+'" id="wifiBox">'
+    +'<div class="h"><div class="ic">'+(w.conectou===true?'✅':'📶')+'</div>'
+    +'<div><div class="tt">Wi-Fi do inversor</div><div class="dd">'+esc(w.linha||'')+'</div></div>'
+    +'<span class="tag '+(resp?'op':'ob')+'">'+(resp?'Respondido':'Responda')+'</span></div>';
+  if(resp){
+    h+='<div class="wfres">'+(w.conectou?'✅ Conectou':'❌ Não conectou: '+esc(w.motivo_instalacao||'sem motivo'))
+      +(w.sinal?' · sinal '+esc(w.sinal):'')+(w.respondido_em?' · '+fmtDH(w.respondido_em):'')
+      +'<button class="wflink" onclick="wifiRefazer()">corrigir</button></div>';
+    return h+'</div>';
+  }
+  h+='<div class="wfq">Conectou o inversor no Wi-Fi?</div>'
+    +'<div class="wfbts"><button class="wfbt'+(WF.conectou===true?' on':'')+'" onclick="wifiEscolhe(true)">Sim</button>'
+    +'<button class="wfbt'+(WF.conectou===false?' on':'')+'" onclick="wifiEscolhe(false)">Não</button></div>';
+  if(WF.conectou===false){
+    h+='<div class="wfq">Por quê?</div><div class="wfbts">'+WF_MOTIVOS.map(function(m,i){
+      return '<button class="wfbt'+(WF.motivo===m?' on':'')+'" onclick="wifiMotivo('+i+')">'+esc(m)+'</button>'; }).join('')+'</div>';
+    if(WF.motivo==='Outro') h+='<div class="fld"><input id="wfOutro" maxlength="200" placeholder="o que aconteceu" value="'+esc(WF.outro)+'"></div>';
+  }
+  if(WF.conectou!==null){
+    h+='<div class="fld"><label>Sinal ao lado do inversor (opcional)</label>'
+      +'<input id="wfSinal" maxlength="40" placeholder="ex.: -58 dBm, ou 3 de 4 barras" value="'+esc(WF.sinal)+'"></div>'
+      +'<button class="btn2 btn-main" onclick="wifiSalvar()">Salvar</button>';
+  }
+  return h+'</div>';
+}
+function wifiGuarda(){
+  var a=document.getElementById('wfOutro'), b=document.getElementById('wfSinal');
+  if(a) WF.outro=a.value; if(b) WF.sinal=b.value;
+}
+function repintaWifi(){ var e=document.getElementById('wifiBox'); if(e) e.outerHTML=wifiHtml(); }
+function wifiEscolhe(v){ wifiGuarda(); WF.conectou=v; if(v) WF.motivo=''; repintaWifi(); }
+function wifiMotivo(i){ wifiGuarda(); WF.motivo=WF_MOTIVOS[i]; repintaWifi(); }
+function wifiRefazer(){
+  WF={conectou:WIFI.conectou, motivo:'', outro:'', sinal:WIFI.sinal||''};
+  if(WIFI.conectou===false){
+    if(WF_MOTIVOS.indexOf(WIFI.motivo_instalacao)>=0) WF.motivo=WIFI.motivo_instalacao;
+    else if(WIFI.motivo_instalacao){ WF.motivo='Outro'; WF.outro=WIFI.motivo_instalacao; }
+  }
+  WIFI.conectou=null; repintaWifi();
+}
+var WF_SALVANDO=false;
+async function wifiSalvar(){
+  if(WF_SALVANDO) return;
+  wifiGuarda();
+  if(WF.conectou===null){ toast('Responda sim ou não'); return; }
+  var motivo=null;
+  if(WF.conectou===false){
+    if(!WF.motivo){ toast('Diga por que não conectou'); return; }
+    motivo = WF.motivo==='Outro' ? ((WF.outro||'').trim() || 'Outro') : WF.motivo;
+  }
+  var sinal=(WF.sinal||'').trim()||null;
+  WF_SALVANDO=true;
+  var r;
+  try{ r=await sb.rpc('instalador_wifi',{p_slug:SLUG,p_token:TOKEN,p_conectou:WF.conectou,p_motivo:motivo,p_sinal:sinal}); }
+  catch(e){ r={error:e}; }
+  WF_SALVANDO=false;
+  if(r.error||!r.data||!r.data.ok){ toast('Não salvou: '+((r.data&&r.data.erro)||(r.error&&r.error.message)||'tente de novo')); return; }
+  WIFI.conectou=WF.conectou; WIFI.motivo_instalacao=motivo; WIFI.sinal=sinal; WIFI.respondido_em=new Date().toISOString();
+  WF={conectou:null, motivo:'', outro:'', sinal:''};
+  repintaWifi(); toast('Wi-Fi anotado ✓');
+}
 
 /* Print de app protegido sai todo preto. Detecta antes de enviar. */
 function analisaImagem(ctx,w,h){
@@ -395,6 +482,7 @@ async function enviar(auto){
     var faltam=obrig.filter(function(i){return !fotosDoItem(i.id).length});
     var msg='Enviar o relatório no grupo do cliente?\n\nO grupo recebe as fotos dos módulos e do inversor + o link do relatório completo com todas as '+FOTOS.length+' fotos.';
     if(faltam.length) msg+='\n\n⚠️ Itens obrigatórios sem foto:\n• '+faltam.map(function(i){return i.titulo}).join('\n• ');
+    if(WIFI && WIFI.conectou!==true && WIFI.conectou!==false) msg+='\n\n📶 Falta responder se o inversor conectou no Wi-Fi (no começo da página).';
     if(!confirm(msg))return;
   }
   ENVIANDO=true;

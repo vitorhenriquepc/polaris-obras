@@ -56,10 +56,14 @@ Deno.serve(async (req: Request) => {
     const instavel = p.conexao_instavel || [];
     const segunda = body.mostrar_instavel === true || new Date(Date.now() - 3 * 3600000).getUTCDay() === 1;
     const mostraInstavel = segunda && instavel.length > 0;
+    // 15/12: a instalação dos próximos dias (config.wifi_aviso_dias_antes) com a rede Wi-Fi ainda não
+    // conferida: o cliente não mandou o nome, mandou um que não serve ou disse que não há internet.
+    // Não vai lembrete automático ao cliente; quem liga é a pós-venda (proposta das mensagens curtas).
+    const wifi = p.wifi || [];
 
     const total = resp.length + ger.length + (p.sem_nps || 0)
       + (p.brindes_pendentes || 0) + (p.google_pendente || 0) + paradas.length
-      + (mostraInstavel ? instavel.length : 0);
+      + (mostraInstavel ? instavel.length : 0) + wifi.length;
 
     if (total === 0 && (p.sem_aniversario || 0) === 0) {
       return json({ ok: true, enviado: false, motivo: 'nada pendente' });
@@ -88,6 +92,13 @@ Deno.serve(async (req: Request) => {
       }
       if (paradas.length > 6) msg += `• ...e mais ${paradas.length - 6}\n`;
       msg += `_Avisado e sem desfecho há dias é o que mais custa caro._\n`;
+    }
+
+    if (wifi.length) {
+      msg += `\n📶 *${wifi.length} ${wifi.length > 1 ? 'instalações' : 'instalação'} sem o Wi-Fi conferido*\n`;
+      for (const w of wifi.slice(0, 8)) msg += `• ${w.cliente}${tag(w.contrato)} — ${w.quando} · ${w.frase}\n`;
+      if (wifi.length > 8) msg += `• ...e mais ${wifi.length - 8}\n`;
+      msg += `_Vale ligar antes de a equipe sair: sem o Wi-Fi, o inversor não manda a geração._\n`;
     }
 
     if (mostraInstavel) {

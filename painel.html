@@ -585,6 +585,8 @@ let ET = {}; // catálogo de etapas {numero: {...}}
 let OBRAS = []; // obras carregadas (sem as canceladas)
 let CANCELADAS = []; // obras canceladas: fora do quadro e das contagens, mas o card abre
 let EQUIPE = []; // equipe (para vendedor e grupos)
+let WIFI = {};   // a rede Wi-Fi de cada obra (obra_wifi, 15/12), relida com as obras
+let CHAMAR = {}; // como a equipe chama o cliente (clientes.chamar_de), pelo id do cliente
 /* O "+ Nova obra", o 👥 e o 📅 aparecem antes de a base chegar (etapas, travas,
    origens e equipe). O formulário aberto nesse meio-tempo saía com a lista de
    vendedores vazia e não se refazia (27/10; a base levava ~7 s, uma consulta
@@ -910,8 +912,10 @@ async function loadObras(pedido){
 // tela tinha aberto às 11:50). O "desde quando está na etapa" do quadro também:
 // a obra que mudou de coluna começa a contar de novo.
 const rel = pedido ? null : Promise.all([loadRel().catch(()=>{}), loadTempos()]);
+const wf = loadWifi().catch(()=>{});   // a rede Wi-Fi (15/12): a mensagem do agendamento só pergunta se ainda não sabe
 const { data, error } = await (pedido || sb.from('obras').select('*'));
 if(rel) await rel;
+await wf;
 if(error){ document.getElementById('list').innerHTML=`<div class="empty"><span class="i">⚠️</span>Erro ao carregar: ${esc(error.message)}</div>`; return; }
 /* Obra cancelada (cliente desistiu — BARBARA 4756, 23/10) não entra no quadro,
    nas contagens nem na busca: fica no chip "Canceladas". O card dela ainda abre
@@ -2039,16 +2043,120 @@ function agendaNaExecucao(o){
   return !!o && (o.trilha||'padrao')==='padrao' && o.etapa_numero===ETAPA_EXECUCAO && !o.cancelada_em
     && !!o.data_instalacao && o.data_instalacao>=hojeLocal() && !o.relatorio_enviado_em;
 }
+/* As mensagens curtas e o Wi-Fi no agendamento (Vitor, 15/12: "pode fazer todas as
+   recomendações"; proposta de 15/12). A notícia na primeira linha, com o primeiro nome; um pedido
+   por mensagem; até uns 300 caracteres fora o link. O agendamento da instalação pergunta o nome da
+   rede Wi-Fi do local enquanto ela não foi conferida: a cópia que volta do grupo abre a pergunta no
+   banco (a frase "Responda só o nome" é a marca, config.wifi_pergunta_marca), e a resposta do
+   cliente é lida pela wifi-resposta, conferida pela marca do inversor e gravada em obra_wifi. */
+const WIFI_PERGUNTA='📶 *Qual é o nome da rede Wi-Fi da casa?* Responda só o nome, do jeito que aparece no celular. É por ela que a usina manda a geração.';
+async function loadWifi(){
+  const r=await Promise.all([
+    sb.from('obra_wifi').select('obra_id,nome,situacao,motivo,pedido_em,informado_em,informado_por,cliente_avisado_em,instalacao_conectou,instalacao_motivo,instalacao_sinal,instalacao_em'),
+    sb.from('clientes').select('id,chamar_de').not('chamar_de','is',null)
+  ]);
+  if(!r[0].error){ const m={}; (r[0].data||[]).forEach(function(x){ m[x.obra_id]=x; }); WIFI=m; }
+  if(!r[1].error){ const m={}; (r[1].data||[]).forEach(function(x){ if(x.chamar_de) m[x.id]=String(x.chamar_de).trim(); }); CHAMAR=m; }
+}
+function wifiDe(o){ return (o && WIFI[o.id]) || null; }
+// a pergunta vai enquanto a rede não foi conferida (e o cliente não disse que não tem internet)
+function wifiPerguntar(o){
+  if(!o || (o.trilha||'padrao')!=='padrao') return false;
+  const w=wifiDe(o);
+  return !(w && (w.situacao==='ok' || w.situacao==='atencao' || w.situacao==='sem_internet'));
+}
+/* Como o cliente é chamado: o "chamar de" do cadastro; sem ele, o primeiro nome, só em residencial
+   e rural (empresa e igreja não viram "Igreja"), a mesma regra do resumo do mês (obra_chamar).
+   O cadastro está em maiúsculas em 37 de 57 obras recentes: "MARTA" vira "Marta". */
+function primeiroNome(o){
+  const c=o && o.cliente_id && CHAMAR[o.cliente_id];
+  if(c) return c;
+  const cat=(o && o.categoria) || 'residencial';
+  if(cat!=='residencial' && cat!=='rural') return '';
+  const p=String((o && o.cliente)||'').trim().split(/\s+/)[0]||'';
+  return p ? p.charAt(0).toUpperCase()+p.slice(1).toLowerCase() : '';
+}
+const DIAS_SEM=['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
+// "segunda, 28/12"; o ano só quando não é o deste ano
+function diaBR(iso){
+  if(!iso) return '';
+  const p=String(iso).split('-'), d=parseDate(iso);
+  return DIAS_SEM[d.getDay()]+', '+p[2]+'/'+p[1]+(p[0]!==hojeLocal().slice(0,4)?'/'+p[0]:'');
+}
+function quandoBR(ini, fim){ return (!fim || fim<=ini) ? diaBR(ini) : 'de '+diaBR(ini)+' a '+diaBR(fim); }
+// "Marta, sua instalação" ou, sem nome, "Sua instalação"
+function cabecaMsg(o, oque){ const n=primeiroNome(o); return n ? n+', '+oque : oque.charAt(0).toUpperCase()+oque.slice(1); }
+const SERV_MAN={preventiva:'sua manutenção preventiva', corretiva:'sua visita técnica', diagnostico:'sua avaliação técnica'};
 function msgAgendaExecucao(o){
-  const primeiro=(o.cliente||'').split(' ')[0];
-  return '📅 *'+primeiro+', sua instalação está agendada!*\n\n'
-    +'Data: *'+periodoBR(o.data_instalacao,o.data_fim)+'*\n'
-    +(o.endereco?'📍 Local: '+o.endereco+'\n':'')
-    +'\n🔨 Com a data marcada, sua obra entrou na etapa *Execução da Obra*. '
-    +'Um dia antes enviamos um lembrete com tudo que precisa ficar liberado no local. 😉\n\n'
-    +'Se essa data não for boa para você, é só nos avisar por aqui.\n\n'
-    +'Acompanhe sua obra em tempo real neste link:\n'+CLIENT_BASE_URL+'?id='+o.slug+'\n\n'
+  return '📅 *'+cabecaMsg(o,'sua instalação')+': '+quandoBR(o.data_instalacao,o.data_fim)+'*\n'
+    +(o.endereco?'📍 '+o.endereco+'\n':'')
+    +(wifiPerguntar(o)?'\n'+WIFI_PERGUNTA+'\n':'')
+    +'\nSe a data não for boa, é só avisar.\n'
+    +'Acompanhe: '+CLIENT_BASE_URL+'?id='+o.slug+'\n'
     +'*Equipe Polaris Energia Solar* ☀️';
+}
+// a pergunta sozinha, pelo 📣: para a obra agendada antes de 15/12, ou para perguntar de novo
+function msgWifiPergunta(o){
+  const n=primeiroNome(o);
+  return '📶 *'+(n?n+', qual':'Qual')+' é o nome da rede Wi-Fi da casa?*\n'
+    +'Responda só o nome, do jeito que aparece no celular. É por ela que a usina manda a geração'
+    +(o.data_instalacao && o.data_instalacao>=hojeLocal() ? ', e a instalação é '+diaBR(o.data_instalacao)+'.' : '.')+'\n'
+    +'*Equipe Polaris Energia Solar* ☀️';
+}
+// a linha da rede no aviso à equipe (a mesma do banco, wifi_linha_equipe, que vai na agenda da véspera)
+function wifiLinhaEquipe(o){
+  const w=wifiDe(o);
+  if(w && w.situacao==='ok') return '📶 Wi-Fi: '+w.nome+' ✅';
+  if(w && w.situacao==='atencao') return '📶 Wi-Fi: '+w.nome+' ⚠️ '+(w.motivo||'');
+  if(w && w.situacao==='nao_serve') return '📶 Wi-Fi: «'+w.nome+'» ❌ '+(w.motivo||'não serve')+(w.cliente_avisado_em?' (o cliente foi avisado)':'');
+  if(w && w.situacao==='sem_internet') return '📶 Wi-Fi: o cliente disse que não tem internet no local';
+  return '📶 Wi-Fi: o cliente ainda não mandou o nome (a agenda da véspera traz a resposta)';
+}
+// o campo "Rede Wi-Fi do local" do card (15/12)
+function fmtDH(iso){
+  if(!iso) return '';
+  return new Date(iso).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).replace(',','');
+}
+function htmlWifi(o){
+  const w=wifiDe(o)||{};
+  return '<div class="fld"><label>📶 Rede Wi-Fi do local</label>'
+    +'<input id="f_wifi" value="'+esc(w.nome||'')+'" placeholder="o nome, do jeito que aparece no celular" autocomplete="off" oninput="wifiPrevia();agendaPrevia()">'
+    +'<div id="wifiInfo" class="flddica">'+wifiInfoHtml(w)+'</div></div>';
+}
+function wifiInfoHtml(w){
+  w=w||{};
+  const quem = w.informado_por==='cliente' ? ' pelo cliente no grupo' : (w.informado_por ? ' pela equipe' : '');
+  const em = w.informado_em ? ' em '+fmtDH(w.informado_em) : '';
+  let h;
+  if(w.situacao==='ok') h='✅ Serve. Informada'+quem+em+'.';
+  else if(w.situacao==='atencao') h='⚠️ Serve, com atenção: '+esc(w.motivo||'')+'. Informada'+quem+em+'.';
+  else if(w.situacao==='nao_serve') h='<span style="color:#e57373">❌ Não serve: '+esc(w.motivo||'')+'.</span>'
+    +(w.cliente_avisado_em?' O cliente recebeu como acertar em '+fmtDH(w.cliente_avisado_em)+'.':' O cliente ainda não foi avisado.');
+  else if(w.situacao==='sem_internet') h='📵 O cliente disse que não tem internet no local.';
+  else if(w.pedido_em) h='Perguntamos no grupo em '+fmtDH(w.pedido_em)+'; o cliente ainda não respondeu.';
+  else h='Ainda não perguntado: a mensagem do agendamento pergunta. Se souber o nome, escreva aqui.';
+  if(w.instalacao_conectou===true) h+='<br>🔧 O instalador conectou'+(w.instalacao_sinal?' (sinal '+esc(w.instalacao_sinal)+')':'')+'.';
+  else if(w.instalacao_conectou===false) h+='<br>🔧 O instalador não conectou: '+esc(w.instalacao_motivo||'sem motivo')+'.';
+  return h;
+}
+// enquanto digita, o banco confere (a regra mora num lugar só: wifi_conferir)
+let _wifiT=null;
+function wifiPrevia(){
+  clearTimeout(_wifiT);
+  _wifiT=setTimeout(async function(){
+    const e=document.getElementById('f_wifi'), box=document.getElementById('wifiInfo');
+    if(!e || !box || !FORM_ID) return;
+    const v=e.value.trim(), o=getObra(FORM_ID);
+    if(v===(window._wifiAntes||'')){ box.innerHTML=wifiInfoHtml(wifiDe(o)); return; }
+    if(!v){ box.innerHTML='Ao salvar, o nome sai do card (fica no histórico).'; return; }
+    const r=await sb.rpc('obra_wifi_conferir',{p_obra:FORM_ID, p_nome:v});
+    if(r.error || !r.data){ box.innerHTML='Não consegui conferir agora; o nome é conferido ao salvar.'; return; }
+    const d=r.data, mk=esc(d.marcas_texto||'');
+    box.innerHTML = d.situacao==='ok' ? 'Ao salvar: ✅ serve ('+mk+').'
+      : d.situacao==='atencao' ? 'Ao salvar: ⚠️ serve, com atenção: '+esc(d.motivo||'')+'.'
+      : '<span style="color:#e57373">Ao salvar: ❌ não serve: '+esc(d.motivo||'')+' ('+esc(d.regra||mk)+').</span>'
+        +(d.sugestao?' Um nome que serve: '+esc(d.sugestao)+'.':'');
+  }, 400);
 }
 /* Marcar a data leva para a Execução? {leva, trava}. Só a data nova (ou trocada) de hoje
    em diante, na obra que ainda não chegou à Execução e sem a etapa voltando para trás.
@@ -2097,12 +2205,16 @@ function agendaPrevia(){
     projeto_aprovado_em: v('f_papr')===undefined ? (o.projeto_aprovado_em||null) : (v('f_papr')||null) };
   const r=agendaLevaExecucao(o, rec, window._dtiAntes||null);
   const quando=periodoBR(rec.data_instalacao, v('f_dfim')||null);
+  // a pergunta da rede vai junto enquanto ela não foi conferida e ninguém a escreveu no card
+  const wf=document.getElementById('f_wifi');
+  const comWifi = wifiPerguntar(o) && !(wf && wf.value.trim());
   if(r.leva) box.innerHTML='<div class="okAviso" style="color:#F5A623">📣 Ao salvar, a obra vai para <b>Execução da Obra</b> e o cliente recebe <b>uma</b> mensagem'
     +(o.whatsapp_grupo_id?' no grupo':' (sem grupo: pelo WhatsApp pessoal)')+': '
-    +(window._dtiAntes ? 'a da nova data, '+esc(quando)+'.' : 'a instalação agendada para '+esc(quando)+', com a etapa.')+'</div>';
+    +(window._dtiAntes ? 'a da nova data, '+esc(quando) : 'a instalação agendada para '+esc(quando)+', com a etapa')
+    +(comWifi?', e a pergunta do nome da rede Wi-Fi':'')+'.</div>';
   else if(r.trava) box.innerHTML='<div class="okAviso" style="color:#e0a33e">🔒 A obra continua em <b>'
     +esc(nomeEtapaPadrao(isNaN(rec.etapa_numero)?(o.etapa_numero||0):rec.etapa_numero))+'</b>. '+esc(r.trava)
-    +' O cliente recebe só o aviso da data.</div>';
+    +' O cliente recebe só o aviso da data'+(comWifi?', com a pergunta do Wi-Fi':'')+'.</div>';
   else box.innerHTML='';
 }
 
@@ -2552,6 +2664,7 @@ async function avisarInstalador(o, antes, depois){
       +'📅 Nova data: *'+periodoBR(depois,o.data_fim)+'*\n'
       +'(anterior: '+dataBRs(antes)+')\n\n'
       +(o.endereco?'📍 '+o.endereco+'\n'+(maps?maps+'\n':''):'')
+      +((o.trilha||'padrao')==='padrao'?wifiLinhaEquipe(o)+'\n':'')
       +'\n📋 Checklist de fotos:\n'+linkChk
       +'\n\nPor favor, confirmem a disponibilidade. 🙏\n\n*Polaris Energia Solar* ☀️';
   } else {
@@ -2567,6 +2680,7 @@ async function avisarInstalador(o, antes, depois){
       +(ehMan&&o.telefone?'📞 '+o.telefone+'\n':'')
       +'📅 Data: *'+periodoBR(depois,o.data_fim)+'*\n'
       +(o.endereco?'📍 '+o.endereco+'\n'+(maps?'🗺️ '+maps+'\n':''):'')
+      +((o.trilha||'padrao')==='padrao'?wifiLinhaEquipe(o)+'\n':'')
       +(ehMan&&o.motivo_manutencao?'\n📝 *Relatado pelo cliente:* '+o.motivo_manutencao+'\n':'')
       +(ficha?'\n*Ficha técnica*\n'+ficha:'')
       +'\n\n📋 Checklist de fotos'+(ehMan?'':' da obra')+':\n'+linkChk
@@ -2614,13 +2728,10 @@ async function dataQueJaPassou(o, direto){
 // direto: veio do 📣 com escolha -- o clique no botão "agendada para ..." já é a
 // confirmação, e sai sempre o "está agendada" (a data de antes não é conhecida ali)
 async function avisarAgendamento(o, antes, depois, direto){
-const primeiro=(o.cliente||'').split(' ')[0];
 const reag = !!antes;
 // manutencao nao e instalacao: quem recebe uma visita tecnica nao entende
 // "sua instalacao esta agendada" -- ja tem o sistema ha anos
 const ehMan = (o.trilha==='manutencao');
-const OQ  = ehMan ? 'atendimento' : 'instalação';
-const OQs = ehMan ? 'seu atendimento' : 'sua instalação';
 // sem grupo, o aviso vai pelo WhatsApp pessoal do cliente (Vitor, 05/10: a
 // manutencao muitas vezes nao tem grupo). Abre o WhatsApp com o texto pronto;
 // quem manda e a pessoa, como no botao de WhatsApp do card.
@@ -2634,18 +2745,20 @@ const motivo = prompt(
 +'Escreva o motivo que será enviado ao cliente (opcional).\nDeixe vazio para uma mensagem padrão, ou cancele para não avisar agora.',
 '');
 if(motivo===null) return {nada:true};
-msg='📅 *'+primeiro+', precisamos remanejar a data d'+(ehMan?'o seu atendimento':'a sua instalação')+'*\n\n'
-+'A nova data ficou para *'+periodoBR(depois,o.data_fim)+'*.\n'
-+(motivo.trim()?'\nMotivo: '+motivo.trim()+'\n':'')
-+'\nPedimos desculpas pelo transtorno e agradecemos a compreensão. Nossa equipe já está organizada para essa nova data. 🙏\n\n'
-+'Qualquer coisa, é só falar por aqui.\n\n*Equipe Polaris Energia Solar* ☀️';
+// 15/12: a notícia na primeira linha; a pergunta do Wi-Fi vai junto enquanto a rede não foi conferida
+msg='📅 *'+cabecaMsg(o, ehMan?(SERV_MAN[o.tipo_manutencao]||'sua visita técnica'):'sua instalação')+' mudou para '+quandoBR(depois,o.data_fim)+'*\n'
++(motivo.trim()?'Motivo: '+motivo.trim()+'\n':'')
++'Pedimos desculpas pelo transtorno. Se a nova data não for boa, é só avisar.\n'
++(!ehMan && wifiPerguntar(o)?'\n'+WIFI_PERGUNTA+'\n':'')
++'*Equipe Polaris Energia Solar* ☀️';
 } else {
 if(!direto && !confirm('Avisar o cliente '+onde+' que '+(ehMan?'o atendimento':'a instalação')+' foi agendad'+(ehMan?'o':'a')+' para '+periodoBR(depois,o.data_fim)+'?')) return {nada:true};
-msg='📅 *'+primeiro+', '+OQs+' está agendad'+(ehMan?'o':'a')+'!*\n\n'
-+'Data: *'+periodoBR(depois,o.data_fim)+'*\n'
-+(o.endereco?'📍 Local: '+o.endereco+'\n':'')
-+'\nUm dia antes enviamos um lembrete com tudo que precisa ficar liberado no local. 😉\n\n'
-+'Se essa data não for boa para você, é só nos avisar por aqui.\n\n*Equipe Polaris Energia Solar* ☀️';
+// 15/12: o mesmo texto curto da instalação marcada (msgAgendaExecucao), com a pergunta do Wi-Fi;
+// a manutenção, sem a pergunta e sem o link
+msg = ehMan
+  ? '📅 *'+cabecaMsg(o, SERV_MAN[o.tipo_manutencao]||'sua visita técnica')+': '+quandoBR(depois,o.data_fim)+'*\n'
+    +(o.endereco?'📍 '+o.endereco+'\n':'')+'\nSe a data não for boa, é só avisar.\n*Equipe Polaris Energia Solar* ☀️'
+  : msgAgendaExecucao(Object.assign({}, o, {data_instalacao:depois}));
 }
 if(semGrupo){ abrirWhatsPessoal(o.telefone, msg); return {ok:true, pessoal:true}; }
 toast('Avisando o cliente... 📅');
@@ -2663,7 +2776,7 @@ async function avisarAgendaExecucao(o){
   if(semGrupo && !waPhone(o.telefone)){ toast('ℹ️ Cliente não avisado: esta obra não tem grupo nem telefone'); return {nada:true}; }
   if(!confirm('Avisar o cliente '+(semGrupo?'no WhatsApp pessoal':'no grupo')+'?\n\n'
       +'Vai uma mensagem só: a instalação agendada para '+periodoBR(o.data_instalacao,o.data_fim)
-      +', com a obra na etapa Execução da Obra.')) return {nada:true};
+      +(wifiPerguntar(o)?', com a pergunta do nome do Wi-Fi.':'.')+' A obra já está na Execução da Obra.')) return {nada:true};
   const msg=buildWA(o);
   if(semGrupo){ abrirWhatsPessoal(o.telefone, msg); return {ok:true, pessoal:true}; }
   toast('Avisando o cliente... 📅');
@@ -3098,6 +3211,7 @@ ${ehMan?'':`
 </div>
 ${!temVistoria(o)||novo?'':'<div id="agAcao"></div>'}
 <div class="fld"><label>Instalador</label><select id="f_inst">${instOpts}</select></div>
+${ehMan||novo||(o.trilha||'padrao')!=='padrao'?'':htmlWifi(o)}
 ${ehMan?'':`
 <div class="grid2">
 <div class="fld"><label>📦 Entrega do material</label><input id="f_entmat" type="date" value="${o.entrega_material_em||''}"></div>
@@ -3160,6 +3274,7 @@ if(focoFone) setTimeout(()=>document.getElementById('f_tel').focus(),50);
 
 window._dtiAntes = o.data_instalacao || null;
 window._instAntes = o.instalador_id || null;
+window._wifiAntes = (id && (WIFI[o.id]||{}).nome) || '';
 window._etapaAntes = id ? o.etapa_numero : null;   // obra nova nao tem etapa de antes
 window._relatorioAntes = id ? (o.relatorio_enviado_em||null) : null;
 window._oForm = id ? o : null;   // a vaga da vistoria (vistRevela) se refaz a partir dela
@@ -3333,6 +3448,10 @@ if(id && _oA && temVistoria(rec) && rec.cpfl_solicitado_em
           if(fd.scrollIntoView) fd.scrollIntoView({block:'center',behavior:'smooth'}); fd.focus(); }
   return;
 }
+// a rede Wi-Fi digitada no card (15/12): vai pelo banco, que confere e guarda o histórico
+const fWifi=document.getElementById('f_wifi');
+const wifiNovo = fWifi ? fWifi.value.trim() : '';
+const wifiMudou = !!(id && fWifi && wifiNovo !== (window._wifiAntes||''));
 document.getElementById('f_save').textContent='Salvando...';
 let error;
 if(id){ ({ error } = await sb.from('obras').update(rec).eq('id',id)); }
@@ -3341,6 +3460,11 @@ rec.slug = await slugUnico(slugify(cli));
 ({ error } = await sb.from('obras').insert(rec));
 }
 if(error){ toast('Erro: '+error.message); document.getElementById('f_save').textContent='Salvar'; return; }
+if(wifiMudou){
+  const rw=await sb.rpc('obra_wifi_definir',{p_obra:id, p_nome:wifiNovo});
+  if(rw.error) toast('⚠️ Obra salva, mas a rede Wi-Fi não: '+rw.error.message, 8000);
+  else if(rw.data && rw.data.situacao==='nao_serve') toast('📶 Rede salva, mas não serve para o inversor: '+(rw.data.motivo||'')+'. Avise o cliente.', 9000);
+}
 
 fecharForm();
 toast(id?(execAuto.leva?'Obra salva ✓ e levada para a Execução da Obra':'Obra salva ✓'):'Obra criada ✓');
@@ -3616,6 +3740,14 @@ if(temVistoria(o) && o.etapa_numero===ETAPA_VISTORIA){
 if(!confirm('Enviar a mensagem da etapa atual no grupo do cliente?')) return;
 await avisoEtapa(o);
 }
+async function avisoWifi(o){
+toast('Perguntando o Wi-Fi no grupo...');
+const r = await invokeFn('notificar-grupo', { grupo_id:o.whatsapp_grupo_id, message:msgWifiPergunta(o) });
+anotaAviso(r, o, 'wifi');
+if(r.error){ toast(r.repetida ? r.error : 'Erro: '+r.error); return r; }
+toast('Pergunta do Wi-Fi enviada no grupo ✓');
+return {ok:true};
+}
 async function avisoEtapa(o){
 toast('Enviando...');
 const r = await invokeFn('notificar-grupo', { grupo_id:o.whatsapp_grupo_id, message:buildWA(o) });
@@ -3638,7 +3770,7 @@ return {ok:true};
    aviso que a trava segurou fica anotado neste navegador e aparece no topo
    depois de recarregar, com o botão para mandar. */
 const NOME_AVISO={etapa:'mensagem da etapa', agendamento:'aviso de agendamento', equipe:'aviso à equipe',
-  checklist:'link do checklist à equipe', vistoria:'aviso da vistoria'};
+  checklist:'link do checklist à equipe', vistoria:'aviso da vistoria', wifi:'pergunta do Wi-Fi'};
 const PEND_CHAVE='polaris-avisos-pendentes';
 function pendLer(){ try{ const a=JSON.parse(localStorage.getItem(PEND_CHAVE)||'[]'); return Array.isArray(a)?a:[]; }catch(_){ return []; } }
 function pendGravar(a){ try{ if(a.length) localStorage.setItem(PEND_CHAVE, JSON.stringify(a)); else localStorage.removeItem(PEND_CHAVE); }catch(_){} }
@@ -3691,6 +3823,9 @@ function opcoesAviso(o){
     }
     if(futura && !agendaNaExecucao(o)) L.push({g:'cliente', k:'agendamento',
       txt:'📅 '+(ehMan?'Atendimento agendado':'Instalação agendada')+' para '+periodoBR(dti,o.data_fim)});
+    // a pergunta do Wi-Fi sozinha (15/12): para a obra agendada antes dela, ou para perguntar de novo
+    if(futura && !o.relatorio_enviado_em && wifiPerguntar(o)) L.push({g:'cliente', k:'wifi',
+      txt:'📶 Perguntar o nome do Wi-Fi'+((wifiDe(o)||{}).pedido_em?' (de novo)':'')});
   }
   const cEq=canalEquipe(eq), noZap=(cEq==='privado'?' (no WhatsApp)':'');
   if(cEq && dti){
@@ -3732,6 +3867,7 @@ async function mandarAviso(id, k, btn){
     else if(k==='agendamento') r=await avisarAgendamento(o, null, o.data_instalacao, true);
     else if(k==='equipe') r=await avisarInstalador(o, null, o.data_instalacao);
     else if(k==='checklist') r=await dataQueJaPassou(o, true);
+    else if(k==='wifi') r=await avisoWifi(o);
     else if(k==='vistoria'){
       const v=await avisarCpfl(id, true);
       r = v===true ? {ok:true} : (v==='ja' ? {repetida:true, error:'o cliente já tinha este aviso'} : {nada:true});
