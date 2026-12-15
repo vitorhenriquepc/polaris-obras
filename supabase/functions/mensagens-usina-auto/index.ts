@@ -181,7 +181,8 @@ Deno.serve(async (req) => {
         };
         const titulo = rodada === 'mensal'
           ? `☀️ *${ok} resumo${ok > 1 ? 's' : ''} do mês esperando revisão*`
-          : `✍️ *${ok} mensagem${ok > 1 ? 's' : ''} esperando sua revisão*`;
+          // 15/12: "mensagem" + "s" dava "mensagems" (o aviso das 10h20 de 15/12: "4 mensagems")
+          : `✍️ *${ok} ${ok > 1 ? 'mensagens' : 'mensagem'} esperando sua revisão*`;
         const msg = `${titulo}\n\n`
           + gerar.slice(0, 8).map((g: any) =>
               `• ${String(g.cliente).split(' ').slice(0, 2).join(' ')} — ${rotulo[g.tipo] || g.tipo}`).join('\n')

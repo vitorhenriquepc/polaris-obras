@@ -46,7 +46,8 @@ Deno.serve(async (req: Request) => {
 
       msg += `*${o.cliente}*${o.contrato ? ` · #${o.contrato}` : ''}\n`;
       msg += `Instalada em ${fmt(o.data_instalacao)} — há ${o.dias_atraso} dia${o.dias_atraso > 1 ? 's' : ''}.\n\n`;
-      msg += `Faltam *${falta}* item${falta > 1 ? 's' : ''} obrigatório${falta > 1 ? 's' : ''} de ${o.obrig}:\n${o.faltantes}\n`;
+      // 15/12: "item" + "s" dava "Faltam *3* items", e com um só, "Faltam *1* item"
+      msg += `${falta > 1 ? 'Faltam' : 'Falta'} *${falta}* ${falta > 1 ? 'itens obrigatórios' : 'item obrigatório'} de ${o.obrig}:\n${o.faltantes}\n`;
       if (!o.assinado) msg += `\n✍️ Falta também a *assinatura do cliente*.\n`;
       msg += `\n📲 ${link}\n`;
 

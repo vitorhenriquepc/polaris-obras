@@ -2442,7 +2442,7 @@ Pedidos novos do mesmo dia (Vitor):
 | `usina_quedas(dias)` | as quedas de comunicação de cada usina, montadas das leituras do SolarView: quantas, a mediana até voltar, a mais longa, se está em curso. Não conta a queda que começa num dia de `desliga_dias_semana` (02/12) |
 | `obra_por_fone(fone)` · `contato_privado_registrar(...)` | a obra de quem escreveu no privado da Isabela, pelo telefone (com ou sem o 9) · o número desconhecido que escreveu no privado, um registro por número (02/12) |
 | `atendimento_fatos(obra)` · `atendimento_respostas_parecidas(texto, obra, limite)` | o que a sugestão de resposta pode afirmar (etapa, prazo, datas, relatório, link, usinas) · como a equipe respondeu perguntas parecidas em outros grupos (180 dias). Só service_role (02/12) |
-| `mascarar_credenciais(texto)` | esconde só o valor da senha (e o login da mesma mensagem), sem apagar a conversa; o gatilho `mascara_credencial` usa no insert e no update (02/12). Desde 11/12 pula o que vem entre "senha" e o valor (até 4 palavras: *"do Wi-Fi"*, *"da CPFL"*, *"nova"*, *"padrão"*) e aceita *"é"*, *"era"*, *"fica"*, *"a seguinte"* e *"abaixo"* como separador. Esconde o valor que vem depois de ":" ou "=", o que tem cara de senha (4 letras ou mais, com número, símbolo ou maiúscula no meio) e, no Wi-Fi, o que vem depois de "é" e não é palavra comum ("a mesma", "errada"). O `webhook-whatsapp-v2` e a `isabela-atendimento` têm a mesma regra em JavaScript (`mascara`): mudou uma, mude as três |
+| `mascarar_credenciais(texto)` | esconde só o valor da senha (e o login da mesma mensagem), sem apagar a conversa; o gatilho `mascara_credencial` usa no insert e no update (02/12). Desde 11/12 pula o que vem entre "senha" e o valor (até 4 palavras: *"do Wi-Fi"*, *"da CPFL"*, *"nova"*, *"padrão"*) e aceita *"é"*, *"era"*, *"fica"*, *"a seguinte"* e *"abaixo"* como separador. Esconde o valor que vem depois de ":" ou "=", o que tem cara de senha (4 letras ou mais, com número, símbolo ou maiúscula no meio) e, no Wi-Fi, o que vem depois de "é" e não é palavra comum ("a mesma", "errada"). Desde 15/12 o modem conta como Wi-Fi (*"a senha do modem é X"*), e as palavras de onde a senha fica (*"atrás"*, *"embaixo"*, *"escrita"*, *"colada"*...) contam como palavra comum: *"a senha do wifi fica atrás do roteador"* escondia o "atrás". O `webhook-whatsapp-v2` e a `isabela-atendimento` têm a mesma regra em JavaScript (`mascara`): mudou uma, mude as três |
 | `obra_no_posvenda(obra)` | quem é cliente do pós-venda: chegou na última etapa da trilha, não foi cancelada, não é a obra da visita do plano, e a manutenção só conta se o cliente não tiver outra obra ativa (02/12) |
 | `cliente_da_obra_achar(nome, telefone)` · `obra_cliente_auto()` (gatilho `trg_obra_cliente_auto`) · `clientes_criar_das_obras(simular)` | **toda obra ganha cliente** (02/12): junta a um cadastro que já existe só com o mesmo telefone (`fone_nucleo`) **e** uma palavra do nome em comum (`nomes_tem_palavra_comum`); senão cria com os dados da obra. O gatilho age na obra sem `cliente_id` ao inserir ou salvar e nunca derruba a gravação; a rotina faz as que já existem, uma a uma, e simula por padrão. Só service_role |
 | `aprovacao_grupo_montar(modo, itens)` · `aprovacao_grupo_registrar(tipo, msg, ids, lote, ordem, texto)` | o que postar no grupo do pós-venda para aprovação: `novas` (o horário automático: o que não foi mostrado no grupo em 3 dias), `todas` (o pedido de lista; o que foi mandado há menos de 15 minutos fica com ↑) ou `itens` (a versão nova de um texto ajustado); a lista com o número do dia e uma mensagem por item · guarda o id da Z-API de cada mensagem postada (com o mesmo texto, a anterior não vira "versão antiga"). A `aprovacao_grupo_preparar(itens)` de 07/12 chama a montar. Só service_role (07/12; 09/12) |
@@ -5284,6 +5284,22 @@ Conferido no banco em **22/09/2026**.
       senha, Wi-Fi ou rede, e nenhuma tinha senha sem máscara. A que parecia (4970, *"Vou ter que mudar a
       senha ..."*) era *"primeiro"*. Das 15 frases de teste, só *"a senha do modem é ..."* passou, porque a
       regra não trata "modem" como Wi-Fi (trata wi-fi, wifi, internet, rede e roteador).
+
+      **Corrigido em 15/12** (Vitor: *"Pode fazer suas recomendações"*;
+      `migrations/2026-12-15_senha_do_modem_escondida.sql`). O banco foi às 12h32; o `webhook-whatsapp-v2` v19, às
+      12h39; e a `isabela-atendimento` v18, às 12h43. O que mudou:
+      - o modem entrou na lista do Wi-Fi;
+      - as palavras de onde a senha fica (atrás, embaixo, debaixo, dentro, escrita, anotada, colada, impressa)
+        entraram nas palavras comuns. Antes, *"a senha do wifi fica atrás do roteador"* escondia o "atrás".
+
+      Como foi conferido:
+      - simulado antes de gravar, nenhuma mensagem gravada muda (nenhuma cita a senha do modem);
+      - o banco e as duas funções escondem igual nas 65.824 frases de teste, bloco por bloco;
+      - os testes da escada (24, 12 e 15) e o do webhook passaram;
+      - nas duas funções, o que foi enviado é igual ao repositório, o token errado leva 403, e o modo simulado
+        respondeu normal.
+
+      Fica de fora *"a senha do modem e do wifi é X"*: o "e" é lido como separador, como já era na do Wi-Fi.
 - [ ] **Agente SDR na OpenAI: confirmar onde ele roda** (10/12). A pesquisa de 10/12 achou que a OpenAI
       desligou a Assistants API em 26/08/2026 e o construtor de agentes (Agent Builder) em 30/11/2026.
       A planilha "BASE ATENDIMENTOS IA" foi atualizada em 10/12 às 20h06, então o SDR continua rodando:
@@ -5312,8 +5328,12 @@ Conferido no banco em **22/09/2026**.
       sai aviso de geração baixa para usina que voltou da falta de internet (`regua_contatos`, modelo
       `geracao_baixa`, criado em 16/12). Quando voltarem, as que estavam sem internet em 15/12 são o teste:
       JACIR (4143), SANDRA (4739), Patrick (4872), JORGE NAKAZA (4846, desde 14/12) e LUCINEI (4201).
-      O aviso das 10h20 escreve *"4 mensagems esperando sua revisão"*: é o plural do
-      `mensagens-usina-auto` (linha 184), para corrigir na próxima publicação dessa função.
+      Simulada às 12h50 de 15/12 com o código novo, a rodada não escreveria nenhum aviso. O plural *"4 mensagems"*
+      do aviso das 10h20 foi corrigido no `mensagens-usina-auto` v12, às 12h50 de 15/12. Na mesma passada, a
+      cobrança das fotos à equipe (`cobranca-fotos` v7, às 12h51) passou a dizer *"Falta 1 item obrigatório"* e
+      *"Faltam 3 itens obrigatórios"*; antes era *"Faltam 1 item"* e *"3 items"*. Nas duas funções, o que foi
+      enviado é igual ao repositório, e o token errado leva 403. A cobrança das fotos não tem modo simulado: a
+      primeira de verdade é a das 8h de 16/12.
 
 Próximos módulos: garantia e nota fiscal · tela de indicação com o funil novo ·
 comercial (o mapa do Ploomes está a caminho; ver acima).

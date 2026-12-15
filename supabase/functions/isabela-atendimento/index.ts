@@ -124,10 +124,11 @@ const nomeCliente = (s: string) => String(s || '').trim().split(/\s+/).slice(0, 
 // senha é a mesma da mascarar_credenciais do banco: mudou lá, mude aqui (e na outra função,
 // webhook-whatsapp-v2 e isabela-atendimento têm esta mesma cópia). 11/12: a de antes
 // escondia só a palavra seguinte a "senha", e em "A senha do Wi-Fi é: X" escondia o "do".
+// 15/12: o modem conta como Wi-Fi ("a senha do modem é X"), e "fica atrás dele" não é senha.
 const RE_SENHA = new RegExp(
   '(senha|password|passw\\w*|\\bpwd\\b|\\bpin\\b|\\bpass\\b)'
   + '((?:\\s+(?:d[oa]s?|de|pra|para|pro|no|na)\\s+(?:wi\\s*-?\\s*fi|[^\\s:=]+)'
-  + '|\\s+(?:wi\\s*-?\\s*fi|wifi|internet|rede|roteador|app|aplicativo|cpfl|portal|site|conta'
+  + '|\\s+(?:wi\\s*-?\\s*fi|wifi|internet|rede|roteador|modem|app|aplicativo|cpfl|portal|site|conta'
   + '|dele|dela|nova|novo|atual|antiga|antigo|correta|certa|padr[aã]o|provis[oó]ri[ao]'
   + '|tempor[aá]ri[ao]|inicial)(?=[\\s:=]|$)){0,4})'
   + '((?:\\s*(?:(?:é|eh|e|era|seria|fica|[ao]\\s+seguinte|seguinte|padr[aã]o|abaixo)(?=[\\s:=])'
@@ -138,7 +139,10 @@ const SENHA_COMUM = new RegExp('^(a|o|as|os|um|uma|mesma|mesmo|nova|novo|outra|o
   + '|sua|seu|dele|dela|nossa|nosso|antiga|antigo|atual|qual|ainda|tambem|também|so|só'
   + '|muito|muita|grande|pequena|facil|fácil|dificil|difícil|simples|forte|fraca|segura'
   + '|aqui|ali|la|lá|trocada|alterada|nome|numero|número|padrao|padrão|que|de|do|da|no|na'
-  + '|para|pra|com|sem|por|pelo|pela|uma|duas|tres|três|ok|isso)$');
+  + '|para|pra|com|sem|por|pelo|pela|uma|duas|tres|três|ok|isso'
+  // onde ela fica (15/12): "a senha do modem fica atrás dele" não esconde o "atrás"
+  + '|atras|atrás|embaixo|debaixo|dentro|escrita|escrito|anotada|anotado|colada|colado'
+  + '|impressa|impresso)$');
 const mascara = (t: string) => {
   let s = String(t || '');
   if (/(senha|password|passw|\bpwd\b|\bpin\b|\bpass\b)/i.test(s)) {
@@ -149,7 +153,7 @@ const mascara = (t: string) => {
       if (n >= 3 && !/^https?:\/\//i.test(v) && !/^\*+$/.test(v)
           && (/[:=]/.test(m[3])
               || (n >= 4 && (/[0-9]/.test(v) || /[@#$%&*!?_]/.test(v) || /^.+[A-Z]/.test(v)))
-              || (/(wi\s*-?\s*fi|wifi|internet|rede|roteador)/i.test(m[2]) && /(é|eh|era|seria|fica)/i.test(m[3])
+              || (/(wi\s*-?\s*fi|wifi|internet|rede|roteador|modem)/i.test(m[2]) && /(é|eh|era|seria|fica)/i.test(m[3])
                   && n >= 4 && !SENHA_COMUM.test(v.toLowerCase())))) {
         s = s.split(m[1] + m[2] + m[3] + v).join(m[1] + m[2] + m[3] + '***');
         achou = true;
