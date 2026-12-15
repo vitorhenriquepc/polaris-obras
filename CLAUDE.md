@@ -1507,8 +1507,8 @@ instância POS-VENDA da Z-API) — os clientes já falam com ela pelo nome. Em
 |---|---|
 | 1 h útil sem resposta | aviso no privado do **vendedor** da obra (sem vendedor, vai direto ao pós-venda) |
 | 2 h úteis | aviso ao **pós-venda** (`resp_posvenda`, a Lívia) |
-| mensagem mandada no sábado, domingo ou feriado | passadas 2 h (entre 8h e 20h), a Isabela diz **no grupo** que o atendimento é de segunda a sexta e em que dia alguém retoma |
-| mensagem mandada depois das 18h de um dia útil (desde 10/12) | passadas 2 h (até as 21h), a Isabela diz **no grupo** que alguém retoma no próximo dia útil, a partir das 8h |
+| mensagem mandada no sábado, domingo ou feriado | passada 1 h (entre 8h e 20h; eram 2 h até 14/12), a Isabela diz **no grupo** que o atendimento é de segunda a sexta e em que dia alguém retoma |
+| mensagem mandada depois das 18h de um dia útil (desde 10/12) | passada 1 h (até as 21h; eram 2 h até 14/12), a Isabela diz **no grupo** que alguém retoma no próximo dia útil, a partir das 8h |
 
 "Hora útil" é segunda a sexta, `atendimento_hora_ini`–`atendimento_hora_fim`
 (8h–18h), fora dos `feriados` — `minutos_uteis(ini, fim)`. Mensagem de sexta
@@ -1541,7 +1541,7 @@ final de semana ... se ninguém responder ele em 2 horas, pode lançar essa mens
 falando que no próximo dia ... a partir do horário das 8 horas"*;
 `migrations/2026-12-10_aviso_da_noite.sql` e `..._liga.sql`, `isabela-atendimento` v10). Ligado às
 20h30 de 10/12.
-- A mensagem mandada **depois das 18h** de um dia útil, 2 h sem resposta (`atendimento_noite_min`),
+- A mensagem mandada **depois das 18h** de um dia útil, 2 h sem resposta (`atendimento_noite_min`; 1 h desde 14/12),
   ganha no grupo, **até as 21h** (`atendimento_noite_hora_fim`), o texto fixo
   `atendimento_noite_texto`: *"Recebemos sua mensagem! Nosso atendimento é de segunda a sexta, das
   8h às 18h — amanhã (sexta-feira, 11/12), a partir das 8h, alguém da nossa equipe retoma o contato
@@ -1555,7 +1555,7 @@ falando que no próximo dia ... a partir do horário das 8 horas"*;
   escada. Antes era "um a cada 3 dias".
 - A IA lê a conversa antes, como no fim de semana: "ok", agradecimento e o que já foi respondido não
   ganham aviso. A mensagem que chega depois das 19h, cujas 2 h passam das 21h, não ganha aviso no meio
-  da semana: a equipe responde a partir das 8h.
+  da semana: a equipe responde a partir das 8h (com 1 h, desde 14/12, a que chega depois das 20h).
 
 **Simulado antes de ligar** (o replay, que nunca envia), nas noites de 17 a 21/11, de 03 a 05/12 e de
 08 a 10/12, das 18h às 23h, e no fim de semana de 06 e 07/12: o aviso da noite teria saído **4 vezes**
@@ -1588,6 +1588,36 @@ avisam; com 50 minutos avisa; já avisado não avisa de novo, e 25 h depois avis
 20h00 foi a primeira de verdade da v16: 22 candidatos e nenhum erro. A simulação das 20h02, com a falha
 forçada nos dois grupos com espera aberta (4865 e 5146), devolveu os dois avisos com o texto e *"fora do
 expediente"* (era sábado), e `atendimento_falha_ia` continuou vazia.
+
+**Desde 14/12, 1 hora, e o aviso que vence no fim da janela não se perde** (Vitor: *"a Isabela não está
+falando do horário de funcionamento para os clientes, cliente 5034. Deixei padrão depois do horário de
+funcionamento depois de 1 hora sem mensagem dispara"*; `migrations/2026-12-14_aviso_de_horario_1h.sql`,
+`isabela-atendimento` v17).
+- O Wilson Neves (5034) mandou uma foto às 18h54 de 14/12 e duas perguntas sobre a instalação às 18h55, e
+  seguiu escrevendo até as 21h51. Com a espera de 2 h, o aviso venceu às 20h55. A Isabela confere de 15 em
+  15 minutos e só manda o aviso da noite até as 21h: às 20h45 faltavam 10 minutos, e às 21h00 a janela já
+  tinha fechado. Era assim para todo aviso que vencia nos últimos 15 minutos da janela: das 20h45 às 21h,
+  na noite de dia útil, não saía nunca; das 19h45 às 20h, no fim de semana, saía às 8h do dia seguinte.
+- A espera dos dois avisos de horário (`atendimento_noite_min` e `atendimento_fds_min`) passou de 120 para
+  60 minutos, às 22h02 de 14/12.
+- A janela passou a valer para o vencimento do aviso, não para a hora da rodada: o que vence dentro dela
+  sai na rodada seguinte, até `atendimento_aviso_tolerancia_min` (20) minutos depois do vencimento, mesmo
+  que essa rodada já caia depois das 21h (ou das 20h no fim de semana). No ar às 22h17 de 14/12. As
+  janelas não mudaram, e o que vence fora delas segue como era.
+- Com 1 h, a mensagem mandada depois das 20h de um dia útil não ganha aviso à noite: a equipe responde a
+  partir das 8h, e o vendedor é avisado depois de 1 h útil, às 9h (a de sexta ganha o aviso de fim de
+  semana às 8h de sábado). No fim de semana e no feriado, a mandada depois das 19h ganha o aviso às 8h do
+  dia seguinte se ele também for de folga (do sábado para o domingo); se o dia seguinte for útil (domingo à
+  noite), não ganha, e a equipe responde a partir das 8h.
+- **Testado** no Node, com o `index.ts` de verdade e o banco, a IA e a Z-API de mentira: 23 cenários de
+  horário (noite de dia útil, sexta, véspera de feriado, sábado, domingo, feriado, já avisado na folga,
+  mensagem do expediente) e uma rodada fora do modo simulado. O código novo manda nos casos da borda
+  (mensagem às 19h50 e às 19h59 com a rodada das 21h00; sábado às 18h58 com a rodada das 20h00), e o de
+  antes reproduz a falha. Depois de publicar, o que foi enviado é igual ao repositório (conferido no
+  registro da sessão), o token errado leva 403 e a rodada simulada das 22h18 leu os 23 grupos sem erro.
+- O aviso do Wilson saiu às 22h02: a janela da noite foi aberta até as 23h só para uma rodada de verdade,
+  que mandou o aviso a ele (era o único cliente nessa situação), e voltou a 21h antes da rodada das 22h15.
+  A cópia voltou do grupo 10 s depois.
 
 ⚠️ **Até 15/10 o que saía pelo número da Isabela não era gravado** — nem as
 automáticas, nem o que alguém **digitava** no WhatsApp dela —, e resposta
@@ -2465,9 +2495,10 @@ Prefira criar parâmetro a chumbar número no código.
 | `atendimento_ativo` · `atendimento_fds_ativo` | **1** · **1** (desde 15/10 17:17) | a escada da Isabela (avisos à equipe) · o aviso de horário no grupo no fim de semana e feriado |
 | `atendimento_vendedor_min` · `atendimento_posvenda_min` | **60 · 120** (desde 15/10; eram 120 · 240) | minutos úteis sem resposta até avisar o vendedor · o pós-venda |
 | `atendimento_hora_ini` · `atendimento_hora_fim` | 8 · 18 | o horário que conta como "hora útil" |
-| `atendimento_fds_min` · `atendimento_fds_hora_ini` · `atendimento_fds_hora_fim` | 120 · 8 · 20 | espera e janela do aviso de fim de semana |
+| `atendimento_fds_min` · `atendimento_fds_hora_ini` · `atendimento_fds_hora_fim` | **60** (desde 14/12; era 120) · 8 · 20 | espera e janela do aviso de fim de semana |
 | `atendimento_fds_texto` | texto fixo | o que a Isabela diz no grupo; `{quando}` vira "na segunda-feira (DD/MM)" |
-| `atendimento_noite_ativo` · `atendimento_noite_min` · `atendimento_noite_hora_fim` | **1** (desde 20h30 de 10/12) · 120 · 21 | o aviso da noite no meio da semana (§4): liga/desliga, os minutos sem resposta e até que hora ele sai |
+| `atendimento_noite_ativo` · `atendimento_noite_min` · `atendimento_noite_hora_fim` | **1** (desde 20h30 de 10/12) · **60** (desde 14/12; era 120) · 21 | o aviso da noite no meio da semana (§4): liga/desliga, os minutos sem resposta e até que hora ele sai |
+| `atendimento_aviso_tolerancia_min` | 20 (desde 14/12) | até quantos minutos depois do vencimento o aviso de horário ainda sai, quando venceu dentro da janela e a rodada seguinte já caiu fora dela (as rodadas são de 15 em 15 minutos; §4, a escada) |
 | `atendimento_noite_texto` | texto fixo | o aviso da noite; `{quando}` vira "amanhã (sexta-feira, 11/12)" ou, na sexta e na véspera de feriado, "na segunda-feira (15/12)" |
 | `atendimento_desde` | 2026-10-15T20:17:01Z | ao ligar, só olha mensagem depois disto |
 | `atendimento_falha_ia_aviso` · `atendimento_falha_ia_min` | **1** (desde 12/12) · 45 | o aviso à pós-venda quando a IA não consegue ler a conversa de um grupo (§4, a escada): liga/desliga (em 0, a falha continua gravada) e os minutos de falha até avisar |
@@ -5087,6 +5118,11 @@ Conferido no banco em **22/09/2026**.
       ela disse que os avisos de 03/11 (LUCINEI, 781) e 05/11 (SOLANGE, 819) estavam "aguardando aprovação".
       Hoje a aprovação `aguardando` só aparece com a mensagem ainda na fila (`pendente`), e a "usina" diz o
       motivo de quem saiu da fila ou foi cancelado.
+- [ ] **Aviso de horário com 1 hora: ver a primeira semana** (14/12; §4, a escada). Conferir em
+      `atendimento_espera` os `fds_avisado_em` de 15 a 21/12: quantos avisos saíram, a que horas (o que vence
+      até as 21h sai até as 21h20) e se algum cliente estranhou. Falta o Vitor dizer se a janela da noite
+      continua até as 21h (`atendimento_noite_hora_fim`): com 1 h, quem escreve depois das 20h de um dia útil
+      não recebe o aviso à noite, só a resposta da equipe a partir das 8h.
 - [ ] **Isabela treinável, fase 1: ver a primeira sexta** (§4, "A Isabela treinável"; no ar em 11/12). Em 18/12, a
       prova das 15h (`isabela_prova_rodada` com motivo `semanal`: quantas passaram, quanto custou, se alguma reprovou
       por defeito da pergunta) e a primeira revisão de verdade às 16h05 (`isabela_revisao`; o resumo e as lições no

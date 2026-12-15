@@ -4,19 +4,30 @@ import { avisarEquipe, semSegredo } from './avisar_equipe.ts';
 // Isabela — escada de atendimento nos grupos de cliente (Vitor, 14/10).
 //
 // Cliente escreve no grupo e ninguém da equipe responde:
-//   2 h úteis → aviso no privado do VENDEDOR da obra (sem vendedor, vai ao pós-venda)
-//   4 h úteis → aviso ao pós-venda (equipe.resp_posvenda)
-//   mensagem mandada no sábado, domingo ou feriado: passadas 2 h, a Isabela diz
-//   NO GRUPO que o atendimento é de segunda a sexta e que alguém retoma o contato.
+//   1 h útil → aviso no privado do VENDEDOR da obra (sem vendedor, vai ao pós-venda)
+//   2 h úteis → aviso ao pós-venda (equipe.resp_posvenda)
+//   (atendimento_vendedor_min e atendimento_posvenda_min; eram 2 h e 4 h até 15/10)
+//   mensagem mandada no sábado, domingo ou feriado: passada 1 h (atendimento_fds_min),
+//   a Isabela diz NO GRUPO que o atendimento é de segunda a sexta e que alguém retoma o
+//   contato, das 8h às 20h.
 //   10/12: também a mensagem mandada depois das 18h num dia útil (Vitor: "se ninguém
-//   responder ele em 2 horas, pode lançar essa mensagem no grupo"): passadas 2 h e até
-//   as 21h (atendimento_noite_hora_fim), a Isabela diz que alguém retoma no próximo dia
-//   útil, a partir das 8h (atendimento_noite_ativo, atendimento_noite_texto). A de sexta
-//   (ou de véspera de feriado) que passa das 21h sem resposta ganha o aviso de fim de
-//   semana no dia seguinte, a partir das 8h. Um aviso de horário por folga em cada grupo:
-//   a folga vai do fim de um expediente (18h) ao começo do seguinte (8h do próximo dia
-//   útil), e só conta a mensagem mandada dentro dela. Mensagem de horário de expediente
-//   continua com a escada (Vitor, 14/10: avisar depois expõe que ninguém respondeu).
+//   responder ele em 2 horas, pode lançar essa mensagem no grupo"): passada 1 h
+//   (atendimento_noite_min) e até as 21h (atendimento_noite_hora_fim), a Isabela diz que
+//   alguém retoma no próximo dia útil, a partir das 8h (atendimento_noite_ativo,
+//   atendimento_noite_texto). A de sexta (ou de véspera de feriado) que passa das 21h sem
+//   resposta ganha o aviso de fim de semana no dia seguinte, a partir das 8h. Um aviso de
+//   horário por folga em cada grupo: a folga vai do fim de um expediente (18h) ao começo do
+//   seguinte (8h do próximo dia útil), e só conta a mensagem mandada dentro dela. Mensagem de
+//   horário de expediente continua com a escada (Vitor, 14/10: avisar depois expõe que
+//   ninguém respondeu).
+//   14/12 (v17; Vitor: "depois do horário de funcionamento depois de 1 hora sem mensagem
+//   dispara"): a espera dos dois avisos de horário passou de 2 h para 1 h (só a config). E a
+//   janela vale para o VENCIMENTO do aviso, não para a hora da rodada: a Isabela confere de 15
+//   em 15 minutos, e o aviso que vencia nos últimos 15 minutos da janela caía na rodada das
+//   21h (ou das 20h no fim de semana), já fora dela, e não saía. O Wilson (5034) escreveu às
+//   18h55 de 14/12, o aviso de 2 h venceu às 20h55, e nada foi. Hoje o aviso que vence dentro
+//   da janela sai na rodada seguinte, até atendimento_aviso_tolerancia_min (20) minutos depois
+//   do vencimento.
 // Antes de avisar, a IA lê a conversa e decide se a mensagem precisa mesmo de
 // resposta e se alguma mensagem nossa — inclusive automática — já respondeu.
 // O que sai pelo número da Isabela não fica em mensagens_recebidas; por isso
@@ -233,6 +244,9 @@ Deno.serve(async (req: Request) => {
       noiteMin: num('atendimento_noite_min', 120),
       noiteFim: num('atendimento_noite_hora_fim', 21),
       noiteTexto: C.atendimento_noite_texto || '',
+      // 14/12: até quantos minutos depois do vencimento o aviso de horário ainda sai, se ele
+      // venceu dentro da janela e a rodada seguinte já caiu fora dela (as rodadas são de 15 min)
+      avisoTolerancia: num('atendimento_aviso_tolerancia_min', 20),
       // no simulado e no replay, o corpo pode trocar o modelo (teste de modelo, 11/12)
       modelo: String((simular && body.modelo) || C.ia_modelo || MODELO_PADRAO),
       esforco: String((simular && body.esforco != null) ? body.esforco : (C.ia_esforco || '')),
@@ -285,6 +299,14 @@ Deno.serve(async (req: Request) => {
     const janelaAviso = (T: Date) => diaUtil(T)
       ? hh(T) >= P.hFim && hh(T) < P.noiteFim
       : hh(T) >= P.fdsIni && hh(T) < P.fdsFim;
+    // 14/12: a janela vale para o vencimento do aviso. O que venceu dentro dela sai na rodada
+    // seguinte, mesmo que essa rodada já seja depois do fim (21h na noite, 20h no fim de semana),
+    // até P.avisoTolerancia minutos depois do vencimento. Sem isso, o que vencia das 20h45 às
+    // 21h não saía nunca (o Wilson, 5034, em 14/12). O que vence fora da janela segue como era:
+    // na noite do dia útil, não sai; no fim de semana e no feriado, sai às 8h do dia seguinte.
+    const tolMs = () => P.avisoTolerancia * 60000;
+    const podeAvisar = (T: Date, venceu: Date) => janelaAviso(T)
+      || (janelaAviso(venceu) && T.getTime() >= venceu.getTime() && T.getTime() - venceu.getTime() <= tolMs());
     const avisadoNaFolga = (st: { fds_em?: string }, folga: Date | null) =>
       !!(folga && st.fds_em && new Date(st.fds_em) >= folga);
 
@@ -416,8 +438,11 @@ Responda APENAS com JSON:
     async function decidir(c: any, T: Date, st: Estado) {
       const minCorr = (T.getTime() - new Date(c.desde).getTime()) / 60000;
       const folga = inicioFolga(T);
+      // a janela da rodada, ou o começo da tolerância depois do fim dela (14/12): quem decide se
+      // o aviso sai é o vencimento, lá embaixo, depois de a IA apontar a mensagem que espera
+      const naJanela = janelaAviso(T) || janelaAviso(new Date(T.getTime() - tolMs()));
       const devido = (expediente(T) && c.min_uteis >= P.vendMin && (!st.vend_em || !st.pos_em))
-        || (!!folga && janelaAviso(T) && !avisadoNaFolga(st, folga) && new Date(c.ultima) >= folga
+        || (!!folga && naJanela && !avisadoNaFolga(st, folga) && new Date(c.ultima) >= folga
             && minCorr >= Math.min(P.fdsMin, P.noiteMin) && T.getTime() - new Date(c.ultima).getTime() < 3 * 86400000);
       if (!devido) return null;
 
@@ -446,16 +471,17 @@ Responda APENAS com JSON:
       const pend = new Date(p.pendente_desde || c.desde);
       const { data: mu } = await admin.rpc('minutos_uteis', { p_ini: pend.toISOString(), p_fim: T.toISOString() });
       const minUteis = Number(mu || 0);
-      const minCorrPend = (T.getTime() - pend.getTime()) / 60000;
       const vend = vendedorDe(c);
       const out: any = { minUteis, pend };
       if (expediente(T) && minUteis >= P.vendMin && !st.vend_em) out.degrau1 = vend || posvenda;
       if (expediente(T) && minUteis >= P.posMin && !st.pos_em && vend) out.degrau2 = posvenda;
       // o aviso de horário é para quem escreveu FORA do expediente: no fim de semana ou
       // feriado (Vitor, 14/10) ou depois das 18h de um dia útil (Vitor, 10/12). Mensagem
-      // mandada no expediente e sem resposta é assunto da escada, não do aviso no grupo
-      if (folga && pend >= folga && janelaAviso(T) && !avisadoNaFolga(st, folga)
-          && minCorrPend >= (diaUtil(pend) ? P.noiteMin : P.fdsMin)) out.fds = true;
+      // mandada no expediente e sem resposta é assunto da escada, não do aviso no grupo.
+      // A espera é a do dia em que o cliente escreveu (noite de dia útil ou fim de semana), e
+      // o aviso sai na janela da rodada ou, se venceu dentro dela, até a tolerância (14/12)
+      const venceu = new Date(pend.getTime() + (diaUtil(pend) ? P.noiteMin : P.fdsMin) * 60000);
+      if (folga && pend >= folga && T >= venceu && podeAvisar(T, venceu) && !avisadoNaFolga(st, folga)) out.fds = true;
       return out;
     }
 
