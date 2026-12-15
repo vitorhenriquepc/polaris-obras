@@ -308,6 +308,49 @@ aparecem se alguma obra tiver trava. Nada a ligava ao Fast Track.
 refaz a conta da descrição. E, se a leitura da descrição mudar, as colunas calculadas das
 obras antigas só se refazem quando a linha for alterada.
 
+### A data de instalação leva a obra para a Execução, com uma mensagem só
+Pedido do Vitor em 15/12 (*"quando a gente já marca a data de instalação da equipe, eu queria que já
+automaticamente já avançasse para a parte de execução de obra ... e já mandasse uma mensagem só"*). Até então
+eram dois movimentos no card e duas mensagens longas ao cliente: a da etapa 6 (*"A instalação dos painéis e
+inversor está em andamento no seu imóvel!"*, *"Prazo: 1 a 7 dias úteis"*) e a do agendamento. Desde 15/10, 26
+de 36 obras receberam as duas; em 14, com menos de 10 minutos entre uma e outra (sete na manhã de 14/12, das
+8h52 às 9h11). Muda só o `painel.html` e o `cliente.html`; o banco não mudou. **Ainda não está no ar:** espera
+o OK do Vitor no texto e vai depois das 18h (§11).
+
+- **Marcar a data de instalação (hoje ou depois) no card de uma obra da trilha padrão que ainda não chegou à
+  Execução** grava a obra na Execução (6) no mesmo salvar (`agendaLevaExecucao`). O cliente recebe **uma**
+  mensagem (`msgAgendaExecucao`): *"📅 Maria, sua instalação está agendada! / Data: 28/12/2026 / 📍 Local: ...
+  / 🔨 Com a data marcada, sua obra entrou na etapa Execução da Obra. Um dia antes enviamos um lembrete com tudo
+  que precisa ficar liberado no local. 😉 / Se essa data não for boa para você, é só nos avisar por aqui. /
+  Acompanhe sua obra em tempo real neste link: ..."*. A tela pergunta antes, como o agendamento perguntava, e
+  sem grupo abre o WhatsApp pessoal com o texto. A equipe recebe o aviso de sempre. Embaixo do campo da data, o
+  card diz o que vai acontecer ao salvar (`agendaPrevia`).
+- **A trava da compra continua valendo:** sem Fast Track e sem a data da aprovação, a data é salva, a obra fica
+  onde está, o cliente recebe o aviso da data de antes e a tela diz por que a obra não foi. É o caso da 4950 em
+  15/12: na Aprovação, sem Fast Track (18 kW), com a instalação marcada para 17/12.
+- **A remarcação** que leva a obra para a Execução manda só a mensagem da nova data. **A data que já passou**
+  continua sendo registro: não leva a obra e não avisa o cliente. **A etapa escolhida para trás** no mesmo salvar
+  não é empurrada para a Execução. **A obra nova** e **a manutenção** ficam como eram.
+- **Na Execução com a instalação marcada e por fazer, a mensagem da etapa é a mensagem única**
+  (`agendaNaExecucao`), por qualquer caminho: arrastar no quadro (ou o "Avançar ▶") uma obra que já tem a data,
+  escolher a Execução no card, o 📣 (um botão, *"📅 Instalação agendada para 28/12/2026 · Execução da Obra"*, no
+  lugar dos dois de antes) e o WhatsApp pessoal. Sem data, ou com ela passada, segue o texto da etapa de sempre.
+- **Levar para a Execução sem data**, no quadro ou no card, pergunta antes: *"... ainda não tem data de
+  instalação. Marque a data no card: a obra vai sozinha para a Execução e o cliente recebe uma mensagem só, com a
+  data. Levar para a Execução mesmo assim, sem data?"*. Desistir abre o card na data.
+- A data e a vistoria no mesmo salvar mandam duas mensagens, nesta ordem: a única e a da vistoria pedida antes da
+  instalação. Antes, a da vistoria saía primeiro.
+- **O 📦 da entrega do material** continua no cartão da Execução enquanto a entrega e a instalação estão por vir;
+  a entrega que já passou não aparece na Execução, como antes.
+- **A página do cliente**, na Execução com a instalação por vir, mostra *"📅 Instalação agendada para 28/12/2026
+  (segunda-feira)"* no lugar do *"Prazo: 1 a 7 dias úteis"*. Com a data passada, o prazo de sempre.
+
+**Testado no Chromium** com o supabase-js de verdade (o arquivo do jsDelivr) e um Supabase de mentira, sem tocar
+em produção: 66 de 66 conferências em 21 cenários (os de cima, a aba velha guardando a mensagem única para o 📣, a
+trava da compra no quadro, o campo da vistoria aparecendo com a data e a página do cliente). Contra o painel de
+antes, 37 de 66: falham só os comportamentos que mudaram, e o cenário da data com a Execução no mesmo salvar
+reproduz as duas mensagens.
+
 ### Obra cancelada: sai de tudo, não se apaga
 Cliente que desistiu **se cancela, não se exclui** (23/10, BARBARA EDEN BINE 4756 —
 o Vitor pediu "excluir do sistema"). Excluir não dava e não devia: a obra tinha
