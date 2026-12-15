@@ -44,12 +44,15 @@ function com55(tel?: string | null) {
 // webhook-whatsapp-v2 e isabela-atendimento têm esta mesma cópia). 11/12: a de antes
 // escondia só a palavra seguinte a "senha", e em "A senha do Wi-Fi é: X" escondia o "do".
 // 15/12: o modem conta como Wi-Fi ("a senha do modem é X"), e "fica atrás dele" não é senha.
+// 15/12 (noite): depois de "Senha:", a linha inteira (até outro rótulo, como "Rede:"); numa conversa
+// de Wi-Fi (ou com wifi = true, a pergunta do Wi-Fi aberta na obra), "senha é X" e "senha X" (8 letras
+// ou mais) escondem o X; "Senha:" vazio com "Rede:" ou a nossa assinatura embaixo não esconde nada.
 const RE_SENHA = new RegExp(
   '(senha|password|passw\\w*|\\bpwd\\b|\\bpin\\b|\\bpass\\b)'
   + '((?:\\s+(?:d[oa]s?|de|pra|para|pro|no|na)\\s+(?:wi\\s*-?\\s*fi|[^\\s:=]+)'
   + '|\\s+(?:wi\\s*-?\\s*fi|wifi|internet|rede|roteador|modem|app|aplicativo|cpfl|portal|site|conta'
   + '|dele|dela|nova|novo|atual|antiga|antigo|correta|certa|padr[aã]o|provis[oó]ri[ao]'
-  + '|tempor[aá]ri[ao]|inicial)(?=[\\s:=]|$)){0,4})'
+  + '|tempor[aá]ri[ao]|inicial|vivo|claro|tim|net|oi)(?=[\\s:=]|$)){0,4})'
   + '((?:\\s*(?:(?:é|eh|e|era|seria|fica|[ao]\\s+seguinte|seguinte|padr[aã]o|abaixo)(?=[\\s:=])'
   + '|[:=–-]))+\\s*|\\s+)'
   + '(\\S+)', 'gi');
@@ -61,20 +64,63 @@ const SENHA_COMUM = new RegExp('^(a|o|as|os|um|uma|mesma|mesmo|nova|novo|outra|o
   + '|para|pra|com|sem|por|pelo|pela|uma|duas|tres|três|ok|isso'
   // onde ela fica (15/12): "a senha do modem fica atrás dele" não esconde o "atrás"
   + '|atras|atrás|embaixo|debaixo|dentro|escrita|escrito|anotada|anotado|colada|colado'
-  + '|impressa|impresso)$');
-const mascara = (t: string) => {
+  + '|impressa|impresso'
+  // 15/12 (noite): o que vem depois de "senha" sem ":" numa conversa de Wi-Fi ("a senha mudou")
+  + '|está|estava|tinha|veio|chegou|mudou|mudei|muda|mudar|mudaram|trocou|troquei|troca|trocar'
+  + '|trocaram|funciona|funcionou|funcionando|conecta|conectou|conectar|conectando|ficou|fica'
+  + '|continua|continuou|apareceu|aparece|aparecendo|pede|pediu|pedindo|esqueci|esqueceu|lembro'
+  + '|mandei|mando|manda|mandar|envio|enviei|enviar|passei|passo|passa|passar|coloquei|coloca'
+  + '|colocar|digitei|digita|digitar|certinha|certinho|incorreta|incorreto|invalida|inválida'
+  + '|invalido|inválido|bloqueada|bloqueado|numerica|numérica|longa|curta|complicada|complicado'
+  + '|pequeno|mais|meio|tipo|assim|sempre|nunca|super|bastante|ontem|hoje|amanha|amanhã|agora'
+  + '|depois|antes|logo|cedo|tarde|então|entao|porque|pois|quando|onde|como|caso|obrigado'
+  + '|obrigada|valeu|beleza|pronto|deles|delas|desse|dessa|deste|desta|nesse|nessa|neste|nesta'
+  + '|precisa|precisam|preciso|esteja|estiver|contém|contem|possui|usava|serve|servir|deve|devo|pode'
+  + '|podem|posso|consigo|consegue|lembrar|lembra|sabe|saber|tenho|temos|tava|estão|estao|vamos'
+  + '|atualizada|atualizado|cadastrada|cadastrado|configurada|configurado|resetada|resetado|salva|salvo'
+  + '|filho|filha|marido|esposa|mulher|mãe|mae|pai|irmão|irmao|irmã|irma|neto|neta|genro|nora|vizinho|vizinha'
+  + '|pros|pras|vocês|voces|você|voce|eles|elas|k+|(ha)+|(rs)+)$');
+// 15/12 (noite): o fim do valor de "Senha:" na mesma linha é outro rótulo ("..., Rede: X")
+const FIM_SENHA = new RegExp('[\\s,;/|]+(?:e\\s+)?(?:(?:a|o)\\s+)?'
+  + '(?:nome|rede|wi\\s*-?\\s*fi|wifi|ssid|login|usu[aá]rio|usuario|username|user|e-?mail|cpf|senha|password)'
+  + '[^:=]{0,25}[:=]', 'i');
+const mascara = (t: string, wifi = false) => {
   let s = String(t || '');
   if (/(senha|password|passw|\bpwd\b|\bpin\b|\bpass\b)/i.test(s)) {
     let achou = false;
+    // a conversa é de Wi-Fi (a mensagem fala da rede, ou a pergunta do Wi-Fi está aberta na obra: wifi):
+    // "rede X senha Y" e "a senha é Y" também escondem o Y
+    const wifiMsg = wifi || /(wi\s*-?\s*fi|wifi|internet|\brede|roteador|modem|\bnet\b)/i.test(s);
     for (const m of [...s.matchAll(RE_SENHA)]) {
       const v = m[4].replace(/[.,;!?)]+$/, '');
       const n = Array.from(v).length;
-      if (n >= 3 && !/^https?:\/\//i.test(v) && !/^\*+$/.test(v)
-          && (/[:=]/.test(m[3])
-              || (n >= 4 && (/[0-9]/.test(v) || /[@#$%&*!?_]/.test(v) || /^.+[A-Z]/.test(v)))
-              || (/(wi\s*-?\s*fi|wifi|internet|rede|roteador|modem)/i.test(m[2]) && /(é|eh|era|seria|fica)/i.test(m[3])
-                  && n >= 4 && !SENHA_COMUM.test(v.toLowerCase())))) {
-        s = s.split(m[1] + m[2] + m[3] + v).join(m[1] + m[2] + m[3] + '***');
+      const pre = m[1] + m[2] + m[3];
+      const rotulo = /[:=]/.test(m[3]);
+      if (n >= 3 && !/^https?:\/\//i.test(v)
+          // "Senha:" vazio com "Rede:" embaixo: o valor é outro rótulo
+          && !/:$/.test(v)
+          // "Senha:" vazio com a nossa assinatura embaixo
+          && !(/^[_*~]*equipe$/.test(v.toLowerCase()) && /polaris energia solar/i.test(s))
+          && (rotulo
+              || (!/^\*+$/.test(v)
+                  && ((n >= 4 && (/[0-9]/.test(v) || /[@#$%&*!?_]/.test(v) || /^.+[A-Z]/.test(v)))
+                      || ((/(wi\s*-?\s*fi|wifi|internet|rede|roteador|modem|\b(?:net|vivo|claro|tim|oi)\b)/i.test(m[2]) || wifiMsg)
+                          && (/(é|eh|era|seria|fica)/i.test(m[3]) || !/\S/.test(m[3]))
+                          // só o espaço, sem "é": 8 letras ou mais (o mínimo de uma senha de Wi-Fi)
+                          && n >= (/\S/.test(m[3]) ? 4 : 8) && !SENHA_COMUM.test(v.toLowerCase())))))) {
+        if (rotulo) {
+          // "Senha: Maria 2024": esconde a linha inteira, até outro rótulo ("Rede:")
+          const p = s.indexOf(pre + v);
+          if (p >= 0) {
+            const resto = s.slice(p + pre.length);
+            const linha = resto.split('\n')[0];
+            const q = linha.search(FIM_SENHA);
+            const oculto = q >= 0 ? linha.slice(0, q) : linha;
+            s = s.slice(0, p) + pre + '***' + resto.slice(oculto.length);
+          }
+        } else {
+          s = s.split(pre + v).join(pre + '***');
+        }
         achou = true;
       }
     }
@@ -85,6 +131,19 @@ const mascara = (t: string) => {
   // fazia a busca voltar atrás em cada posição (65 mil letras, ~4 s)
   return s.replace(/[\w.+-]{1,64}@[\w-]+\.[\w.]+/g, '[e-mail]');
 };
+
+// 15/12 (noite): o texto do cliente que vai para a IA. Com a palavra senha, passa pela regra do banco
+// com a obra (mascarar_credenciais_obra): com a pergunta do Wi-Fi aberta, "a senha é joaozinho" também
+// esconde, mesmo sem a palavra Wi-Fi. Se o banco não responder, vale a regra daqui (sem a obra).
+async function textoParaIA(admin: any, texto: string, obraId: string | null): Promise<string> {
+  if (obraId && /(senha|password|passw|\bpwd\b|\bpin\b|\bpass\b)/i.test(texto)) {
+    try {
+      const { data, error } = await admin.rpc('mascarar_credenciais_obra', { p_texto: texto, p_obra: obraId });
+      if (!error && typeof data === 'string') return mascara(data);   // o e-mail sai pela mascara()
+    } catch (_) { /* cai na regra daqui */ }
+  }
+  return mascara(texto);
+}
 
 // ===== A IA que classifica (v12, 11/12) =====
 // O modelo sai da config (ia_modelo), não do código. Os modelos da geração 5 (o Haiku 5.5
@@ -192,6 +251,10 @@ Responda APENAS com JSON:
 // v17 (11/12): a máscara de senha é a regra do banco (mascarar_credenciais): a de antes escondia só
 // a palavra seguinte a "senha", e "A senha do Wi-Fi é: X" ia inteira para o aviso. E a IA classifica
 // o texto já mascarado: até aqui ela recebia a mensagem crua, com a senha.
+// v20 (15/12, noite): a máscara nova, igual à do banco: depois de "Senha:", a linha inteira; numa conversa
+// de Wi-Fi, "senha é X" e "senha X" também. A pergunta do agendamento passou a pedir rede e senha. E a IA
+// recebe o texto mascarado pela regra do banco com a obra (textoParaIA): com a pergunta do Wi-Fi aberta,
+// "a senha é joaozinho" esconde mesmo sem a palavra Wi-Fi.
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   // solta a trava de mensagem repetida se a gravação falhar, para a Z-API poder
@@ -634,8 +697,10 @@ Deno.serve(async (req: Request) => {
           (cf || []).forEach((c: any) => { K[c.chave] = c.valor; });
           if (K.anthropic_key) {
             const bloco = await exemplosClassificacao(admin);
-            // a senha e o e-mail não vão para a IA (11/12): ela classifica o texto já mascarado
-            const { p } = await classificarIA(K.anthropic_key, mascara(limpo), K.ia_modelo || MODELO_PADRAO, K.ia_esforco || '', bloco);
+            // a senha e o e-mail não vão para a IA (11/12): ela classifica o texto já mascarado.
+            // 15/12 (noite): com a palavra senha, pela regra do banco sabendo da obra (textoParaIA)
+            const paraIA = await textoParaIA(admin, limpo, obra.id);
+            const { p } = await classificarIA(K.anthropic_key, paraIA, K.ia_modelo || MODELO_PADRAO, K.ia_esforco || '', bloco);
             contexto = p.contexto || 'geral'; confianca = p.confianca ?? 0;
             nomeIndicado = p.nome_indicado || null; foneIndicado = p.telefone_indicado || null;
             resumo = p.resumo || null; metodo = 'ia';
