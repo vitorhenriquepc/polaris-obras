@@ -26,7 +26,10 @@
 //      só mandou o nome da rede. A que traz outro assunto (outro_assunto, lido pela IA) segue com a escada.
 //
 // Modos: {simular: true} lê e responde o que faria, sem gravar nem mandar nada;
-// {teste: {casos: [{textos: [...], explicacao: bool}]}} só a leitura da IA, sem obra nenhuma.
+// {teste: {casos: [{textos: [...], explicacao: bool}]}} só a leitura da IA, sem obra nenhuma;
+// {perguntar: {obras: [ids], enviar: true}} manda a pergunta do nome da rede no grupo de cada obra (o
+// texto do 📣 "Perguntar o nome do Wi-Fi", montado no banco: wifi_texto_pergunta), para as obras
+// agendadas antes de a pergunta existir (Vitor, 15/12). Sem enviar: true, só mostra os textos.
 // Chamada pelo gatilho com o cron_token; verify_jwt false.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
@@ -157,6 +160,47 @@ Deno.serve(async (req: Request) => {
     const modelo = String(body.modelo || C.ia_modelo || MODELO_PADRAO);
     const esforco = String(body.esforco ?? C.ia_esforco ?? '');
 
+    const ZI = (Deno.env.get('ZAPI_INSTANCE_ID') || '').trim();
+    const ZT = (Deno.env.get('ZAPI_TOKEN') || Deno.env.get('ZAPI_INSTANCE_TOKEN') || '').trim();
+    const ZC = (Deno.env.get('ZAPI_CLIENT_TOKEN') || '').trim();
+    const zapi = async (rota: string, corpo: Record<string, unknown>) => {
+      if (!ZI || !ZT || !ZC) return { ok: false, erro: 'Z-API não configurada' };
+      try {
+        const r = await fetch(`https://api.z-api.io/instances/${ZI}/token/${ZT}/${rota}`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json', 'Client-Token': ZC }, body: JSON.stringify(corpo),
+        });
+        const j = await r.json().catch(() => ({}));
+        return { ok: r.ok && !!(j?.messageId || j?.zaapId || j?.id || rota === 'send-reaction'), erro: r.ok ? undefined : semSegredo(`${r.status}`) };
+      } catch (e) {
+        return { ok: false, erro: semSegredo(e).slice(0, 120) };
+      }
+    };
+
+    // a pergunta do nome da rede, para as obras agendadas antes de 15/12 (o 📣 do painel, sem a tela).
+    // Cada envio é reservado (envio_grupo_reservar: o mesmo texto não vai duas vezes ao mesmo grupo em
+    // 24 h, e obra cancelada é recusada) e marcado (envio_grupo_concluir). A cópia que volta do grupo
+    // abre a pergunta (trg_wifi_mensagem), como no 📣. Uma por vez, com pausa: sem rajada no número da
+    // Isabela.
+    if (body.perguntar) {
+      const ids = (Array.isArray(body.perguntar.obras) ? body.perguntar.obras : []).slice(0, 20);
+      const enviar = body.perguntar.enviar === true;
+      const out: unknown[] = [];
+      for (const obra of ids) {
+        const { data: t, error: eT } = await admin.rpc('wifi_texto_pergunta', { p_obra: obra });
+        if (eT || !t?.ok) { out.push({ obra, pulou: eT?.message || t?.motivo || 'sem texto' }); continue; }
+        if (!enviar) { out.push({ obra, contrato: t.contrato, texto: t.texto, enviado: false }); continue; }
+        if (out.some((x: any) => x.enviado)) await dorme(4000);
+        const { data: res, error: eRes } = await admin.rpc('envio_grupo_reservar', { p_grupo: t.grupo, p_texto: t.texto });
+        if (res?.bloqueio) { out.push({ obra, contrato: t.contrato, pulou: res.bloqueio }); continue; }
+        if (eRes || !res || res.erro || (!res.id && !res.ja_enviado)) { out.push({ obra, contrato: t.contrato, erro: 'não consegui reservar o envio' }); continue; }
+        if (res.ja_enviado) { out.push({ obra, contrato: t.contrato, pulou: 'a mesma pergunta já foi em ' + (res.quando || 'menos de 24 h') }); continue; }
+        const e = await zapi('send-text', { phone: t.grupo, message: t.texto });
+        await admin.rpc('envio_grupo_concluir', { p_id: res.id, p_ok: e.ok });
+        out.push({ obra, contrato: t.contrato, enviado: e.ok, erro: e.erro });
+      }
+      return json({ ok: true, enviar, obras: out });
+    }
+
     // só a leitura da IA, sem obra: para testar o pedido com respostas de exemplo
     if (body.teste) {
       const casos = Array.isArray(body.teste.casos) ? body.teste.casos.slice(0, 40) : [];
@@ -188,22 +232,6 @@ Deno.serve(async (req: Request) => {
     const feito: Record<string, unknown> = { simulado: simular, leitura: p, nome, ms: lido.ms };
     let tratada = '';
     if (p.nome_da_rede && !nome) feito.descartado = 'o nome que a IA leu não está escrito nas mensagens';
-
-    const ZI = (Deno.env.get('ZAPI_INSTANCE_ID') || '').trim();
-    const ZT = (Deno.env.get('ZAPI_TOKEN') || Deno.env.get('ZAPI_INSTANCE_TOKEN') || '').trim();
-    const ZC = (Deno.env.get('ZAPI_CLIENT_TOKEN') || '').trim();
-    const zapi = async (rota: string, corpo: Record<string, unknown>) => {
-      if (!ZI || !ZT || !ZC) return { ok: false, erro: 'Z-API não configurada' };
-      try {
-        const r = await fetch(`https://api.z-api.io/instances/${ZI}/token/${ZT}/${rota}`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json', 'Client-Token': ZC }, body: JSON.stringify(corpo),
-        });
-        const j = await r.json().catch(() => ({}));
-        return { ok: r.ok && !!(j?.messageId || j?.zaapId || j?.id || rota === 'send-reaction'), erro: r.ok ? undefined : semSegredo(`${r.status}`) };
-      } catch (e) {
-        return { ok: false, erro: semSegredo(e).slice(0, 120) };
-      }
-    };
 
     // o aviso à equipe: a pós-venda (grupo do pós-venda, tipo wifi) e o vendedor (privado)
     const avisar = async (tipo: string, trecho?: string) => {
