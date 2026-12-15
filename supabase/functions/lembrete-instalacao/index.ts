@@ -12,7 +12,7 @@ function json(b: unknown, s = 200) {
 }
 const BASE_URL = 'https://obras.polarisenergiasolar.com';
 
-/* v11 (15/12, proposta das mensagens curtas; Vitor: "pode fazer todas as recomendações").
+/* v12 (15/12, proposta das mensagens curtas; Vitor: "pode fazer todas as recomendações").
    O lembrete do cliente segue as regras novas: a notícia na primeira linha, com o primeiro nome
    (obra_chamar: o "chamar de" do cadastro, ou o primeiro nome em residencial e rural), um pedido,
    até uns 300 caracteres. Na instalação, o Wi-Fi: a rede já conferida ("tenha à mão a senha da rede
