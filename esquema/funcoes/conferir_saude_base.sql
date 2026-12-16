@@ -14,7 +14,7 @@ begin
     select 'pagina publica sem acesso (link do cliente ou instalador quebrado)' as achado, count(*) as qtd
       from unnest(array['get_acompanhamento(text)','get_relatorio_publico(text)',
         'get_nps(text,text)','salvar_nps(text,text,smallint,text)','salvar_brinde(text,text,text)',
-        'declarar_avaliacao_google(text,text)','get_obra_instalador(text,text)','get_agenda(text)']) f
+        'declarar_avaliacao_google(text,text)','get_obra_instalador(text,text)','get_agenda(text)','instalador_wifi(text,text,boolean,text,text)']) f
       where not coalesce(has_function_privilege('anon', to_regprocedure('public.'||f), 'execute'), false)
     union all
     select 'usina sem monitoramento', count(*) from usinas u where u.ativa
