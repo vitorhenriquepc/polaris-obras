@@ -96,13 +96,15 @@ falhar (vai só um aviso no log). O cadastro nasce da obra e não acompanha corr
 depois: trocar o nome ou o telefone no card não muda o cliente.
 
 ⚠️ **A etapa 8 TEM mensagem — ela não mora na tabela `etapas`.**
-`etapas.mensagem_wa` da 8 é **vazia**, e quem lê só a tabela conclui que o dia
+`etapas.mensagem_wa` da 8 é **vazia** (e a `msg_curta` também), e quem lê só a tabela conclui que o dia
 em que a usina liga passa em silêncio. Não passa: o `buildWA()` do
-`painel.html` tem o texto próprio da 8 (*"seu sistema solar foi ativado"*),
-com a data e o tempo de entrega — `data_fechamento` → `data_conclusao`
-contra o `PRAZO_CONTRATUAL` (60 dias, **chumbado no código**): *"entregamos
-X dias antes do prazo"*, *"no prazo"*, ou só *"ativado, parabéns"* quando
-atrasou ou falta a data de fechamento. Sai pelos **dois** caminhos da tela
+`painel.html` tem o texto próprio da 8, com o tempo de entrega — `data_fechamento` → `data_conclusao`
+contra o `PRAZO_CONTRATUAL` (60 dias, **chumbado no código**). Desde 16/12 (as mensagens curtas, abaixo
+em "A mensagem de etapa é curta"): *"☀️ Maria, seu sistema solar foi ativado! 🚀 / Entregamos em 50 dias,
+10 dias antes do prazo do contrato. Ele já está gerando energia e reduzindo sua conta. 🌱"*. No prazo,
+*"dentro do prazo do contrato"*; atrasada ou sem a data de fechamento, sem a linha da entrega. Até 16/12
+começava por *"☀️ NOME COMPLETO, temos uma ótima notícia!"*, com o prazo e a entrega em linhas à parte e o
+link do relatório depois da assinatura. O eletroposto tem o texto dele, que não mudou. Sai pelos **dois** caminhos da tela
 (`mudarEtapa()` e `salvarForm()`), e a CELIA (4133) provou em 22/09:
 `notificar-grupo` 200 às 16:40:42 (armadilha 23). Corrigido no doc em 28/09,
 depois que o Vitor apontou a afirmação errada. **Antes de dizer que uma etapa
@@ -147,6 +149,27 @@ número de dias da etapa está no código. O painel carrega as etapas **ao
 abrir**: depois de mudar, F5 em todo computador — a trava de aba velha
 (armadilha 31) olha código, não dado. O eletroposto tem o prazo próprio de
 equipamentos (etapa 3, 5 a 15 dias úteis) e não mudou.
+
+**A mensagem de etapa é curta desde 16/12** (a proposta das mensagens curtas, aprovada pelo Vitor em 15/12:
+*"pode fazer todas as recomendações"*; `migrations/2026-12-16_mensagem_de_etapa_curta.sql`). A notícia vai na
+primeira linha, com o primeiro nome (`cabecaMsg`), e o prazo e o que o cliente faz, na segunda:
+*"🛒 Marta, estamos comprando os equipamentos da sua usina. / Prazo: 1 a 2 dias úteis. Por enquanto, nada para
+você fazer. / Acompanhe: (link)"*. Antes começava por *"Olá NOME COMPLETO! 👋"* (em maiúsculas em 37 de 57 obras
+recentes), e a notícia vinha na terceira linha, com a etapa e o prazo em duas linhas à parte. Fora o link, cada
+uma passou de 237 a 262 caracteres para 145 a 203.
+- os textos moram na tabela: `etapas.msg_curta` (a notícia, escrita para vir depois do nome) e `etapas.msg_acao`
+  (o que fazer, ou o próximo passo). `{concessionaria}` vira o nome da concessionária da obra, ou *"concessionária
+  de energia"* em branco (`nomeConc`). O prazo continua vindo de `prazo_texto`;
+- empresa e igreja sem "chamar de" leem a notícia com a primeira letra maiúscula, sem nome (*"Estamos fazendo o
+  projeto técnico..."*);
+- a etapa sem `msg_curta` segue o texto de antes, com a `mensagem_wa`: hoje a manutenção e o eletroposto (e a 8,
+  que tem texto próprio). Para encurtar uma delas, basta preencher as duas colunas;
+- a página do cliente (`get_acompanhamento`) e a Isabela (`atendimento_fatos`) seguem lendo a `mensagem_wa`, que
+  não mudou;
+- não mudaram: a Execução com a instalação marcada (a mensagem única do agendamento), a vistoria (`cpfl_texto`,
+  que sai no lugar da mensagem da etapa 7 na trilha padrão) e o eletroposto;
+- aba do painel aberta antes da publicação fica com o texto de antes, e a trava de aba velha segura as mensagens
+  dela até o F5 (armadilha 31).
 
 ⚠️ **A data de instalação é gatilho, não enfeite** (TANAKA 4745, 16/10 —
 armadilha 37). É ela que manda à equipe o **link do checklist** (marcar a data
@@ -4422,6 +4445,15 @@ número. Os dois estão calibrados: o `perf_ratio` (0,78) e o `economia_por_kwh`
     `limit` antes de acreditar nele. E quem escreve "e mais N" tem de saber o total de verdade, não o tamanho do que
     recebeu.**
 
+71. **Duas funções com o mesmo nome na mesma página: a de baixo passa por cima, sem erro.** Em 15/12 o painel ganhou
+    `quandoBR(ini, fim)`, que escreve a data da instalação (*"segunda, 28/12"*). Já existia uma `quandoBR(ts)`, de 29/10,
+    que escreve a hora de um aviso (*"15/12 às 13:40"*). Em JavaScript, a segunda declaração ganha, e a validação da
+    sintaxe não acusa nada. Das 18h01 de 15/12 até a publicação de 16/12, o aviso para a equipe *"O cliente já recebeu o
+    aviso desta vistoria em ..."* saiu como *"terça, 15T13:40:00+00:00/12"*. Nada foi ao cliente. Achado em 16/12
+    relendo o código; a primeira passou a se chamar `quandoHoraBR`. Nas outras páginas não há nome repetido. **Antes de
+    criar uma função numa página, procure o nome no arquivo inteiro:**
+    `grep -oE "^\s*(async\s+)?function\s+\w+" painel.html | sort | uniq -d` tem de voltar vazio.
+
 ---
 
 ## 10. Estado e pendências
@@ -5980,7 +6012,8 @@ Conferido no banco em **22/09/2026**.
       conversa com o cliente é a pós-venda (§4, "O Wi-Fi com a rede e a senha"). O relatório da instalação, de 11
       mensagens para 5, foi ao ar às 08h13 de 16/12 (§4, "O relatório da instalação em 5 mensagens"). **Falta**, na
       ordem aprovada (2):
-      - a mensagem de etapa curta, com a notícia na primeira linha;
+      - ~~a mensagem de etapa curta, com a notícia na primeira linha~~: o banco em 16/12 e o painel depois das 18h
+        de 16/12 (§4, "A mensagem de etapa é curta");
       - os pedidos da conta de 30 e 150 dias e a revisão de 6 meses;
       - o número do mês na primeira linha do resumo;
       - a indicação, que espera a conversa do R$ 300.
@@ -6026,7 +6059,9 @@ Conferido no banco em **22/09/2026**.
       pode realizar sem eu precisar aprovação"*). Na ordem, as telas só depois das 18h:
       1. às 10h50, a conferência da manhã: a cobrança das fotos das 8h, a lista das 8h, a véspera da 4950 às 9h, a
          geração baixa das 10h20 e o aviso das 10h40 (está marcada com `send_later`);
-      2. a mensagem de etapa curta, com a notícia na primeira linha e o primeiro nome (`buildWA` do painel);
+      2. ~~a mensagem de etapa curta, com a notícia na primeira linha e o primeiro nome (`buildWA` do painel)~~: o
+         banco às 15h55 e o painel depois das 18h (§4, "A mensagem de etapa é curta"). Na mesma publicação vai a
+         correção do aviso *"o cliente já recebeu o aviso desta vistoria em ..."* (armadilha 71);
       3. os pedidos da conta de 30 e 150 dias e a revisão de 6 meses, com o pedido na primeira linha (`regua_modelos`),
          simulados contra as mensagens que esperam na fila;
       4. ~~o relatório da instalação, de 11 mensagens para 5 (`foto-obra`)~~: **no ar às 08h13** (`foto-obra` v20; §4);
