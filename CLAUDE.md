@@ -171,6 +171,11 @@ uma passou de 237 a 262 caracteres para 145 a 203.
 - aba do painel aberta antes da publicação fica com o texto de antes, e a trava de aba velha segura as mensagens
   dela até o F5 (armadilha 31).
 
+O banco foi às 15h55 de 16/12, e o painel às 18h06 (#112). O site serviu o painel, o login e a página do cliente
+iguais à `main`, byte a byte, às 18h06, com a sintaxe validada no arquivo publicado. Os testes do Chromium, repetidos
+contra ele, passaram: a mensagem curta 47 de 47, a data de instalação 66 de 66, o Wi-Fi 77 de 77, a hora do aviso da
+vistoria (armadilha 71) 5 de 5 e o login 34 de 34.
+
 ⚠️ **A data de instalação é gatilho, não enfeite** (TANAKA 4745, 16/10 —
 armadilha 37). É ela que manda à equipe o **link do checklist** (marcar a data
 no card → `avisarInstalador`), que a **cobrança das fotos** das 8h usa e que o
@@ -4262,7 +4267,8 @@ número. Os dois estão calibrados: o `perf_ratio` (0,78) e o `economia_por_kwh`
       internet ou erro do servidor, *"Não foi possível falar com o sistema agora... Não é a sua senha"*; e há os
       textos de muitas tentativas e de e-mail não confirmado. Antes, o painel dizia senha incorreta para tudo, e o
       `login.html` mostrava a mensagem crua, em inglês. Testado no Chromium com o supabase-js de verdade, nos seis
-      casos e nas duas páginas: 34 de 34, e as páginas de antes, 19 de 34.
+      casos e nas duas páginas: 34 de 34, e as páginas de antes, 19 de 34. O aviso de espaço foi ao ar às 16h33 de
+      16/12, e o login às 18h06 (#112), com o teste repetido contra o arquivo publicado (34 de 34).
 
 51. **A API do SolarView quer a data sem hífen, e com hífen devolve vazio sem
     erro.** A primeira versão do "dado de hoje" (`usina-status` v6, 02/12) mandava
@@ -4562,7 +4568,7 @@ número. Os dois estão calibrados: o `perf_ratio` (0,78) e o `economia_por_kwh`
 71. **Duas funções com o mesmo nome na mesma página: a de baixo passa por cima, sem erro.** Em 15/12 o painel ganhou
     `quandoBR(ini, fim)`, que escreve a data da instalação (*"segunda, 28/12"*). Já existia uma `quandoBR(ts)`, de 29/10,
     que escreve a hora de um aviso (*"15/12 às 13:40"*). Em JavaScript, a segunda declaração ganha, e a validação da
-    sintaxe não acusa nada. Das 18h01 de 15/12 até a publicação de 16/12, o aviso para a equipe *"O cliente já recebeu o
+    sintaxe não acusa nada. Das 18h01 de 15/12 às 18h06 de 16/12 (#112), o aviso para a equipe *"O cliente já recebeu o
     aviso desta vistoria em ..."* saiu como *"terça, 15T13:40:00+00:00/12"*. Nada foi ao cliente. Achado em 16/12
     relendo o código; a primeira passou a se chamar `quandoHoraBR`. Nas outras páginas não há nome repetido. **Antes de
     criar uma função numa página, procure o nome no arquivo inteiro:**
@@ -5572,7 +5578,7 @@ Conferido no banco em **22/09/2026**.
 - [x] ~~**Alerta de espaço e login honesto** (armadilha 50): avisar quando o Storage
       passar de 80% do plano, e a tela de login dizer "sistema fora do ar" quando o erro
       não for de senha.~~ **Feito em 16/12:** o alerta na conferência das 7h30 (no ar às 16h33) e o login nas duas
-      páginas (vai ao ar com o painel, depois das 18h). Está na armadilha 50.
+      páginas (no ar às 18h06, com o painel, #112). Está na armadilha 50.
 - [x] ~~**O "para tratar" do pós-venda.**~~ **Virou "esperando resposta" da Isabela em
       02/12** (item 15). O que estava escrito: A lista Respostas do painel e as "mensagens sem
       tratar" do aviso das 8h saíram em 02/12 (#74, §4). Continuam usando a mesma
@@ -6127,8 +6133,8 @@ Conferido no banco em **22/09/2026**.
       conversa com o cliente é a pós-venda (§4, "O Wi-Fi com a rede e a senha"). O relatório da instalação, de 11
       mensagens para 5, foi ao ar às 08h13 de 16/12 (§4, "O relatório da instalação em 5 mensagens"). **Falta**, na
       ordem aprovada (2):
-      - ~~a mensagem de etapa curta, com a notícia na primeira linha~~: o banco em 16/12 e o painel depois das 18h
-        de 16/12 (§4, "A mensagem de etapa é curta");
+      - ~~a mensagem de etapa curta, com a notícia na primeira linha~~: o banco em 16/12 e o painel às 18h06 de
+        16/12, #112 (§4, "A mensagem de etapa é curta");
       - ~~os pedidos da conta de 30 e 150 dias e a revisão de 6 meses~~: no ar às 16h12 de 16/12, com *AGENDAR* e
         *VALOR* no lugar do *1* e do *2* (§4, "Régua: calendário × evento");
       - ~~o número do mês na primeira linha do resumo~~: no ar às 16h19 de 16/12; o primeiro é o de dezembro, em
@@ -6179,7 +6185,7 @@ Conferido no banco em **22/09/2026**.
       1. às 10h50, a conferência da manhã: a cobrança das fotos das 8h, a lista das 8h, a véspera da 4950 às 9h, a
          geração baixa das 10h20 e o aviso das 10h40 (está marcada com `send_later`);
       2. ~~a mensagem de etapa curta, com a notícia na primeira linha e o primeiro nome (`buildWA` do painel)~~: o
-         banco às 15h55 e o painel depois das 18h (§4, "A mensagem de etapa é curta"). Na mesma publicação vai a
+         banco às 15h55 e o painel às 18h06, #112 (§4, "A mensagem de etapa é curta"). Na mesma publicação foi a
          correção do aviso *"o cliente já recebeu o aviso desta vistoria em ..."* (armadilha 71);
       3. ~~os pedidos da conta de 30 e 150 dias e a revisão de 6 meses, com o pedido na primeira linha (`regua_modelos`),
          simulados contra as mensagens que esperam na fila~~: no ar às 16h12 (§4, "Régua: calendário × evento");
@@ -6189,7 +6195,7 @@ Conferido no banco em **22/09/2026**.
       6. ~~o «lido» da Z-API guardado por 2 semanas~~: ligado às 16h27, guarda até 30/12 (§4, "O aviso de «lido» da
          Z-API"). A enquete foi testada às 17h14 no grupo do pós-venda, e os votos chegaram (§4, "A enquete da Z-API");
       7. ~~o aviso de espaço do Storage na conferência das 7h30 e o login dizendo "sistema fora do ar" quando o erro não
-         é a senha~~: o aviso no ar às 16h33, e o login vai com o painel depois das 18h (armadilha 50);
+         é a senha~~: o aviso no ar às 16h33, e o login às 18h06, com o painel (armadilha 50);
       8. a ferramenta de planos da Isabela (*"quanto custa o plano completo para 20 placas?"* sobe para o modelo caro
          porque não há ferramenta): **o banco no ar às 16h47** (`migrations/2026-12-16_isabela_planos_banco.sql`),
          com uma correção às 16h59 (`..._isabela_planos_correcao.sql`: sem `obra_id` a função quebrava, porque
