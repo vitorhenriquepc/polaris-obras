@@ -722,6 +722,18 @@ root.innerHTML = `<div class="login"><div class="box">
 <a href="login.html" style="font-size:12px;color:var(--muted);font-weight:700;text-decoration:none">Esqueci a senha</a>
 </div>
 </div></div>`;
+// 16/12 (armadilha 50): de 24/11 a 02/12 o Supabase respondia 402 a todo pedido, e a tela dizia "E-mail ou
+// senha incorretos" (o Vitor achou que era a senha). Só a senha errada diz isso; o sistema fora do ar diz que
+// não é a senha. O login.html tem a mesma função.
+function erroDoLogin(e){
+  const st=Number((e&&e.status)||0), cod=String((e&&e.code)||''), m=String((e&&e.message)||'');
+  if(cod==='invalid_credentials'||/invalid login credentials/i.test(m)) return 'E-mail ou senha incorretos.';
+  if(cod==='email_not_confirmed'||/email not confirmed/i.test(m)) return 'Confirme o e-mail antes de entrar: o link está na sua caixa de entrada.';
+  if(st===429||/rate limit/i.test(m)) return 'Muitas tentativas seguidas. Espere alguns minutos e tente de novo.';
+  if(st===402||/restricted|quota/i.test(m)) return 'O sistema está fora do ar (o banco de dados está bloqueado). Não é a sua senha: fale com o administrador.';
+  if(!st||st>=500||/fetch|network|load failed/i.test(m)) return 'Não foi possível falar com o sistema agora (sem internet, ou o sistema fora do ar). Não é a sua senha: tente de novo em alguns minutos.';
+  return 'Não foi possível entrar: '+m;
+}
 const doLogin = async ()=>{
 const email=document.getElementById('email').value.trim();
 const password=document.getElementById('senha').value;
@@ -729,7 +741,7 @@ const errEl=document.getElementById('loginErr');
 if(!email||!password){errEl.textContent='Preencha e-mail e senha.';return;}
 document.getElementById('bLogin').textContent='Entrando...';
 const { data, error } = await sb.auth.signInWithPassword({ email, password });
-if(error){ errEl.textContent='E-mail ou senha incorretos.'; document.getElementById('bLogin').textContent='Entrar'; return; }
+if(error){ errEl.textContent=erroDoLogin(error); document.getElementById('bLogin').textContent='Entrar'; return; }
 renderApp(data.session);
 };
 document.getElementById('bLogin').onclick = doLogin;

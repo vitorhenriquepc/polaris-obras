@@ -67,6 +67,23 @@ begin
       where s.bucket_id='relatorios-obras'
         and not exists (select 1 from obra_relatorios r where r.arquivo_path = s.name)
         and s.created_at < now() - interval '24 hours'
+    -- 16/12 (armadilha 50): de 24/11 a 02/12 o Supabase recusou tudo (402) porque os arquivos passaram do
+    -- 1 GB do plano Free, e nada avisou antes. No Pro cabem 100 GB de arquivos e 8 GB de disco do banco; com
+    -- o limite de gasto ligado (o padrão), passar disso leva às mesmas restrições. Acende com
+    -- espaco_alerta_pct (80) por cento; o número é quantos GB estão em uso, e a conferência avisa de novo
+    -- quando ele cresce. Os limites são da config: mudou o plano, mude lá.
+    union all
+    select 'arquivos (fotos e relatorios) acima de ' || p.pct || '% dos ' || p.arq || ' GB do plano (GB em uso)',
+      case when a.gb >= p.arq * p.pct / 100.0 then ceil(a.gb)::bigint else 0 end
+      from (select coalesce(sum((o.metadata->>'size')::bigint), 0) / 1073741824.0 as gb from storage.objects o) a,
+           (select coalesce((select nullif(valor,'')::numeric from config where chave = 'espaco_alerta_pct'), 80) as pct,
+                   coalesce((select nullif(valor,'')::numeric from config where chave = 'espaco_arquivos_gb'), 100) as arq) p
+    union all
+    select 'banco acima de ' || p.pct || '% dos ' || p.db || ' GB de disco do plano (GB em uso)',
+      case when pg_database_size(current_database()) / 1073741824.0 >= p.db * p.pct / 100.0
+           then ceil(pg_database_size(current_database()) / 1073741824.0)::bigint else 0 end
+      from (select coalesce((select nullif(valor,'')::numeric from config where chave = 'espaco_alerta_pct'), 80) as pct,
+                   coalesce((select nullif(valor,'')::numeric from config where chave = 'espaco_banco_gb'), 8) as db) p
   ) t where qtd > 0;
   return v;
 end $function$

@@ -3200,6 +3200,7 @@ Prefira criar parâmetro a chumbar número no código.
 | `wifi_rodada_seg` · `wifi_rodada_max_seg` | 30 · 75 (desde 16/12) | o aviso do Wi-Fi à pós-venda espera o cliente parar de escrever: tantos segundos sem mensagem nova dele, no máximo o segundo número desde a leitura. Em 0, avisa logo depois de ler (§4, "Um aviso só por resposta do Wi-Fi") |
 | `isabela_grupo_continua_min` | 10 (desde 11/12) | por quantos minutos depois de falar com a Isabela a pergunta solta da mesma pessoa ainda é para ela (`isabela_grupo_continua`). Em 0, só o nome, o @ e a resposta em cima de uma mensagem dela a chamam |
 | `zapi_status_guardar` · `zapi_status_ate` | **1** · 30/12 às 16h27 (desde 16/12) | o aviso de «lido» da Z-API é guardado em `zapi_status` enquanto a primeira for 1 e agora for antes da segunda. Quem grava as duas é a `zapi-status` (`ligar` e `desligar`); em 0, ela responde ok à Z-API e não guarda (§4, "O aviso de «lido» da Z-API") |
+| `espaco_alerta_pct` · `espaco_arquivos_gb` · `espaco_banco_gb` | 80 · 100 · 8 (desde 16/12) | a conferência das 7h30 avisa quando os arquivos (fotos e relatórios) ou o banco passam desse tanto por cento do que o plano do Supabase inclui (o Pro: 100 GB de arquivos e 8 GB de disco). Mudou o plano, mude os limites (armadilha 50) |
 
 ⚠️ A `config` tem RLS: a tela só enxerga `agenda_token`, `grupo_fixos`,
 `iptu_envio_ativo` e `provisao_posvenda_desde`. Chave nova que a tela
@@ -4212,6 +4213,20 @@ número. Os dois estão calibrados: o `perf_ratio` (0,78) e o `economia_por_kwh`
     Para saber se o número da Isabela está conectado sem abrir o painel da Z-API, há a
     `resolver-grupos-lote` com `{"so_status": true}` e o `cron_token`. Ela só lê e
     devolve o `/status` da Z-API.
+
+    **Desde 16/12 o sistema avisa antes e não chama de senha o que não é senha**
+    (`migrations/2026-12-16_alerta_de_espaco.sql`):
+    - a conferência das 7h30 (`conferir_saude_base`) acende com 80% do plano (`espaco_alerta_pct`): os arquivos
+      contra 100 GB (`espaco_arquivos_gb`) e o banco contra 8 GB de disco (`espaco_banco_gb`), que é o que cabe no
+      Pro. O número do ponto é quantos GB estão em uso, e ela avisa de novo quando ele cresce. Com o limite de gasto
+      ligado, o padrão do Pro, passar do plano leva às mesmas restrições de 24/11. Em 16/12: 2,05 GB de arquivos e
+      0,2 GB de banco. Mudou o plano, mude as duas chaves;
+    - o login do `painel.html` e do `login.html` (`erroDoLogin`) diz *"E-mail ou senha incorretos"* só quando é a
+      senha. O 402 diz *"O sistema está fora do ar (o banco de dados está bloqueado). Não é a sua senha"*; sem
+      internet ou erro do servidor, *"Não foi possível falar com o sistema agora... Não é a sua senha"*; e há os
+      textos de muitas tentativas e de e-mail não confirmado. Antes, o painel dizia senha incorreta para tudo, e o
+      `login.html` mostrava a mensagem crua, em inglês. Testado no Chromium com o supabase-js de verdade, nos seis
+      casos e nas duas páginas: 34 de 34, e as páginas de antes, 19 de 34.
 
 51. **A API do SolarView quer a data sem hífen, e com hífen devolve vazio sem
     erro.** A primeira versão do "dado de hoje" (`usina-status` v6, 02/12) mandava
@@ -5518,9 +5533,10 @@ Conferido no banco em **22/09/2026**.
       Leituras" da próxima conta. A leitura alterna entre o cliente e a CPFL, e o
       lembrete só sai para as do cliente. (Antes este item dizia que faltavam datas no
       meio. Não faltavam: as do meio eram da CPFL.)
-- [ ] **Alerta de espaço e login honesto** (armadilha 50): avisar quando o Storage
+- [x] ~~**Alerta de espaço e login honesto** (armadilha 50): avisar quando o Storage
       passar de 80% do plano, e a tela de login dizer "sistema fora do ar" quando o erro
-      não for de senha.
+      não for de senha.~~ **Feito em 16/12:** o alerta na conferência das 7h30 (no ar às 16h33) e o login nas duas
+      páginas (vai ao ar com o painel, depois das 18h). Está na armadilha 50.
 - [x] ~~**O "para tratar" do pós-venda.**~~ **Virou "esperando resposta" da Isabela em
       02/12** (item 15). O que estava escrito: A lista Respostas do painel e as "mensagens sem
       tratar" do aviso das 8h saíram em 02/12 (#74, §4). Continuam usando a mesma
@@ -6135,8 +6151,8 @@ Conferido no banco em **22/09/2026**.
          novembro~~: no ar às 16h19, conferido nos 72 clientes de novembro (§4, "Resumo mensal por cliente");
       6. ~~o «lido» da Z-API guardado por 2 semanas~~: ligado às 16h27, guarda até 30/12 (§4, "O aviso de «lido» da
          Z-API"). Para testar a enquete, falta um grupo de teste com a Isabela;
-      7. o aviso de espaço do Storage na conferência das 7h30 e o login dizendo "sistema fora do ar" quando o erro não
-         é a senha (armadilha 50);
+      7. ~~o aviso de espaço do Storage na conferência das 7h30 e o login dizendo "sistema fora do ar" quando o erro não
+         é a senha~~: o aviso no ar às 16h33, e o login vai com o painel depois das 18h (armadilha 50);
       8. a ferramenta de planos da Isabela (*"quanto custa o plano completo para 20 placas?"* sobe para o modelo caro
          porque não há ferramenta).
 
