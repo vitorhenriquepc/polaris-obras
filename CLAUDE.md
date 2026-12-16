@@ -6176,7 +6176,11 @@ Conferido no banco em **22/09/2026**.
          125: sob consulta) e, com `obra_id`, o contrato de agora e a frase do plano. Conferido pela porta da
          Isabela (`isabela_ferramenta('planos', ...)`). O `{plano_frase}` do `regua_texto` saiu igual nas 137
          obras, e as 334 mensagens da fila, também. **Falta a edge function** (`isabela-grupo`) declarar a
-         ferramenta, com a prova fixa antes e depois: fica para 17/12. Até lá, nada chama a ferramenta.
+         ferramenta (`planos` em `LEITURA` e em `FERRAMENTAS`), com a prova fixa antes e depois: fica para 17/12.
+         Até lá, nada chama a ferramenta. ⚠️ A pergunta 15 da prova (*"quanto custa o plano completo para 20
+         placas?"*) espera que ela diga que não tem a ferramenta: no mesmo dia ela sai desligada, e entram a mesma
+         pergunta conferindo o preço da faixa no banco e uma com obra (o plano de hoje do Gilberto e o Completo para
+         o porte dele).
 
       O que não couber passa para o dia seguinte.
 - [ ] **O «lido» da Z-API: analisar e desligar em 30/12** (ligado às 16h27 de 16/12; §4, "O aviso de «lido» da Z-API").
