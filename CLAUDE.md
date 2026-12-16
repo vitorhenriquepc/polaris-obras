@@ -2581,7 +2581,7 @@ Pedidos novos do mesmo dia (Vitor):
 | `usina_dias(usina, dias)` | geração diária com esperado, clima e base usada. Desde 15/12 o zero de um dia sem internet (o SolarView disse "datalogger" naquele dia) é `sem_medicao`, antes e depois de a usina voltar, e o fator contra as vizinhas não conta dia zerado (armadilha 65) |
 | `queda_geracao(usina)` | queda contra o padrão da própria usina: os últimos 10 dias de sol em 21, sem o dia sem medição |
 | `usina_retorno(usina)` | quanto já se pagou do investimento |
-| `linha_do_tempo(obra)` | história completa da obra |
+| `linha_do_tempo(obra)` | história completa da obra. Desde 16/12 traz também a anotação do card (`obra_nota`), e o que é só data (a trava, a parcela recebida, o marco de retorno) vale o meio-dia de Brasília: como meia-noite UTC, aparecia um dia antes (armadilha 30). A Isabela usa pela `isabela_t_historico`, que tira dela as anotações (já as busca com quem anotou) |
 | `conferir_saude()` | conferência geral das 7h30 |
 | `casar_recebimentos(simular)` | casa entrada do banco com parcela |
 | `indicacoes_resumo(obra)` | funil; só conta o que fechou |
@@ -5033,9 +5033,15 @@ Conferido no banco em **22/09/2026**.
       confirmados pelo Vitor no mesmo dia; o fechamento ficou 13/10. O link do
       checklist que a CJP recebeu em 10/11 era do duplicado e deixou de valer;
       o novo sai do cartão que ficou.
-- [ ] **A anotação do card não aparece em lugar nenhum.** O "Anotar" da linha do
-      tempo grava em `obra_nota`, e a `linha_do_tempo()` não lê essa tabela. Até
-      14/11 havia uma anotação só, a da #4956.
+- [x] ~~**A anotação do card não aparece em lugar nenhum.**~~ **Aparece desde 16/12** (Vitor, 15/12: *"se tiver
+      alguma recomendação sua já pode realizar sem eu precisar aprovação"*;
+      `migrations/2026-12-16_linha_do_tempo_anotacoes.sql`). A `linha_do_tempo()` lê a `obra_nota`: o tipo, o texto,
+      quem anotou e, se foi corrigida, quando, no dia em que aconteceu. O painel não mudou. Eram 2 anotações, as duas da
+      #4956, em 14/11. No mesmo lugar havia a armadilha 30: a trava, a parcela recebida e o marco de retorno são datas
+      puras e apareciam um dia antes, às 21h, no painel e na Isabela. As 32 parcelas, os 31 marcos e as 3 travas valem
+      hoje o meio-dia de Brasília. A Isabela (`isabela_t_historico`) continua vendo a anotação uma vez só e mostra só a
+      data no que é só data. Simulado antes de gravar: dos 1.131 eventos, só mudaram os 66 de data pura e entraram as 2
+      anotações; o histórico da 4956 na Isabela saiu idêntico.
 - [ ] **O repositório é público.** Desde 14/11 o site não publica mais este
       arquivo, as migrações, o esquema nem o código das funções (`_config.yml`,
       armadilha 36). Mas o repositório `vitorhenriquepc/polaris-obras` é
