@@ -71,6 +71,12 @@ import { avisarEquipe, semSegredo } from './avisar_equipe.ts';
 //          ao cliente foi outra, e em 7 foi por áudio ou telefone). Ela continua sendo escrita e fica na
 //          aba Hoje, com o "📋 Copiar"; o "🔎 o que conferir" dela vai no aviso. Para voltar a mandar:
 //          config.atendimento_sugestao_enviar = 1.
+//          Às 11h05 de 16/12 a sugestão saiu de vez (Vitor: "Não precisa sugerir nada não ... Acaba
+//          gastando até muito token"): config.atendimento_sugestao_ativa = 0, e ela nem é escrita.
+//        16/12 (v21): o pedido de avaliação no Google passou a terminar com "depois de avaliar, avise
+//          aqui no grupo que a gente separa seu brinde". O "pronto, avaliei" ou "quero o fone" do
+//          cliente é confirmação de algo que a Polaris pediu, e a triagem lia como "não precisa de
+//          resposta"; agora precisa: a equipe confere a avaliação e separa o brinde.
 // Aprendizado: os casos corrigidos pela equipe (atendimento_exemplo) entram no
 // prompt como exemplo — o mesmo desenho do classificacoes_exemplo do webhook.
 //
@@ -454,8 +460,8 @@ Deno.serve(async (req: Request) => {
     async function julgar(conversa: string, rotulo = '') {
       const sistema = `Você é a Isabela, assistente da Polaris Energia Solar (instalação de energia solar, interior de São Paulo). Você lê a conversa do grupo de WhatsApp de uma obra, entre o cliente e a equipe da Polaris, e decide se o CLIENTE está esperando uma resposta da Polaris. Linhas marcadas "(no privado)" foram no WhatsApp privado da Isabela, não no grupo: é a mesma conversa com o mesmo cliente.
 
-NÃO precisa de resposta: agradecimento, "ok", "combinado", "beleza", "claro, tranquilo", cumprimento sozinho, figurinha, reação, confirmação de algo que a Polaris pediu (inclusive mandar um dado que a Polaris pediu, como e-mail ou foto do relógio, quando a Polaris não precisa responder nada), recado informativo que não pede nada (inclusive avisar que vai mandar algo depois, "quando chegar eu mando", que vai estar em casa ou quem vai abrir o portão), documento assinado que a Polaris mandou assinar, conversa entre pessoas da família do cliente.
-PRECISA de resposta: pergunta, pedido, reclamação, problema na usina, foto ou documento que pede análise (conta de luz, erro no inversor, papel para assinar), áudio com pedido, cobrança de retorno ("alguém?", "?").
+NÃO precisa de resposta: agradecimento, "ok", "combinado", "beleza", "claro, tranquilo", cumprimento sozinho, figurinha, reação, confirmação de algo que a Polaris pediu (inclusive mandar um dado que a Polaris pediu, como e-mail ou foto do relógio, quando a Polaris não precisa responder nada; o aviso de que avaliou no Google é a exceção, abaixo), recado informativo que não pede nada (inclusive avisar que vai mandar algo depois, "quando chegar eu mando", que vai estar em casa ou quem vai abrir o portão), documento assinado que a Polaris mandou assinar, conversa entre pessoas da família do cliente.
+PRECISA de resposta: pergunta, pedido, reclamação, problema na usina, foto ou documento que pede análise (conta de luz, erro no inversor, papel para assinar), áudio com pedido, cobrança de retorno ("alguém?", "?"), o cliente avisando que avaliou a Polaris no Google ou dizendo qual brinde quer ("pronto, avaliei", "feito", "quero o fone"; a equipe confere a avaliação e separa o brinde).
 Foto, vídeo ou documento SEM explicação: considere que PRECISA de resposta (pode ser um problema), a não ser que a conversa mostre que foi a Polaris que pediu aquilo.
 JÁ RESPONDIDA: quando, depois da mensagem do cliente, veio uma mensagem da Polaris — de uma pessoa ou da Isabela automática, no grupo ou no privado — que responde ao que ele quer. O aviso automático de horário ("Recebemos sua mensagem! Nosso atendimento é de segunda a sexta...") NÃO responde nada: só diz quando alguém vai responder, e a mensagem do cliente continua esperando.
 Cada linha tem um número [n]. As marcadas com → são do cliente e vieram depois da última resposta de uma PESSOA da equipe.${exemplos}

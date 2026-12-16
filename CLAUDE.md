@@ -1196,9 +1196,33 @@ Nada vai ao cliente. Ensaiado em modo simular, sem enviar: *"9 ou 10 sei la kkk"
 segunda cobrança automática, e não vai existir: a segunda é **na mão**, pelo
 botão *"⭐ Cobrar no grupo"* da ficha, onde o clique da pessoa é a aprovação da
 regra 3.5 — ela lê o texto inteiro antes de mandar. O texto vem de
-`nps_cobranca_google(obra)`, com o link saindo da `config.google_review_url` e
-o da pesquisa da `relatorio_base_url`; nada chumbado na tela. Ela recusa nota
-abaixo de 9, quem já avaliou e obra sem grupo.
+`nps_cobranca_google(obra)`, com o link saindo da `config.google_review_url`; nada
+chumbado na tela. Ela recusa nota abaixo de 9, quem já avaliou e obra sem grupo.
+
+**Desde 16/12 o pedido é curto, e o brinde se combina no grupo** (Vitor: *"otimizar melhor essa
+mensagem ... depois que avaliar, me fale aqui no grupo se já deu tudo certo com a avaliação, pra gente
+separar o nosso brinde para você ... sem um texto muito longo"*; `migrations/2026-12-16_google_pedido_curto.sql`
+e `nps-google-fila` v4). O botão da ficha e o convite automático mandam o mesmo texto: *"⭐ Celia, pode
+avaliar a Polaris no Google? Leva 30 segundos: (link) / Depois de avaliar, avise aqui no grupo e diga qual
+brinde prefere, fone Bluetooth ou copo térmico, que a gente separa para você. 🎁"*, com a assinatura.
+- Com o brinde já escolhido, *"avise aqui no grupo que a gente separa seu fone Bluetooth"*; com o brinde
+  já entregue, *"avise aqui no grupo. 🙏"*.
+- Saiu o link da página do brinde: perguntado, o Vitor escolheu *"Escolhe no grupo"*. O cliente diz no
+  grupo qual quer, e a equipe registra na ficha.
+- O nome vem da `obra_chamar`; empresa lê *"⭐ Pode avaliar a Polaris no Google?"*.
+- Os 14 pedidos mandados às 10h45 de 16/12 tinham de 327 a 452 caracteres; o texto novo, de 183 a 269
+  nos 22 promotores sem avaliação.
+- O *"pronto, avaliei"* ou *"quero o fone"* do cliente conta como mensagem que pede resposta na escada da
+  Isabela (`isabela-atendimento` v21). Antes, a triagem o lia como confirmação de algo que a Polaris
+  pediu, que não precisa de resposta. Sem resposta da equipe, o vendedor é avisado com 1 hora útil e o
+  grupo do pós-venda com 2.
+
+Testado: o texto do banco nos 22 promotores (a máscara de senha não muda nada); o convite automático no
+Node, com o banco e a Z-API de mentira, 14 de 14 (o texto igual ao do banco nos quatro casos de brinde,
+empresa sem nome, a leitura do nome que falha, sem grupo, token errado), e a v3 passa 8; a escada nos
+três testes de sempre (21, 24 e 15, sem falha). No ar, o código das duas funções é igual ao repositório, e
+o token errado leva 403. ⚠️ A triagem com a regra nova não foi testada com a IA de verdade numa conversa de
+avaliação: nos 150 dias até 16/12 só um cliente escreveu que avaliou (em áudio, respondido na hora).
 
 ⚠️ **`nps_para_lembrete_google()` foi APAGADA em 17/09**, junto com a chave
 `lembrete_google_max`. Não tinha chamador **no banco** desde que a fila virou
@@ -1980,9 +2004,11 @@ mensagens que pedem ação (a lista para aprovar e cada cliente dela, cliente es
   ponto novo ou que piorou;
 - **cliente esperando resposta** (`isabela-atendimento` v20): uma mensagem de 4 a 6 linhas (*"⏳ Maria Naiane #4916 sem
   resposta desde ontem às 18:50"*, o que ela mandou, o que a IA leu, o que conferir e quem já foi avisado), sem o "Pode
-  responder lá no grupo?" e sem assinatura. A sugestão de resposta continua sendo escrita e fica na espera, na aba Hoje,
-  com o "📋 Copiar"; não vai mais como mensagem solta, nem ao vendedor. O aviso *"Não consigo ler a conversa"* também
-  ficou curto.
+  responder lá no grupo?" e sem assinatura. A sugestão de resposta não vai mais como mensagem solta, nem ao vendedor, e
+  desde as 11h05 de 16/12 nem é escrita (`atendimento_sugestao_ativa = 0`; Vitor: *"Não precisa sugerir nada não ...
+  Acaba gastando até muito token"*): a escada só avisa. O tempo ficou o mesmo, confirmado por ele no mesmo dia: 1 hora
+  útil sem resposta, o vendedor no privado; 2 horas úteis, o grupo do pós-venda, com menção. O aviso *"Não consigo ler a
+  conversa"* também ficou curto.
 
 **A menção à Lívia ficou só onde há o que fazer:** a lista das 8h, a lista para aprovar, cliente esperando, o Wi-Fi da
 instalação, a usina para olhar e a régua que falhou. Saiu da conferência, das obras sem usina, da régua das 11h e da
@@ -1993,7 +2019,8 @@ lista da semana. Ficaram como estavam:
 - o resumo do mês e a autoleitura, que saem poucas vezes por mês.
 
 **Para voltar atrás:**
-- `config.atendimento_sugestao_enviar = 1`: a sugestão solta volta;
+- `config.atendimento_sugestao_ativa = 1` e `atendimento_sugestao_enviar = 1`: a sugestão solta volta (só a primeira:
+  ela volta a ser escrita e fica na aba Hoje);
 - `regua_disparo_aviso = sempre`: o resumo das 17h volta todo dia, sem menção;
 - `aprovacao_grupo_auto = 0`: o aviso das 10h20 volta, e a lista automática das :35 para;
 - apagar `vinculo_aviso_ultimo`: a lista das obras sem usina sai de novo no dia seguinte.
@@ -2742,8 +2769,8 @@ Decisão do Vitor em 02/12 (*"pode fazer todas as melhorias maiores"*: os itens 
   triagem dava "boa noite" às 9h e prometia o que ninguém prometeu. No intermediário, o
   raciocínio contava no `max_tokens` e cortava 4 de 11 sugestões. O maior, em esforço
   baixo, entregou as 10 inteiras. A aba Hoje mostra a sugestão na espera, com "📋 Copiar".
-  Desde 16/12 a sugestão não vai mais como segunda mensagem (a equipe usou 1 de 33): fica só na aba Hoje (§4, "Os
-  avisos do grupo do pós-venda, mais curtos").
+  Desde 16/12 a sugestão não vai mais como segunda mensagem (a equipe usou 1 de 33), e desde as 11h05 do mesmo dia nem é
+  escrita (`atendimento_sugestao_ativa = 0`; §4, "Os avisos do grupo do pós-venda, mais curtos").
 - **Avisos pelo papel (11).** Ver "Quem recebe o quê", acima.
 - **Código das funções no repositório (12).** 35 edge functions que só existiam
   publicadas entraram em `supabase/functions/`, conferidas sem segredo no código.
@@ -2827,7 +2854,7 @@ Pedidos novos do mesmo dia (Vitor):
 | `regua_resumo_dia()` | o que a Lívia recebe às 11h. Desde 03/12 o "sai hoje" segue a regra do disparo das 17h: pula bloqueio e quem não tem grupo, e para em `regua_por_dia`. Antes listava a fila inteira e dizia "15 saem" com 6 saindo |
 | `cron_registrar(job, request_id)` · `cron_vigiar(simular)` | anota cada chamada dos crons de horário fixo em `cron_chamada` · de 5 em 5 minutos refaz só a que nem saiu do banco (até 3 tentativas, até 45 min). Armadilha 55 |
 | `obras_para_nps()` | quem recebe o NPS: **só depois da última etapa da trilha**, e **um por cliente** — quem já respondeu numa obra não é perguntado de novo |
-| `nps_cobranca_google(obra)` | o texto da **segunda cobrança** da avaliação, para a pessoa ler e mandar no grupo; recusa nota < 9, quem já avaliou e obra sem grupo |
+| `nps_cobranca_google(obra)` | o texto da **segunda cobrança** da avaliação, para a pessoa ler e mandar no grupo; recusa nota < 9, quem já avaliou e obra sem grupo. Desde 16/12 é curto, o mesmo do convite automático (`nps-google-fila` v4): pede para avisar no grupo depois de avaliar e, sem brinde escolhido, dizer qual quer |
 | `obra_ativa(obra)` | **a definição única de "está ativa"**: chegou na última etapa da própria trilha |
 | `obra_ativa_em(obra)` | desde quando está ativa (cai no `etapas_historico` se `data_conclusao` for nula) |
 | `obra_geracao_total(obra)` | **quanto a obra já gerou**: kWh, economia, desempenho e meses — a fonte única. Desde 24/09 o **desempenho** só conta a partir do 1º dia com geração medida (mês sem medição é "não medi", não 0%); `get_geracao` segue a mesma regra |
@@ -3067,7 +3094,7 @@ Prefira criar parâmetro a chumbar número no código.
 | `usina_status_conferido_em` | carimbo | a última vez que o status do SolarView foi conferido (leitura completa ou "voltou?"); a aba Usinas mostra e fica laranja depois de 3 h no meio do dia |
 | `usina_conferir_pedido_em` | carimbo | o último "Conferir agora" pedido pela tela; segura o segundo pedido por 2 minutos (02/12) |
 | `privado_ativo` · `privado_desconhecido_aviso` · `privado_aviso_max_dia` | 1 · 1 · 10 | o webhook lê o privado da Isabela · avisa a pós-venda de número desconhecido · no máximo esse tanto de avisos por dia (02/12) |
-| `atendimento_sugestao_ativa` · `atendimento_sugestao_modelo` | 1 · o maior modelo | a sugestão de resposta junto do aviso da escada; o modelo é separado do `ia_modelo` da triagem (02/12) |
+| `atendimento_sugestao_ativa` · `atendimento_sugestao_modelo` | **0** (desde as 11h05 de 16/12; era 1) · o maior modelo | a sugestão de resposta da escada; o modelo é separado do `ia_modelo` da triagem (02/12). Em 0 ela nem é escrita, e a escada só avisa (Vitor, 16/12: *"Não precisa sugerir nada não ... Acaba gastando até muito token"*) |
 | `atendimento_sugestao_enviar` | sem a chave (desde 16/12) | em 1, a sugestão de resposta volta a ir como mensagem solta, logo depois do aviso da escada. Sem a chave, ela é escrita e fica só na aba Hoje (das 33 mandadas ao grupo de 20/11 a 15/12, a equipe usou 1) |
 | `regua_disparo_aviso` | sem a chave (desde 16/12) | o aviso das 17h no grupo: sem a chave, só quando um envio falha (com menção); em `sempre`, o resumo de antes todo dia, sem menção |
 | `vinculo_aviso_ultimo` | carimbo (desde 16/12) | a última lista avisada pelo `solarview-vincular` (os contratos e a hora): o aviso das 10h40 só sai de novo quando a lista muda, quando liga uma usina ou na segunda. Apagar a chave manda a lista no dia seguinte |
@@ -5931,6 +5958,18 @@ Conferido no banco em **22/09/2026**.
       e a regra nova escondeu sozinha e avisou a pós-venda uma vez (§4, "A senha mandada sozinha"). Ainda sem o pedido
       da senha: 5146, 5160 e 4944 (a véspera de cada uma pede a rede e a senha). Conferir a resposta da 5147 e da 5172:
       a senha solta tem de sair escondida (`mensagem_mascarada`, motivo "senha mandada sozinha").
+
+      **Conferido às 11h de 16/12:**
+      - a senha veio da 5172 (Mario, 09h45, sozinha depois da rede, escondida pela regra nova), da 5146 (Eva, a rede às
+        10h40 e a senha às 10h55, depois do pedido da Lívia) e da 5044 (sem o nome da rede: falta pedir);
+      - cada resposta deu um aviso só no grupo do pós-venda, uns 30 s depois da última mensagem do cliente. O registro da
+        função tem as leituras do meio como `adiado` ou `nada`, e o Vitor, que está no grupo, não recebeu cópia no
+        privado (`pulou: está no grupo do pós-venda`);
+      - o Juliano (5147) mandou 18 mensagens das 10h22 às 11h07, conversando com a Lívia sobre onde fica o roteador, e
+        deu um aviso só (11h01). A senha ainda não veio;
+      - nenhuma mensagem foi escondida por engano: as quatro senhas soltas tinham o pedido da equipe ou o "Senha" logo
+        antes;
+      - ninguém marcou a conferência no card (`confirmado_em`) até então.
 - [ ] **Mensagens mais curtas e o Wi-Fi no agendamento: aprovadas em 15/12, metade no ar** (pedido de 15/12:
       *"a maioria das vezes os clientes acabam nem lendo a mensagem ... mensagens mais diretas e mais simples e
       autodidáticas"*, e perguntar no agendamento pelo Wi-Fi, porque nome com caractere especial faz a obra ser
@@ -6004,8 +6043,8 @@ Conferido no banco em **22/09/2026**.
       mais curtos"). Conferir em `grupo_posvenda_mensagens`:
       - a lista das 8h de 17/12 (a primeira de verdade) e a primeira lista da semana, em 21/12: se a Lívia acha os
         nomes e se a da semana não ficou longa demais (em 16/12 seriam 22 do Google, 8 brindes e 13 da pesquisa);
-      - o primeiro aviso de cliente esperando no formato novo e se alguém sente falta da sugestão solta (ela está na
-        aba Hoje; para voltar, `atendimento_sugestao_enviar = 1`);
+      - o primeiro aviso de cliente esperando no formato novo. A sugestão de resposta saiu de vez às 11h05 de 16/12
+        (`atendimento_sugestao_ativa = 0`), a pedido do Vitor; para voltar, a chave em 1;
       - que a régua das 17h fica quieta com tudo certo, e que o aviso das obras sem usina não sai de novo enquanto a
         lista não mudar.
 
@@ -6015,6 +6054,15 @@ Conferido no banco em **22/09/2026**.
         sem o acento) também podem ficar mais curtos, mas saem poucas vezes por mês;
       - em 3 casos (4791, 5160 e 5044) o aviso de cliente esperando saiu quando a equipe já tinha respondido. Vale ver
         quanto tempo a escada leva para notar a resposta.
+- [ ] **Avaliação no Google: ver as primeiras respostas ao pedido curto** (no ar em 16/12; §4, "NPS e avaliação no
+      Google"). Quando um cliente escrever no grupo que avaliou (ou qual brinde quer):
+      - se a equipe respondeu e registrou na ficha a avaliação (`nps.avaliou_google_em`) e o brinde (`nps.brinde`);
+      - se, sem resposta, a escada avisou (`atendimento_espera` com o parecer "precisa de resposta"). Se a triagem disser
+        que não precisava, ensine pelo "Precisava responder" de Automações › Isabela, nas descartadas
+        (`atendimento_exemplo`).
+
+      Os 14 pedidos das 10h45 de 16/12 saíram ainda no texto longo. A conferência de quem avaliou continua sendo à mão:
+      o Google não avisa o sistema.
 
 Próximos módulos: garantia e nota fiscal · tela de indicação com o funil novo ·
 comercial (o mapa do Ploomes está a caminho; ver acima).
