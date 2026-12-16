@@ -730,6 +730,34 @@ link errado leva 403.
 **Não testado:** um relatório de verdade. O próximo deve ser o da 4067, que tinha 34 fotos subidas na manhã de 16/12 e
 o relatório por mandar.
 
+### O aviso de «lido» da Z-API, guardado por 2 semanas
+Item 6 da proposta das mensagens curtas, aprovada pelo Vitor em 15/12 (*"ligar o aviso de status da Z-API só para
+guardar, por 2 semanas, sem mudar nada para o cliente"*). O sistema não sabe quando o cliente lê, e as contas da
+proposta mediram o que ele faz depois (se escreveu no grupo em 24 h, se mandou a foto da conta). Ligado às 16h27 de
+16/12 (`migrations/2026-12-16_zapi_status.sql`, edge function `zapi-status` v1); a gravação para sozinha às 16h27 de
+30/12.
+- **A Z-API manda um aviso por mudança de status** de mensagem que sai pelo número da Isabela: `SENT`, `RECEIVED`,
+  `READ`, `READ_BY_ME` ou `PLAYED`, com os ids das mensagens, o número da conversa e se é grupo. **Não diz quem
+  leu:** o aviso não tem participante. O que se quer saber em 2 semanas: em grupo, vem «lido»? Um por mensagem ou um
+  por pessoa? Quanto tempo depois do envio? Os ids são os mesmos das cópias que voltam pelo webhook
+  (`mensagens_recebidas.zapi_message_id`), então dá para dizer, mensagem por mensagem, se alguém leu;
+- **quem recebe é a `zapi-status`, separada do webhook de mensagens** de propósito: por ele passa toda mensagem de
+  cliente, e um aviso de status lido como mensagem iria para a escada da Isabela. Ela confere o mesmo token do
+  webhook (`?t=`), guarda em **`zapi_status`** (só o service_role lê: RLS ligado e nenhuma regra) enquanto
+  `config.zapi_status_guardar = 1` e agora < `zapi_status_ate`, e responde ok sem guardar fora disso;
+- **ligar e desligar é pela própria função**, com o `cron_token`: `{token, acao: 'ligar', dias: 14}` aponta o
+  webhook de status da Z-API para ela (`update-webhook-message-status`, só esse; os outros webhooks não mudam) e
+  grava a config; `'desligar'` manda o endereço vazio e para de guardar; `'estado'` devolve o
+  **`zapi_status_resumo()`** (quantos avisos, por status e tipo de conversa, e quantas das nossas mensagens tiveram
+  algum «lido»). A resposta nunca traz o endereço, que tem o token;
+- testada no Node com o banco e a Z-API de mentira (24 de 24: o aviso guardado com os campos certos, token errado,
+  desligado, fora do prazo, mensagem que não é aviso, a gravação que falha, ligar, a Z-API recusando, desligar, a
+  resposta sem a URL nem o token). No ar, o que foi enviado é igual ao repositório, o token errado leva 403 nos dois
+  jeitos de chamar, e a Z-API aceitou a ligação (`value: true`).
+
+**Não testado:** o primeiro aviso de verdade (até a ligação, às 16h27, não havia mensagem saindo). A análise e o
+desligamento estão marcados para 30/12 (§10).
+
 ### Obra cancelada: sai de tudo, não se apaga
 Cliente que desistiu **se cancela, não se exclui** (23/10, BARBARA EDEN BINE 4756 —
 o Vitor pediu "excluir do sistema"). Excluir não dava e não devia: a obra tinha
@@ -1955,6 +1983,8 @@ devolvem depois; as outras respostas saíram iguais. Publicadas de 20h43 às 22h
 A `isabela-grupo` (v9), a `aprovacao-grupo` (v3) e a `plano-vencimento` (v8) passaram no modo simular, e a
 `resolver-grupos-lote` (v13) leu o status real da Z-API. Toda função no ar que fala com a Z-API passa a
 resposta por uma das duas cópias: mudou a `semSegredo()`, mude no `avisar_equipe.ts` e no `sem_segredo.ts`.
+Desde 16/12 o `sem_segredo.ts` está em 20 pastas: a 20ª é a `zapi-status` (§4, "O aviso de «lido» da Z-API"). O
+comentário do arquivo ainda diz 19, de propósito: mudar o comentário mudaria o md5 das outras 19 cópias.
 
 **Uma automação de fora também fala com o cliente pelo número da Isabela** (achado em 03/12). Às 7h01, a
 Rosilei (4373) recebeu no WhatsApp pessoal duas mensagens que não saíram do nosso sistema:
@@ -3003,6 +3033,7 @@ Pedidos novos do mesmo dia (Vitor):
 | `obra_wifi_leitura(obra, mensagem)` · `obra_wifi_rodada(obra)` | um aviso só por rodada do Wi-Fi (16/12): marca a mensagem do cliente mais nova cuja leitura começou (`obra_wifi.leitura_msg`) · a hora da última mensagem do cliente desde a pergunta, a leitura mais nova e o que está para avisar (as reservas dos últimos 15 minutos que ainda não entraram num aviso). Só service_role |
 | `wifi_resposta_tratada(mensagem, motivo, simular)` | a resposta do Wi-Fi já tratada ganha `metodo = 'wifi'` e sai da escada da Isabela (`atendimento_candidatos`). Recusa mensagem da equipe e a nossa. Só service_role (15/12) |
 | `instalador_wifi(slug, token, conectou, motivo, sinal)` | o «Conectou o inversor no Wi-Fi?» da página do instalador, sem login (o token da obra é a senha) (15/12) |
+| `zapi_status_resumo()` | o resumo do aviso de «lido» da Z-API guardado em `zapi_status`: quantos avisos, por status e por tipo de conversa, e quantas das nossas mensagens (as cópias que voltaram pelo webhook) tiveram algum «lido». A ação `estado` da `zapi-status` devolve ele. Só service_role (16/12) |
 | `isabela_revisao_dados(de, ate)` · `isabela_revisao_licao_abrir(texto)` | a semana da Isabela para a revisão: as perguntas de verdade, os sinais de problema (com o que a equipe escreveu depois), as lacunas, as ações, as lições, o glossário e a última prova · a conversa de cada lição proposta, para o *sim* em cima dela confirmar só ela. Só service_role (11/12) |
 
 ---
@@ -3029,6 +3060,7 @@ dia 2 fechamento · dia 5 resumo mensal da IA (desligado desde 02/12) · dia 6 m
 tarifa · domingo 11h30 limpa órfãos ·
 **a qualquer hora, quando alguém a chama: a Isabela responde no grupo do pós-venda** (`isabela-grupo`, pelo webhook; §4, "Isabela no grupo do pós-venda") ·
 **a qualquer hora, quando o cliente responde com a pergunta do Wi-Fi aberta: a `wifi-resposta` lê a rede, registra se a senha (escondida) veio e avisa a pós-venda, um aviso só, 30 s depois de o cliente parar de escrever** (gatilho `trg_wifi_mensagem`; §4, "A rede Wi-Fi da obra", "O Wi-Fi com a rede e a senha" e "Um aviso só por resposta do Wi-Fi") ·
+**a qualquer hora, de 16/12 a 30/12: a Z-API avisa o status de cada mensagem que sai (enviada, recebida, lida), e a `zapi-status` guarda, só para medir** (§4, "O aviso de «lido» da Z-API") ·
 **sexta, das 15h às 15h55: a prova fixa da Isabela; sexta às 16h05: a revisão da semana no grupo do pós-venda** (`isabela-prova` e `isabela-revisao`, dia útil; §4, "A Isabela treinável")
 
 Desde 03/12 a conferência das 7h30, as pendências das 8h, o aviso das 10h40 e a régua das 11h
@@ -3167,6 +3199,7 @@ Prefira criar parâmetro a chumbar número no código.
 | `wifi_aviso_dias_antes` | 3 | a instalação dos próximos N dias com a rede não conferida entra na lista das 8h e na aba Hoje, para a pós-venda ligar |
 | `wifi_rodada_seg` · `wifi_rodada_max_seg` | 30 · 75 (desde 16/12) | o aviso do Wi-Fi à pós-venda espera o cliente parar de escrever: tantos segundos sem mensagem nova dele, no máximo o segundo número desde a leitura. Em 0, avisa logo depois de ler (§4, "Um aviso só por resposta do Wi-Fi") |
 | `isabela_grupo_continua_min` | 10 (desde 11/12) | por quantos minutos depois de falar com a Isabela a pergunta solta da mesma pessoa ainda é para ela (`isabela_grupo_continua`). Em 0, só o nome, o @ e a resposta em cima de uma mensagem dela a chamam |
+| `zapi_status_guardar` · `zapi_status_ate` | **1** · 30/12 às 16h27 (desde 16/12) | o aviso de «lido» da Z-API é guardado em `zapi_status` enquanto a primeira for 1 e agora for antes da segunda. Quem grava as duas é a `zapi-status` (`ligar` e `desligar`); em 0, ela responde ok à Z-API e não guarda (§4, "O aviso de «lido» da Z-API") |
 
 ⚠️ A `config` tem RLS: a tela só enxerga `agenda_token`, `grupo_fixos`,
 `iptu_envio_ativo` e `provisao_posvenda_desde`. Chave nova que a tela
@@ -6050,7 +6083,8 @@ Conferido no banco em **22/09/2026**.
         05/01 (§4, "Resumo mensal por cliente");
       - a indicação, que espera a conversa do R$ 300.
 
-      Faltam também a (6), guardar o «lido» da Z-API por 2 semanas e testar a enquete num grupo de teste, e a (7),
+      Faltam também a (6), testar a enquete num grupo de teste (o «lido» da Z-API está sendo guardado desde as 16h27 de
+      16/12, até 30/12: §4, "O aviso de «lido» da Z-API"), e a (7),
       o Vitor desligar no SolarView a automação de fora dos 6 meses (item acima). Os números da proposta
       (mensagens de 15/10 a 13/12):
       - do contrato à usina ligada, o cliente recebe de 5 a 13 textos e mais 8 fotos, cerca de 3.150 caracteres em 29
@@ -6099,13 +6133,19 @@ Conferido no banco em **22/09/2026**.
       4. ~~o relatório da instalação, de 11 mensagens para 5 (`foto-obra`)~~: **no ar às 08h13** (`foto-obra` v20; §4);
       5. ~~o número do mês na primeira linha do resumo do mês (o próximo sai em 05/01), conferido nos 73 textos de
          novembro~~: no ar às 16h19, conferido nos 72 clientes de novembro (§4, "Resumo mensal por cliente");
-      6. o «lido» da Z-API guardado por 2 semanas. Para testar a enquete, falta um grupo de teste com a Isabela;
+      6. ~~o «lido» da Z-API guardado por 2 semanas~~: ligado às 16h27, guarda até 30/12 (§4, "O aviso de «lido» da
+         Z-API"). Para testar a enquete, falta um grupo de teste com a Isabela;
       7. o aviso de espaço do Storage na conferência das 7h30 e o login dizendo "sistema fora do ar" quando o erro não
          é a senha (armadilha 50);
       8. a ferramenta de planos da Isabela (*"quanto custa o plano completo para 20 placas?"* sobe para o modelo caro
          porque não há ferramenta).
 
       O que não couber passa para o dia seguinte.
+- [ ] **O «lido» da Z-API: analisar e desligar em 30/12** (ligado às 16h27 de 16/12; §4, "O aviso de «lido» da Z-API").
+      A gravação para sozinha às 16h27 de 30/12, mas o webhook de status continua apontado para a `zapi-status` até
+      alguém chamar `{acao: 'desligar'}`. Na análise: em grupo, vem «lido»? Um por mensagem ou um por pessoa? Em quanto
+      tempo? E, por tipo de mensagem, quantas tiveram algum «lido», contra quantos clientes escreveram em 24 h (as contas
+      da proposta). Está marcado com `send_later` para as 16h40 de 30/12.
 - [ ] **Avisos do grupo do pós-venda: ver a primeira semana** (no ar em 16/12; §4, "Os avisos do grupo do pós-venda,
       mais curtos"). Conferir em `grupo_posvenda_mensagens`:
       - a lista das 8h de 17/12 (a primeira de verdade) e a primeira lista da semana, em 21/12: se a Lívia acha os
