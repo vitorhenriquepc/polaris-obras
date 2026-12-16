@@ -63,6 +63,14 @@ import { avisarEquipe, semSegredo } from './avisar_equipe.ts';
 //        15/12 (v18): o modem conta como Wi-Fi na máscara de senha. 15/12 à noite (v19): a máscara
 //          nova, igual à do banco: depois de "Senha:", a linha inteira; numa conversa de Wi-Fi, "senha
 //          é X" e "senha X" também (a pergunta do agendamento passou a pedir rede e senha).
+//        16/12 (v20; Vitor: "otimizar ao máximo as mensagens ... no grupo, para não ficar um grupo cheio
+//          de mensagens sem entender nada"): o aviso à equipe ficou com 4 a 6 linhas (quem, desde quando,
+//          o que mandou, o que a IA leu, o que conferir e quem já foi avisado), sem o "Pode responder lá
+//          no grupo?" e sem a assinatura. E a sugestão de resposta não vai mais como mensagem solta logo
+//          depois do aviso: das 33 mandadas de 20/11 a 15/12, a equipe usou 1 (nas outras 25 a resposta
+//          ao cliente foi outra, e em 7 foi por áudio ou telefone). Ela continua sendo escrita e fica na
+//          aba Hoje, com o "📋 Copiar"; o "🔎 o que conferir" dela vai no aviso. Para voltar a mandar:
+//          config.atendimento_sugestao_enviar = 1.
 // Aprendizado: os casos corrigidos pela equipe (atendimento_exemplo) entram no
 // prompt como exemplo — o mesmo desenho do classificacoes_exemplo do webhook.
 //
@@ -305,6 +313,8 @@ Deno.serve(async (req: Request) => {
       esforco: String((simular && body.esforco != null) ? body.esforco : (C.ia_esforco || '')),
       desde: C.atendimento_desde ? new Date(C.atendimento_desde) : null,
       sugestao: C.atendimento_sugestao_ativa === '1',
+      // 16/12: a sugestão vai como mensagem só com atendimento_sugestao_enviar = 1 (usada 1 vez em 33)
+      sugestaoEnviar: C.atendimento_sugestao_enviar === '1',
       // a sugestão pede mais cuidado que a triagem: modelo próprio, se configurado
       modeloSugestao: C.atendimento_sugestao_modelo || C.ia_modelo || MODELO_PADRAO,
       // 12/12: o aviso de "não consigo ler a conversa de um grupo" (atendimento_falha_ia)
@@ -610,42 +620,42 @@ Responda APENAS com JSON:
       }
     }
 
+    // 16/12: curto. Quem e desde quando na primeira linha (é o que aparece na notificação), o que o
+    // cliente mandou, o que a IA leu, o que conferir e quem já foi avisado. Nada de "pode responder?"
+    // nem assinatura: no grupo do pós-venda, quem manda é sempre a Isabela.
     function textoEquipe(c: any, st: Estado, T: Date, tipo: 'vendedor' | 'posvenda' | 'sem_vendedor') {
       const p = st.parecer || {};
       const pend = new Date(p.pendente_desde || c.desde);
       const vend = vendedorDe(c);
-      const onde = c.privado ? 'no privado da Isabela' : 'no grupo';
-      let m = (tipo === 'posvenda' ? '⏳ *Cliente ainda sem resposta*' : '⏳ *Cliente esperando resposta*') + '\n\n'
-        + `*${nomeCliente(c.cliente)}*${c.contrato ? ' (' + c.contrato + ')' : ''} escreveu ${onde} ${quando(pend, T)}:\n`
+      const quem = `${nomeCliente(c.cliente)}${c.contrato ? ' #' + c.contrato : ''}`;
+      let m = `⏳ *${quem} ${tipo === 'posvenda' ? 'sem resposta' : 'esperando resposta'}* desde ${quando(pend, T)}`
+        + (c.privado ? ' (no privado da Isabela)' : '') + '\n'
         + `_"${p.trecho || mascara(c.trecho || '')}"_\n`;
-      if (p.resumo) m += `\n🧠 ${p.resumo}\n`;
-      if (p.sugestao) {
-        m += `\n💬 A próxima mensagem é uma sugestão de resposta: copie, ajuste e mande você mesmo.\n`;
-        if (p.sugestao_verificar) m += `🔎 Antes, confira: ${p.sugestao_verificar}\n`;
-      }
-      if (tipo === 'posvenda' && vend && st.vend_em) m += `\nJá avisei: ${vend.nome.split(' ')[0]} (vendas), ${quando(new Date(st.vend_em), T)}.\n`;
-      if (tipo === 'sem_vendedor') m += `\nEsta obra não tem vendedor no cadastro, por isso o aviso veio direto para você.\n`;
+      if (p.resumo) m += `🧠 ${p.resumo}\n`;
+      if (p.sugestao_verificar) m += `🔎 ${p.sugestao_verificar}\n`;
+      if (p.sugestao && P.sugestaoEnviar) m += `💬 Sugestão de resposta logo abaixo: copie, ajuste e mande você mesmo.\n`;
+      if (tipo === 'posvenda' && vend && st.vend_em) m += `${vend.nome.split(' ')[0]} (vendas) foi avisado ${quando(new Date(st.vend_em), T)}.\n`;
+      if (tipo === 'sem_vendedor') m += `A obra não tem vendedor no cadastro: o aviso veio direto para você.\n`;
       if (c.privado) {
         // no privado, quem responde pelo WhatsApp da Isabela fica gravado; pelo próprio
         // WhatsApp, não — aí é o "Falei por fora" da aba Hoje
         const tel = String(c.grupo || '').replace(/\D/g, '');
-        m += `\nPode responder? Pelo WhatsApp da Isabela eu vejo a resposta e paro de avisar.`
-          + (tel ? ` Pelo seu: wa.me/${tel} — aí marque *Falei por fora* na aba Hoje do Pós-venda.` : '')
-          + `\n\n— Isabela ☀️`;
-      } else {
-        m += `\nPode responder lá no grupo? Quando alguém da equipe responder, eu paro de avisar.\n\n— Isabela ☀️`;
+        m += `Responda pelo WhatsApp da Isabela`
+          + (tel ? ` ou pelo seu (wa.me/${tel}) e marque *Falei por fora* na aba Hoje` : '') + '.\n';
       }
-      return m;
+      return m.trimEnd();
     }
 
     async function agir(c: any, T: Date, st: Estado, out: any) {
       const feito: any = {};
       if (out.degrau1 || (out.degrau2 && !st.pos_em)) await sugerir(c, st, T);
       const sug = st.parecer?.sugestao || null;
-      // a sugestão vai numa mensagem só dela, para copiar sem levar o resto do aviso
+      // a sugestão vai numa mensagem só dela, para copiar sem levar o resto do aviso; desde 16/12,
+      // só com atendimento_sugestao_enviar = 1 (sem a chave, fica na aba Hoje)
+      const sugEnviar = P.sugestaoEnviar ? sug : null;
       const mandar = async (fone: string, texto: string) => {
         const ok = await zapi(fone, texto);
-        if (ok && sug) await zapi(fone, sug);
+        if (ok && sugEnviar) await zapi(fone, sugEnviar);
         return ok;
       };
       // 07/12: o aviso à pós-venda (o degrau das 2 h, e o de 1 h quando a obra não tem
@@ -655,7 +665,7 @@ Responda APENAS com JSON:
       // vendedor continua no privado dele.
       const mandarPosvenda = async (fone: string, texto: string) => {
         const r = await avisarEquipe({ C, tipo: 'escada', texto, privado: fone });
-        if (r.ok && sug) await avisarEquipe({ C, tipo: 'escada', texto: sug, privado: fone, mencionar: '' });
+        if (r.ok && sugEnviar) await avisarEquipe({ C, tipo: 'escada', texto: sugEnviar, privado: fone, mencionar: '' });
         return r.ok;
       };
       if (out.degrau1) {
@@ -768,12 +778,11 @@ Responda APENAS com JSON:
       if (error) return { ...item, erro_registro: error.message };
       item.desde = f?.desde; item.minutos = f?.minutos; item.vezes = f?.vezes;
       if (!f?.avisar) return item;
-      const texto = '⚠️ *Não consigo ler a conversa de um grupo*\n\n'
-        + `*${nomeCliente(c.cliente)}*${c.contrato ? ' (' + c.contrato + ')' : ''}: desde ${quando(new Date(f.desde), T)} `
-        + 'a IA não consegue ler a conversa, então não sei se tem cliente esperando resposta lá. '
-        + 'Confiram o grupo à mão.\n\n'
-        + 'Eu tento de novo a cada 15 minutos e sigo sozinha quando der certo.\n'
-        + `_Erro: ${erro.slice(0, 80)}_\n\n— Isabela ☀️`;
+      // 16/12: curto, como o resto do grupo do pós-venda (sem linha em branco nem assinatura)
+      const texto = `⚠️ *Não consigo ler a conversa de ${nomeCliente(c.cliente)}${c.contrato ? ' #' + c.contrato : ''}*`
+        + ` desde ${quando(new Date(f.desde), T)}\n`
+        + 'Não sei se tem cliente esperando resposta lá: confiram o grupo à mão. Tento de novo a cada 15 minutos.\n'
+        + `_Erro: ${erro.slice(0, 80)}_`;
       // no simulado o texto volta sempre, para ser conferido a qualquer hora
       const ver = simular ? { texto } : {};
       if (!P.falhaAviso) return { ...item, aviso: 'desligado', ...ver };

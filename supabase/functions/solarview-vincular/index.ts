@@ -269,24 +269,53 @@ Deno.serve(async (req) => {
                      usina: melhor.nome, nota, por: detalhe });
     }
 
-    // 03/12: o aviso pode ir para o grupo do pós-venda, com menção (avisar_equipe.ts).
-    // Se o grupo falha, vai no privado, como sempre foi.
+    // 03/12: o aviso pode ir para o grupo do pós-venda (avisar_equipe.ts). Se o grupo falha, vai no
+    // privado, como sempre foi.
+    // 16/12 (v15; Vitor: "otimizar ao máximo as mensagens ... no grupo"): até a v14 o aviso saía todo
+    // dia, inclusive no fim de semana, com a mesma lista (de 11 a 15/12, três listas para cinco dias), e
+    // cortava em 8 nomes sem dizer. Agora ele sai quando a lista muda (entrou ou saiu uma obra), quando
+    // uma usina foi ligada sozinha, ou na segunda, para lembrar; e vem com todos os nomes. Sem menção:
+    // quem age é quem cadastra no SolarView. A última lista avisada fica em config.vinculo_aviso_ultimo.
     let envio = null;
-    if (duvidosos.length && !body.simular && (C.solarview_avisa_pendente || '1') === '1') {
-      const { data: resp } = await admin.from('equipe').select('telefone')
-        .eq('resp_posvenda', true).eq('ativo', true).maybeSingle();
-      if (resp?.telefone) {
-        let msg = `🔌 *${duvidosos.length} obra${duvidosos.length > 1 ? 's' : ''} sem usina no monitoramento*\n\n`;
-        for (const d of duvidosos.slice(0, 8)) {
-          msg += `• ${String(d.cliente || '').split(' ').slice(0, 2).join(' ')} (${d.contrato || 'sem contrato'})\n`;
+    let aviso: any = null;
+    if ((duvidosos.length || ligados.length) && (C.solarview_avisa_pendente || '1') === '1') {
+      const chave = (x: any) => String(x.contrato || x.cliente || '');
+      const agora = duvidosos.map(chave).filter(Boolean).sort();
+      const antes = String(C.vinculo_aviso_ultimo || '').split('|')[0].split(',').filter(Boolean);
+      const novas = new Set(agora.filter((k) => !antes.includes(k)));
+      const sairam = antes.filter((k) => !agora.includes(k)).length;
+      const segunda = new Date(Date.now() - 3 * 3600000).getUTCDay() === 1;
+      const mudou = novas.size > 0 || sairam > 0;
+      const motivo = ligados.length ? 'ligou' : mudou ? 'mudou' : segunda ? 'segunda' : null;
+      const nome = (x: any) => {
+        const n = String(x.cliente || '').trim().split(/\s+/).slice(0, 2).join(' ');
+        return n === n.toUpperCase() ? n.toLowerCase().replace(/(^|\s)(\S)/g, (_m: string, a: string, b: string) => a + b.toUpperCase()) : n;
+      };
+      let msg = '';
+      if (duvidosos.length) {
+        msg += `🔌 *${duvidosos.length} obra${duvidosos.length > 1 ? 's' : ''} sem usina no monitoramento* (cadastre no SolarView com o contrato no nome, que eu conecto sozinha)\n`;
+        for (const d of duvidosos) msg += `• ${nome(d)}${d.contrato ? ' #' + d.contrato : ' (sem contrato)'}${novas.has(chave(d)) && antes.length ? ' 🆕' : ''}\n`;
+      }
+      if (ligados.length) {
+        msg += `${msg ? '\n' : ''}✅ *Liguei sozinha:*\n`;
+        for (const l of ligados) msg += `• ${nome(l)}${l.contrato ? ' #' + l.contrato : ''} → ${l.usina}\n`;
+      }
+      msg = msg.trimEnd();
+      aviso = { motivo, novas: [...novas], sairam, texto: msg };
+      if (motivo && !body.simular) {
+        const { data: resp } = await admin.from('equipe').select('telefone')
+          .eq('resp_posvenda', true).eq('ativo', true).maybeSingle();
+        if (resp?.telefone) {
+          envio = await avisarEquipe({ C, tipo: 'vinculo', texto: msg, privado: resp.telefone, mencionar: '' });
+          if (envio.ok) {
+            await admin.from('config').upsert([{ chave: 'vinculo_aviso_ultimo', valor: `${agora.join(',')}|${new Date().toISOString()}` }]);
+          }
         }
-        msg += `\n_Cadastre no SolarView com o contrato no nome que eu conecto sozinho._`;
-        envio = await avisarEquipe({ C, tipo: 'vinculo', texto: msg, privado: resp.telefone });
       }
     }
 
     return json({ ok: true, pendentes: pendentes.length, ligados: ligados.length,
-                  sem_certeza: duvidosos.length, envio, detalhe: { ligados, duvidosos } });
+                  sem_certeza: duvidosos.length, aviso, envio, detalhe: { ligados, duvidosos } });
   } catch (e) {
     return json({ erro: String(e) }, 500);
   }

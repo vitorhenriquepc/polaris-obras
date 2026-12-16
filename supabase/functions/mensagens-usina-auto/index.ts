@@ -167,8 +167,12 @@ Deno.serve(async (req) => {
 
     // 07/12: o aviso pode ir para o grupo do pós-venda, com menção (avisar_equipe.ts,
     // avisos_destino `ia_aprovar`). Fora da lista, vai no privado, como sempre foi.
+    // 16/12 (Vitor: "otimizar ao máximo as mensagens ... no grupo"): com a aprovação pelo grupo e a lista
+    // automática das :35 ligadas, o "✍️ N mensagens esperando sua revisão" das 10h20 repetia o que a lista
+    // das 10h35 mostra 15 minutos depois, já com o texto de cada uma. Aí ele não sai.
+    const listaCuida = (C.aprovacao_grupo_ativa || '0') === '1' && (C.aprovacao_grupo_auto || '0') === '1';
     let envio = null;
-    if (ok > 0 && (C.msg_ia_avisa || '1') === '1') {
+    if (ok > 0 && (C.msg_ia_avisa || '1') === '1' && !listaCuida) {
       const ZI = (Deno.env.get('ZAPI_INSTANCE_ID') || '').trim();
       const ZT = (Deno.env.get('ZAPI_TOKEN') || Deno.env.get('ZAPI_INSTANCE_TOKEN') || '').trim();
       const ZC = (Deno.env.get('ZAPI_CLIENT_TOKEN') || '').trim();
@@ -194,7 +198,7 @@ Deno.serve(async (req) => {
       }
     }
 
-    return json({ ok: true, rodada, geradas: ok, pulados: pulados.length,
+    return json({ ok: true, rodada, geradas: ok, aviso_pela_lista: listaCuida && ok > 0, pulados: pulados.length,
                   recusadas: recusados.length, erros: erros.slice(0, 5),
                   detalhe_recusa: recusados.slice(0, 5), envio });
   } catch (e) {

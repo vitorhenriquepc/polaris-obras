@@ -1921,6 +1921,103 @@ que ele mandava do segundo número entrava como mensagem de **cliente**: não
 fechava a pendência de ninguém e podia virar "cliente esperando". As 5
 mensagens antigas foram corrigidas (o texto ficou; mudou quem escreveu).
 
+### Os avisos do grupo do pós-venda, mais curtos
+Pedido do Vitor às 9h40 de 16/12 (*"otimizar ao máximo as mensagens que a gente fica mandando no grupo, para não ficar um
+grupo cheio de mensagens sem entender nada. E eu reparei, quando tem vários clientes e a gente clica ali em mais, não
+consigo ver todos os clientes"*). O estudo, com o antes e o depois de cada aviso:
+https://claude.ai/artifact/6auGV33pZAUFrWgkQv33HT. No ar das 10h às 10h47 de 16/12:
+- o banco: `migrations/2026-12-16_pendencias_lista_inteira.sql` e `..._aprovacao_lista_curta.sql`;
+- as funções: `alerta-pendencias` v15, `mensagens-usina-auto` v13, `regua-resumo` v6, `conferencia-diaria` v4,
+  `solarview-vincular` v15, `isabela-atendimento` v20 e `regua-disparo` v9.
+
+Nada do que vai ao cliente mudou.
+
+**Os números** (o grupo gravado de 11 a 15/12):
+- num dia útil, de 12 a 22 mensagens automáticas da Isabela, de 147 a 260 linhas, a maioria com menção à Lívia;
+- a lista das 8h tinha de 52 a 56 linhas e escondia clientes em dois cortes. A função mostrava 6 nomes por seção ("...e
+  mais 3"), e o banco já entregava no máximo 10 (armadilha 70). Em 16/12 ela mostrou 27 nomes e escondeu 29, e o título
+  dizia *"10 promotores sem avaliação no Google"* quando eram 22;
+- o mesmo assunto saía duas vezes: a régua às 11h e às 17h, as mensagens para aprovar às 10h20 e às 10h35. As obras sem
+  usina saíam todo dia, inclusive no fim de semana, e em dois pares de dias a lista era a mesma, letra por letra;
+- das 33 sugestões de resposta que a escada mandou ao grupo de 20/11 a 15/12, a equipe usou 1. Em 25 respondeu outra
+  coisa, e em 7, por áudio ou telefone. Às 10h de 16/12, com dois clientes ao mesmo tempo, a sugestão de um ficou entre o
+  aviso e a sugestão do outro.
+
+Refeito com as regras novas, o dia 15/12 passa de 18 mensagens e 207 linhas para 15 e 117, e de 13 menções para 8. As
+mensagens que pedem ação (a lista para aprovar e cada cliente dela, cliente esperando, Wi-Fi) continuam todas.
+
+**O que mudou, aviso por aviso:**
+- **8h, pendências** (`alerta-pendencias` v15; o texto mora em `montar.ts`). Todo dia útil, só o que é para hoje, com
+  menção:
+  - o Wi-Fi da instalação dos próximos dias;
+  - a usina sem internet ou parada, com quantos avisos o cliente já recebeu e *"ligar para o cliente"* depois do último;
+  - a indicação nova, a resposta para tratar e a geração faltando.
+
+  Sem nada disso, não sai mensagem. No primeiro dia útil da semana (`primeiroDiaUtilDaSemana`: a segunda, ou o dia
+  seguinte ao feriado) vem logo abaixo a **lista da semana**, inteira e sem menção: usinas sem dado, conexão instável,
+  promotores sem Google, brindes, clientes sem pesquisa e quantos estão sem aniversário. Nenhuma seção corta nome, e a aba
+  Hoje continua com tudo. O nome sai curto (*"Maria Teresinha #4950"*). `{semanal: true}` força a lista da semana, e o
+  simulado devolve as duas mensagens;
+- **o banco** (`pendencias_posvenda`): as listas vêm inteiras (saíram os `limit` de 10, 20 e 30), com o nome como
+  desempate da ordem. A geração faltando é só da trilha padrão e sem a obra com `sem_monitoramento`: o eletroposto do
+  Bassetto (4674) e a preventiva do Bruno (3655) apareciam todo dia, e nunca vão ter geração;
+- **10h20, mensagens escritas pela IA** (`mensagens-usina-auto` v13): com a aprovação pelo grupo ligada
+  (`aprovacao_grupo_ativa` e `aprovacao_grupo_auto`), o aviso não sai. A lista das 10h35 leva as mesmas mensagens, 15
+  minutos depois. A resposta traz `aviso_pela_lista`;
+- **10h35, a lista para aprovar** (`aprovacao_grupo_montar`): a primeira lista do dia traz os nomes primeiro e a
+  instrução numa linha só, no fim. Com 4 itens, foi de 709 para 488 caracteres, e os nomes, da linha 11 para a 3. A
+  mensagem de cada cliente, logo abaixo, não mudou: é respondendo em cima dela que se aprova;
+- **10h40, obras sem usina** (`solarview-vincular` v15): sai quando a lista muda (entrou ou saiu uma obra), quando uma
+  usina foi ligada sozinha ou na segunda. Vem com todos os nomes (cortava em 8), 🆕 na obra nova e sem menção. A última
+  lista avisada fica em `config.vinculo_aviso_ultimo`;
+- **11h, régua de hoje** (`regua-resumo` v6): o que sai às 17h, inteiro (cortava em 8) e sem menção. O que espera
+  aprovação vira uma linha, porque já está na lista do grupo. Se nada sai e o resto está na lista, não sai;
+- **17h, régua enviada** (`regua-disparo` v9): só quando um envio falha (a Z-API recusou), com menção e o nome de quem
+  ficou sem a mensagem: *"⚠️ Régua das 17h: 1 mensagem não saiu (a Z-API recusou; 6 saíram)"*. O "N envios hoje" repetia
+  a lista das 11h, e o *"2 contatos bloqueados — veja no painel"* era o mesmo todo dia. A resposta traz `falhas`;
+- **7h30, conferência** (`conferencia-diaria` v4): o ponto novo em cima, com 🆕, e todos os pontos (cortava em 10). Saiu
+  o ": *1*" ao lado do achado que já traz o número, e saiu a menção: é varredura, sem urgência. Continua saindo só com
+  ponto novo ou que piorou;
+- **cliente esperando resposta** (`isabela-atendimento` v20): uma mensagem de 4 a 6 linhas (*"⏳ Maria Naiane #4916 sem
+  resposta desde ontem às 18:50"*, o que ela mandou, o que a IA leu, o que conferir e quem já foi avisado), sem o "Pode
+  responder lá no grupo?" e sem assinatura. A sugestão de resposta continua sendo escrita e fica na espera, na aba Hoje,
+  com o "📋 Copiar"; não vai mais como mensagem solta, nem ao vendedor. O aviso *"Não consigo ler a conversa"* também
+  ficou curto.
+
+**A menção à Lívia ficou só onde há o que fazer:** a lista das 8h, a lista para aprovar, cliente esperando, o Wi-Fi da
+instalação, a usina para olhar e a régua que falhou. Saiu da conferência, das obras sem usina, da régua das 11h e da
+lista da semana. Ficaram como estavam:
+- o aviso do Wi-Fi (um por resposta, desde 7h57 de 16/12);
+- a usina para olhar, do `usina-status`;
+- a Isabela respondendo a quem pergunta;
+- o resumo do mês e a autoleitura, que saem poucas vezes por mês.
+
+**Para voltar atrás:**
+- `config.atendimento_sugestao_enviar = 1`: a sugestão solta volta;
+- `regua_disparo_aviso = sempre`: o resumo das 17h volta todo dia, sem menção;
+- `aprovacao_grupo_auto = 0`: o aviso das 10h20 volta, e a lista automática das :35 para;
+- apagar `vinculo_aviso_ultimo`: a lista das obras sem usina sai de novo no dia seguinte.
+
+**Testado:**
+- a lista das 8h no Node, com o banco de verdade (36 conferências), e simulada em produção, a do dia (14 linhas em 16/12,
+  contra 56) e a da semana;
+- o banco, simulado antes de gravar numa cópia temporária da função: o Google de 10 para 22, a pesquisa de 10 para 13, a
+  geração faltando de 2 para 0, o resto igual. Conferido depois de gravar, numa chamada separada;
+- a escada no Node, com o banco, a IA e a Z-API de mentira: 21 de 21 (a v19 manda as duas mensagens). Os testes de
+  horário passaram (24 de 24 e 15 de 15);
+- a régua das 17h no Node: 19 de 19. Tudo saiu: nada vai ao grupo. Um envio falhou: o aviso com o nome e a menção, no
+  singular e no plural;
+- as obras sem usina rodaram de verdade às 10h40 de 16/12: 5 linhas, sem menção, as 4 obras;
+- a régua das 11h e a conferência, simuladas em produção; a lista para aprovar, simulada no banco num bloco que terminava
+  em erro;
+- nas 7 funções, o que foi enviado é igual ao repositório, e o token errado leva 403. Os textos novos passam pela
+  `mascarar_credenciais(texto, true)` sem mudar (armadilha 67).
+
+**Não testado com caso de verdade:**
+- a primeira lista das 8h (17/12) e a primeira lista da semana (21/12);
+- um aviso de cliente esperando no formato novo, a próxima lista para aprovar e a próxima conferência com ponto novo;
+- o aviso de falha da régua, que só sai se a Z-API recusar.
+
 ### Isabela: a escada de atendimento nos grupos
 **Isabela** é o nome da IA da Polaris, e é o número **18 99690-6474** (a
 instância POS-VENDA da Z-API) — os clientes já falam com ela pelo nome. Em
@@ -2645,6 +2742,8 @@ Decisão do Vitor em 02/12 (*"pode fazer todas as melhorias maiores"*: os itens 
   triagem dava "boa noite" às 9h e prometia o que ninguém prometeu. No intermediário, o
   raciocínio contava no `max_tokens` e cortava 4 de 11 sugestões. O maior, em esforço
   baixo, entregou as 10 inteiras. A aba Hoje mostra a sugestão na espera, com "📋 Copiar".
+  Desde 16/12 a sugestão não vai mais como segunda mensagem (a equipe usou 1 de 33): fica só na aba Hoje (§4, "Os
+  avisos do grupo do pós-venda, mais curtos").
 - **Avisos pelo papel (11).** Ver "Quem recebe o quê", acima.
 - **Código das funções no repositório (12).** 35 edge functions que só existiam
   publicadas entraram em `supabase/functions/`, conferidas sem segredo no código.
@@ -2723,7 +2822,7 @@ Pedidos novos do mesmo dia (Vitor):
 | `conferir_saude()` | conferência geral das 7h30 |
 | `casar_recebimentos(simular)` | casa entrada do banco com parcela |
 | `indicacoes_resumo(obra)` | funil; só conta o que fechou |
-| `pendencias_posvenda()` | o que a Lívia recebe às 8h — **usina sem gerar** (com há quantos dias o cliente foi avisado), promotor sem avaliação no Google, brinde a entregar, sem NPS, sem aniversário; **com nome, não só número**. A chave `respostas` volta vazia desde 02/12 (§4, a lista "Respostas" saiu). Desde 11/12 o "avisado há N dias" (`avisado_ha`) conta também o último aviso de usina que a régua mandou desde o último dia com geração (o da IA e os três automáticos de internet), e cada usina traz `avisos_enviados`; antes valia só a marcação à mão da aba Usinas (armadilha 61). Desde a noite de 11/12 cada usina traz também `situacao`, a frase pronta do que ela é (*"sem comunicação · última geração há 18 dias"*, *"está no SolarView, mas a geração não chega"*, *"não existe no SolarView"*, *"parada há 7 dias"*), `solarview` (o status de agora) e `avisar_cliente` (false no "sem dado": é cadastro a conferir, não há o que avisar ao cliente). O aviso das 8h (`alerta-pendencias` v12), a Isabela e a aba Hoje (desde 12/12, #95) usam a frase. A lista ordena antes de cortar, até 30 (armadilha 63) |
+| `pendencias_posvenda()` | o que a Lívia recebe às 8h — **usina sem gerar** (com há quantos dias o cliente foi avisado), promotor sem avaliação no Google, brinde a entregar, sem NPS, sem aniversário; **com nome, não só número**. A chave `respostas` volta vazia desde 02/12 (§4, a lista "Respostas" saiu). Desde 11/12 o "avisado há N dias" (`avisado_ha`) conta também o último aviso de usina que a régua mandou desde o último dia com geração (o da IA e os três automáticos de internet), e cada usina traz `avisos_enviados`; antes valia só a marcação à mão da aba Usinas (armadilha 61). Desde a noite de 11/12 cada usina traz também `situacao`, a frase pronta do que ela é (*"sem comunicação · última geração há 18 dias"*, *"está no SolarView, mas a geração não chega"*, *"não existe no SolarView"*, *"parada há 7 dias"*), `solarview` (o status de agora) e `avisar_cliente` (false no "sem dado": é cadastro a conferir, não há o que avisar ao cliente). O aviso das 8h (`alerta-pendencias` v12), a Isabela e a aba Hoje (desde 12/12, #95) usam a frase. A lista ordena antes de cortar, até 30 (armadilha 63). Desde 16/12 nenhuma lista é cortada (eram 10 no Google, nos brindes, na pesquisa e nas instáveis, 20 no Wi-Fi e 30 nas usinas: o título dizia 10 com 22; armadilha 70), o nome desempata a ordem, e a geração faltando é só da trilha padrão, sem a obra com `sem_monitoramento` |
 | `regua_fila(limite)` | o que sai hoje às 17h |
 | `regua_resumo_dia()` | o que a Lívia recebe às 11h. Desde 03/12 o "sai hoje" segue a regra do disparo das 17h: pula bloqueio e quem não tem grupo, e para em `regua_por_dia`. Antes listava a fila inteira e dizia "15 saem" com 6 saindo |
 | `cron_registrar(job, request_id)` · `cron_vigiar(simular)` | anota cada chamada dos crons de horário fixo em `cron_chamada` · de 5 em 5 minutos refaz só a que nem saiu do banco (até 3 tentativas, até 45 min). Armadilha 55 |
@@ -2857,6 +2956,13 @@ vão ao **grupo do pós-venda**, com menção à Lívia (`config.avisos_destino`
 quê"). Os 27 crons de horário fixo chamam pelo `cron_registrar` (armadilha 55); os que usavam
 o tempo limite padrão de 5 s passaram a 30 s.
 
+Desde 16/12 (§4, "Os avisos do grupo do pós-venda, mais curtos"):
+- as 8h trazem só o que é para hoje, e no primeiro dia útil da semana vem logo abaixo a lista da semana, inteira;
+- o aviso das 10h20 não sai com a aprovação pelo grupo ligada;
+- o das 10h40 sai só quando a lista muda, quando liga uma usina ou na segunda;
+- o das 17h, só quando um envio falha;
+- a menção à Lívia ficou só nos que pedem ação.
+
 **Fim de semana: vigilância roda, mensagem para cliente não.** Decisão do Vitor.
 
 **Feriado vale como fim de semana** (Vitor, 07/12: *"segure o feriado como final de semana,
@@ -2962,6 +3068,9 @@ Prefira criar parâmetro a chumbar número no código.
 | `usina_conferir_pedido_em` | carimbo | o último "Conferir agora" pedido pela tela; segura o segundo pedido por 2 minutos (02/12) |
 | `privado_ativo` · `privado_desconhecido_aviso` · `privado_aviso_max_dia` | 1 · 1 · 10 | o webhook lê o privado da Isabela · avisa a pós-venda de número desconhecido · no máximo esse tanto de avisos por dia (02/12) |
 | `atendimento_sugestao_ativa` · `atendimento_sugestao_modelo` | 1 · o maior modelo | a sugestão de resposta junto do aviso da escada; o modelo é separado do `ia_modelo` da triagem (02/12) |
+| `atendimento_sugestao_enviar` | sem a chave (desde 16/12) | em 1, a sugestão de resposta volta a ir como mensagem solta, logo depois do aviso da escada. Sem a chave, ela é escrita e fica só na aba Hoje (das 33 mandadas ao grupo de 20/11 a 15/12, a equipe usou 1) |
+| `regua_disparo_aviso` | sem a chave (desde 16/12) | o aviso das 17h no grupo: sem a chave, só quando um envio falha (com menção); em `sempre`, o resumo de antes todo dia, sem menção |
+| `vinculo_aviso_ultimo` | carimbo (desde 16/12) | a última lista avisada pelo `solarview-vincular` (os contratos e a hora): o aviso das 10h40 só sai de novo quando a lista muda, quando liga uma usina ou na segunda. Apagar a chave manda a lista no dia seguinte |
 | `ia_modelo` · `ia_esforco` | **`claude-haiku-5-5`** (desde 11/12; era `claude-haiku-4-5-20251001`, escrito no código) · `low` | o modelo das quatro funções de IA do dia a dia (classificação, triagem da escada, nota da pesquisa e textos de usina; §4, "O modelo das funções de IA do dia a dia") · quanto ele pensa nos modelos da geração 5 (`low`, `medium`...; `sem_pensar` só para teste: sem pensar, o Haiku 5.5 responde ao cliente em vez de classificar). Para voltar: `ia_modelo` = `claude-haiku-4-5-20251001` (o esforço não pesa nele) |
 | `posvenda_grupo_id` | o grupo "Polaris - Pós venda" | o grupo interno da pós-venda (02/12). A Isabela está nele. É para onde vão os avisos que `avisos_destino` manda ao grupo |
 | `avisos_destino` | `conferencia`, `pendencias`, `vinculo` e `regua_resumo` desde 03/12; `resumo` (resumo do mês) desde a manhã de 07/12; `indicacao`, `aniversario`, `autoleitura`, `entrega`, `marcos`, `ia_aprovar`, `regua_disparo`, `tarifa`, `transcricao`, `usinas`, `escada` e `nps` desde a noite de 07/12; `optout` e `privado_desconhecido` desde 08/12; `wifi` desde 15/12 — todos `grupo` (20 tipos) | para onde vai cada aviso fixo da equipe: `grupo` (com menção), `privado` ou `ambos`. Tipo fora da lista vai no privado; grupo que falha cai no privado (`avisar_equipe.ts`) |
@@ -4275,6 +4384,16 @@ número. Os dois estão calibrados: o `perf_ratio` (0,78) e o `economia_por_kwh`
     depois de *"Senha"* do próprio cliente, é a senha (§4, "A senha mandada sozinha"). **Quando a pergunta muda de
     quem pergunta (o sistema para a pessoa, o texto para o áudio), a resposta muda de forma: confira a máscara com a
     conversa inteira, não com a mensagem sozinha.**
+
+70. **A lista cortada tinha dois cortes, e o título contava a lista já cortada.** O aviso das 8h mostrava 6 nomes por
+    seção e escrevia "...e mais N". Antes dele, a `pendencias_posvenda` já devolvia no máximo 10 nomes no Google, nos
+    brindes, na pesquisa e nas instáveis, e o aviso contava o que recebia. Em 16/12 o título dizia *"10 promotores sem
+    avaliação no Google"* quando eram 22, e o "...e mais 4" escondia 16. O Vitor reparou que, mesmo abrindo a
+    mensagem inteira no WhatsApp, os clientes não estavam todos lá. Desde 16/12 nenhum dos dois corta, e o comprimento
+    se controla pelo que entra na mensagem do dia (só o que é para hoje; o resto, uma vez por semana) (§4, "Os avisos
+    do grupo do pós-venda, mais curtos"). **Quando um número de uma lista parecer redondo (10, 20, 30), procure o
+    `limit` antes de acreditar nele. E quem escreve "e mais N" tem de saber o total de verdade, não o tamanho do que
+    recebeu.**
 
 ---
 
@@ -5881,6 +6000,21 @@ Conferido no banco em **22/09/2026**.
          porque não há ferramenta).
 
       O que não couber passa para o dia seguinte.
+- [ ] **Avisos do grupo do pós-venda: ver a primeira semana** (no ar em 16/12; §4, "Os avisos do grupo do pós-venda,
+      mais curtos"). Conferir em `grupo_posvenda_mensagens`:
+      - a lista das 8h de 17/12 (a primeira de verdade) e a primeira lista da semana, em 21/12: se a Lívia acha os
+        nomes e se a da semana não ficou longa demais (em 16/12 seriam 22 do Google, 8 brindes e 13 da pesquisa);
+      - o primeiro aviso de cliente esperando no formato novo e se alguém sente falta da sugestão solta (ela está na
+        aba Hoje; para voltar, `atendimento_sugestao_enviar = 1`);
+      - que a régua das 17h fica quieta com tudo certo, e que o aviso das obras sem usina não sai de novo enquanto a
+        lista não mudar.
+
+      Ficaram para depois:
+      - o aviso do Wi-Fi tem 8 linhas, e a última, o que fazer, se repete em todos;
+      - os avisos do resumo do mês (*"Resumo do mês enviado"*, com o nome cortado) e da autoleitura (*"(hoje e o dia)"*,
+        sem o acento) também podem ficar mais curtos, mas saem poucas vezes por mês;
+      - em 3 casos (4791, 5160 e 5044) o aviso de cliente esperando saiu quando a equipe já tinha respondido. Vale ver
+        quanto tempo a escada leva para notar a resposta.
 
 Próximos módulos: garantia e nota fiscal · tela de indicação com o funil novo ·
 comercial (o mapa do Ploomes está a caminho; ver acima).
