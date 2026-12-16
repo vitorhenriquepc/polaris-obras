@@ -4309,7 +4309,10 @@ Conferido no banco em **22/09/2026**.
       função dela, o upsert vem da fonte da verdade e é idempotente. Foi
       provada rodando para **uma usina só** (Buritama): 15 meses antes,
       15 depois, só o `lido_em` mudou.
-- [ ] **Registrar o 1º pagamento da TAYS VALESE DIAS DO PRADO.** Primeiro
+- [x] ~~**Registrar o 1º pagamento da TAYS VALESE DIAS DO PRADO.**~~ **Registrado** (conferido em 16/12): o 1º
+      pagamento entrou em 01/10, e o Completo 125 (R$ 2.990/ano) vale de 01/10/2026 a 01/10/2027. Desde 19/10 há
+      também um segundo contrato dela, Completo 80 (R$ 1.990/ano), em outra obra de manutenção. O texto abaixo é de
+      quando o contrato esperava o pagamento. Primeiro
       contrato pago do sistema: Completo anual, R$ 2.990,00, duas usinas
       instaladas pela **Eco Solar** (açougue em Araçatuba, rancho em Birigui —
       o rancho manda os créditos para o açougue). Está em
@@ -5692,6 +5695,24 @@ Conferido no banco em **22/09/2026**.
       da Z-API por 2 semanas e testar a enquete num grupo de teste; (7) desligar a automação de fora dos 6 meses.
       ⚠️ «Responda 1 ou 2» não pode sair nos 10 dias depois da pesquisa de satisfação: ali o `nps-resposta` lê um
       número sozinho como nota.
+
+- [ ] **Trabalho de 16/12** (lista mandada ao Vitor na noite de 15/12; ele: *"se tiver alguma recomendação sua já
+      pode realizar sem eu precisar aprovação"*). Na ordem, as telas só depois das 18h:
+      1. às 10h50, a conferência da manhã: a cobrança das fotos das 8h, a lista das 8h, a véspera da 4950 às 9h, a
+         geração baixa das 10h20 e o aviso das 10h40 (está marcada com `send_later`);
+      2. a mensagem de etapa curta, com a notícia na primeira linha e o primeiro nome (`buildWA` do painel);
+      3. os pedidos da conta de 30 e 150 dias e a revisão de 6 meses, com o pedido na primeira linha (`regua_modelos`),
+         simulados contra as mensagens que esperam na fila;
+      4. o relatório da instalação, de 11 mensagens para 5 (`foto-obra`);
+      5. o número do mês na primeira linha do resumo do mês (o próximo sai em 05/01), conferido nos 73 textos de
+         novembro;
+      6. o «lido» da Z-API guardado por 2 semanas. Para testar a enquete, falta um grupo de teste com a Isabela;
+      7. o aviso de espaço do Storage na conferência das 7h30 e o login dizendo "sistema fora do ar" quando o erro não
+         é a senha (armadilha 50);
+      8. a ferramenta de planos da Isabela (*"quanto custa o plano completo para 20 placas?"* sobe para o modelo caro
+         porque não há ferramenta).
+
+      O que não couber passa para o dia seguinte.
 
 Próximos módulos: garantia e nota fiscal · tela de indicação com o funil novo ·
 comercial (o mapa do Ploomes está a caminho; ver acima).
