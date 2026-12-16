@@ -1189,6 +1189,27 @@ em 15/10 (Vitor: *"pode liberar a de 6 meses para sair sozinha"*;
 `migrations/2026-10-15_regua_d180_libera.sql`). Hoje nenhum modelo de calendário pede
 aprovação.
 
+**Desde 16/12 os pedidos da conta e a revisão de 6 meses são curtos, com o pedido na primeira linha** (a proposta
+das mensagens curtas, aprovada em 15/12; `migrations/2026-12-16_regua_conta_e_revisao_curtas.sql`):
+- **30 dias:** *"📄 Maria, manda uma foto da sua primeira conta de luz depois da instalação? / Conferimos, sem
+  custo, se a CPFL lançou certo os créditos da usina e comparamos a geração com o projeto..."* Tinha 584
+  caracteres e 4 tópicos; tem uns 260;
+- **150 dias:** *"📄 Maria, manda uma foto da conta de luz deste mês? / Com ela montamos o comparativo dos seus 5 meses de
+  economia..."* (uns 195; eram 328, com o pedido no 2º parágrafo). O de 75 dias já era assim e não mudou;
+- **6 meses:** *"🔧 Maria, seu sistema fez 6 meses: é hora da primeira revisão. / Conferimos placas, conexões e
+  estrutura, e você recebe um laudo com fotos... / Responda AGENDAR para marcar a visita ou VALOR para saber o
+  preço."* (uns 305; eram 989). Quem tem plano com visita (o Completo) lê *"Seu plano Completo já inclui essa
+  revisão: responda AGENDAR e marcamos a visita."* A última linha é o `{revisao_pedido}` do `regua_texto`.
+  O preço saiu da mensagem: vai a quem responder VALOR. `{plano_frase}` continua no `regua_texto`, sem uso na régua.
+
+⚠️ **Palavra, e não número.** A proposta pedia *"Responda 1 ou 2"*, mas `msg_trivial('1')` é true: a escada da
+Isabela trata o número sozinho como cortesia, como um "ok", e ninguém seria avisado. E, nos 10 dias depois da
+pesquisa de satisfação, o `nps-resposta` lê o número sozinho como nota. *"AGENDAR"* e *"VALOR"* não são cortesia:
+viram espera da escada, e a IA da triagem lê o pedido na cópia da régua que volta do grupo (ela vê os primeiros 300
+caracteres de cada mensagem, e o pedido termina antes disso). **Texto de régua que pede resposta pede palavra.**
+Simulado antes de gravar nas 136 mensagens da fila (nenhuma tinha `texto_custom`): nenhuma `{chave}` sobrou, a
+máscara de senha não mudou nenhuma, e as outras 198 da fila saíram iguais às de antes, byte a byte.
+
 ### NPS e avaliação no Google
 ⚠️ **Nota abaixo de 9 avisa a pós-venda pelos dois caminhos** (02/12). Até então, pelo
 WhatsApp, o `nps-resposta` chamava o `notificar-grupo` com os campos errados e sem login
@@ -6014,7 +6035,8 @@ Conferido no banco em **22/09/2026**.
       ordem aprovada (2):
       - ~~a mensagem de etapa curta, com a notícia na primeira linha~~: o banco em 16/12 e o painel depois das 18h
         de 16/12 (§4, "A mensagem de etapa é curta");
-      - os pedidos da conta de 30 e 150 dias e a revisão de 6 meses;
+      - ~~os pedidos da conta de 30 e 150 dias e a revisão de 6 meses~~: no ar às 16h10 de 16/12, com *AGENDAR* e
+        *VALOR* no lugar do *1* e do *2* (§4, "Régua: calendário × evento");
       - o número do mês na primeira linha do resumo;
       - a indicação, que espera a conversa do R$ 300.
 
@@ -6062,8 +6084,8 @@ Conferido no banco em **22/09/2026**.
       2. ~~a mensagem de etapa curta, com a notícia na primeira linha e o primeiro nome (`buildWA` do painel)~~: o
          banco às 15h55 e o painel depois das 18h (§4, "A mensagem de etapa é curta"). Na mesma publicação vai a
          correção do aviso *"o cliente já recebeu o aviso desta vistoria em ..."* (armadilha 71);
-      3. os pedidos da conta de 30 e 150 dias e a revisão de 6 meses, com o pedido na primeira linha (`regua_modelos`),
-         simulados contra as mensagens que esperam na fila;
+      3. ~~os pedidos da conta de 30 e 150 dias e a revisão de 6 meses, com o pedido na primeira linha (`regua_modelos`),
+         simulados contra as mensagens que esperam na fila~~: no ar às 16h10 (§4, "Régua: calendário × evento");
       4. ~~o relatório da instalação, de 11 mensagens para 5 (`foto-obra`)~~: **no ar às 08h13** (`foto-obra` v20; §4);
       5. o número do mês na primeira linha do resumo do mês (o próximo sai em 05/01), conferido nos 73 textos de
          novembro;
