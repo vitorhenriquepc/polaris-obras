@@ -5,12 +5,17 @@
 // Isabela relê a conversa do grupo (as últimas 25 mensagens de 48 horas) a cada pergunta. A primeira foi a
 // correção do aviso das 8h e das respostas das 16h21 e 16h24 de 11/12.
 // v2 (12/12): a resposta passa pela semSegredo (sem_segredo.ts), como nas outras funções que falam com a Z-API.
+// v3 (16/12): também manda enquete (send-poll), para testar se o voto chega pelo webhook (item 6 da proposta das
+// mensagens curtas; Vitor escolheu testar no grupo do pós-venda). O voto volta como mensagem do grupo e fica
+// gravado em grupo_posvenda_mensagens, com o corpo que a Z-API mandou.
 //
-// Corpo: { token, texto, responder_a?, simular? }
+// Corpo: { token, texto, responder_a?, enquete?, simular? }
 //   * token: o cron_token da config;
 //   * texto: até 3.000 letras, mandado como está, sem IA. Só vai para o grupo do pós-venda, que vem da config
 //     (posvenda_grupo_id), nunca do corpo: mensagem para cliente não passa por aqui;
 //   * responder_a: o id da Z-API da mensagem citada, que tem de estar gravada em grupo_posvenda_mensagens;
+//   * enquete: { opcoes: [2 a 12 textos de até 100 letras], max?: quantas cada pessoa marca, 1 por padrão }. O
+//     texto vira a pergunta (até 255 letras), e a enquete não responde a uma mensagem;
 //   * simular: true devolve o que mandaria, sem mandar.
 // A cópia volta pelo webhook-whatsapp-v2 e fica gravada em grupo_posvenda_mensagens, como toda mensagem nossa
 // (o webhook não a manda para a Isabela nem para a aprovação). verify_jwt false, como as funções chamadas por
@@ -43,13 +48,27 @@ Deno.serve(async (req: Request) => {
   if (!grupo) return json({ ok: false, erro: 'sem o grupo do pós-venda na config' }, 500);
   if (!texto) return json({ ok: false, erro: 'sem texto' }, 400);
   if (texto.length > 3000) return json({ ok: false, erro: 'texto longo demais (até 3.000 letras)' }, 400);
+  // v3: a enquete. Os limites são os do WhatsApp: pergunta até 255 letras, de 2 a 12 opções de até 100 letras
+  let enquete: { opcoes: string[]; max: number } | null = null;
+  if (body.enquete != null) {
+    const ops: string[] = Array.isArray(body.enquete?.opcoes)
+      ? body.enquete.opcoes.map((o: unknown) => inteiro(String(o ?? '').trim())).filter(Boolean) : [];
+    const max = body.enquete?.max == null ? 1 : Number(body.enquete.max);
+    if (ops.length < 2 || ops.length > 12) return json({ ok: false, erro: 'a enquete leva de 2 a 12 opções' }, 400);
+    if (ops.some((o) => o.length > 100)) return json({ ok: false, erro: 'cada opção tem até 100 letras' }, 400);
+    if (new Set(ops.map((o) => o.toLowerCase())).size !== ops.length) return json({ ok: false, erro: 'opção repetida' }, 400);
+    if (!Number.isInteger(max) || max < 1 || max > ops.length) return json({ ok: false, erro: 'max vai de 1 ao número de opções' }, 400);
+    if (texto.length > 255) return json({ ok: false, erro: 'a pergunta da enquete tem até 255 letras' }, 400);
+    if (citar) return json({ ok: false, erro: 'a enquete não responde a uma mensagem' }, 400);
+    enquete = { opcoes: ops, max };
+  }
   if (citar) {
     const { data: m, error } = await admin.from('grupo_posvenda_mensagens')
       .select('id').eq('zapi_message_id', citar).limit(1);
     if (error) return json({ ok: false, erro: error.message }, 500);
     if (!m?.length) return json({ ok: false, erro: 'a mensagem citada não está gravada no grupo do pós-venda' }, 400);
   }
-  if (body.simular === true) return json({ ok: true, simular: true, citar: citar || null, letras: texto.length, texto });
+  if (body.simular === true) return json({ ok: true, simular: true, citar: citar || null, letras: texto.length, texto, enquete });
 
   const ZI = (Deno.env.get('ZAPI_INSTANCE_ID') || '').trim();
   const ZT = (Deno.env.get('ZAPI_TOKEN') || Deno.env.get('ZAPI_INSTANCE_TOKEN') || '').trim();
@@ -58,7 +77,11 @@ Deno.serve(async (req: Request) => {
   try {
     const corpo: Record<string, unknown> = { phone: grupo, message: texto };
     if (citar) corpo.messageId = citar;
-    const r = await fetch(`https://api.z-api.io/instances/${ZI}/token/${ZT}/send-text`, {
+    if (enquete) {
+      corpo.poll = enquete.opcoes.map((name) => ({ name }));
+      corpo.pollMaxOptions = enquete.max;
+    }
+    const r = await fetch(`https://api.z-api.io/instances/${ZI}/token/${ZT}/${enquete ? 'send-poll' : 'send-text'}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Client-Token': ZC },
       body: JSON.stringify(corpo),

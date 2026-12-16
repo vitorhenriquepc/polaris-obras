@@ -770,6 +770,26 @@ proposta mediram o que ele faz depois (se escreveu no grupo em 24 h, se mandou a
 
 A análise e o desligamento estão marcados para 30/12 (§10).
 
+### A enquete da Z-API, testada no grupo do pós-venda
+Item 6 da proposta das mensagens curtas, aprovada em 15/12. Em 16/12 o Vitor escolheu testar no grupo do pós-venda
+(*"Grupo do pós-venda"*), para não criar um grupo só para isso. A enquete saiu às 17h14m25 de 16/12 pela
+`grupo-posvenda-postar` v3, que ganhou a opção `enquete` (`send-poll` da Z-API). A pergunta foi *"🧪 Teste do
+sistema (pode votar à vontade): a enquete apareceu direitinho aí?"*, com as opções *Sim* e *Apareceu estranha*.
+- **A cópia volta pelo webhook** com o campo `poll`: `{question, options: [{name}], pollMaxOptions}`;
+- **cada voto chega pelo webhook de mensagens**, como uma mensagem do grupo, com `pollVote: {pollMessageId,
+  options: [{name}]}`. O `pollMessageId` é o id da enquete, e o voto vem com o telefone de quem votou
+  (`participantPhone`), não só o LID. O Vitor votou 15 s depois do envio; a Lívia, 20 s depois de ele pedir no
+  grupo. Os dois votaram *Sim*;
+- **no grupo do pós-venda o voto fica gravado** em `grupo_posvenda_mensagens` (tipo `outro`, com o corpo), e não
+  chamou a Isabela nem a aprovação.
+
+⚠️ **Num grupo de cliente, o voto se perderia.** O webhook o gravaria como mensagem sem texto: o texto vira o nome
+do primeiro campo que ele não conhece (como *"[chatLid]"*), sem a opção marcada. Para mandar enquete a cliente
+(por exemplo, no lugar do *AGENDAR* ou *VALOR* da revisão de 6 meses), antes o webhook tem de ler o `pollVote`, e
+é preciso ver o que a escada da Isabela faz com o voto. Decisão do Vitor.
+
+**Não testado:** trocar ou tirar o voto (o que a Z-API manda quando alguém desmarca).
+
 ### Obra cancelada: sai de tudo, não se apaga
 Cliente que desistiu **se cancela, não se exclui** (23/10, BARBARA EDEN BINE 4756 —
 o Vitor pediu "excluir do sistema"). Excluir não dava e não devia: a obra tinha
@@ -2612,7 +2632,8 @@ de modelos (v4, 20h50) e passou a aprender com a equipe (v5 e v6, 21h; abaixo).
   sem IA, com o `cron_token` (`{token, texto, responder_a, simular}`). Só vai para esse grupo (vem da config,
   nunca do corpo), tem até 3.000 letras, e devolve só o id e o status da Z-API. A cópia volta pelo webhook e fica
   gravada, e o webhook não a manda para a Isabela nem para a aprovação. A primeira foi a correção das mensagens de
-  11/12, às 08h57 de 12/12 (Vitor: *"pode fazer isso sim"*), em cima da resposta das 16h24.
+  11/12, às 08h57 de 12/12 (Vitor: *"pode fazer isso sim"*), em cima da resposta das 16h24. Desde 16/12 (v3) ela
+  manda também enquete (`enquete: {opcoes, max}`; §4, "A enquete da Z-API").
 - **Desliga** com `isabela_grupo_ativo = 0`: o grupo continua gravado e a aprovação segue igual.
 
 **Testado antes de ligar (10/12).** No banco, num bloco que terminava em erro de propósito (nada
@@ -6113,8 +6134,8 @@ Conferido no banco em **22/09/2026**.
         05/01 (§4, "Resumo mensal por cliente");
       - a indicação, que espera a conversa do R$ 300.
 
-      Faltam também a (6), testar a enquete num grupo de teste (o «lido» da Z-API está sendo guardado desde as 16h27 de
-      16/12, até 30/12: §4, "O aviso de «lido» da Z-API"), e a (7),
+      A (6) foi feita em 16/12: o «lido» da Z-API é guardado até 30/12 (§4, "O aviso de «lido» da Z-API"), e a enquete
+      foi testada no grupo do pós-venda, com os votos chegando ao sistema (§4, "A enquete da Z-API"). Falta a (7),
       o Vitor desligar no SolarView a automação de fora dos 6 meses (item acima). Os números da proposta
       (mensagens de 15/10 a 13/12):
       - do contrato à usina ligada, o cliente recebe de 5 a 13 textos e mais 8 fotos, cerca de 3.150 caracteres em 29
@@ -6165,7 +6186,7 @@ Conferido no banco em **22/09/2026**.
       5. ~~o número do mês na primeira linha do resumo do mês (o próximo sai em 05/01), conferido nos 73 textos de
          novembro~~: no ar às 16h19, conferido nos 72 clientes de novembro (§4, "Resumo mensal por cliente");
       6. ~~o «lido» da Z-API guardado por 2 semanas~~: ligado às 16h27, guarda até 30/12 (§4, "O aviso de «lido» da
-         Z-API"). Para testar a enquete, falta um grupo de teste com a Isabela;
+         Z-API"). A enquete foi testada às 17h14 no grupo do pós-venda, e os votos chegaram (§4, "A enquete da Z-API");
       7. ~~o aviso de espaço do Storage na conferência das 7h30 e o login dizendo "sistema fora do ar" quando o erro não
          é a senha~~: o aviso no ar às 16h33, e o login vai com o painel depois das 18h (armadilha 50);
       8. a ferramenta de planos da Isabela (*"quanto custa o plano completo para 20 placas?"* sobe para o modelo caro
