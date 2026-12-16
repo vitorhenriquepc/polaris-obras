@@ -235,8 +235,8 @@ mesmo dia, sem mensagem (na linha do tempo: *"claude, a pedido do Vitor (05/11)"
   vistoria leram o texto de antes, byte a byte;
 - o **`trg_cpfl`** não leva mais a obra para a 7 com a instalação por fazer: ela fica
   na Execução até o **relatório do instalador**, que a leva para a Vistoria (o
-  `foto-obra` v17 lembra o prazo: *"⏱️ A vistoria da CPFL já foi pedida: a troca do
-  medidor deve acontecer até 12/11 (quinta)"*). Arrastar para a Vistoria antes do
+  `foto-obra` lembra o prazo: *"A vistoria da CPFL já foi pedida: a troca do
+  medidor deve acontecer até 12/11 (quinta)"*; com ⏱️ até a v19). Arrastar para a Vistoria antes do
   relatório pergunta antes; quem confirma leva, e o cliente lê o texto de antes da
   instalação;
 - o **painel** manda o aviso com a obra ainda na Execução (o mesmo `avisarCpfl`), e o
@@ -616,6 +616,44 @@ O que mudou:
 
 **Não testado:** uma rodada de verdade que manda aviso (a próxima resposta de cliente) e a consulta de quem está no
 grupo do pós-venda na Z-API, que só rodou no teste, com a Z-API de mentira.
+
+### O relatório da instalação em 5 mensagens
+Item da proposta das mensagens curtas, aprovada pelo Vitor em 15/12 (*"pode fazer todas as recomendações"*). Em 16/12 ele
+lembrou: *"está enviando bastante fotos"*. No ar às 08h13 de 16/12 (`foto-obra` v20).
+
+Até a v19, o relatório que o instalador manda chegava ao grupo do cliente em até 11 mensagens, no mesmo minuto:
+- a abertura, com o nome completo e o contrato (*"☀️ Instalação concluída — NOME COMPLETO #5049"*);
+- até 8 fotos, cortadas pela ordem do item. Com 16 fotos dos módulos, o 5034 (14/12) recebeu 8 fotos dos módulos e
+  nenhuma do inversor;
+- o *"📄 Relatório oficial da instalação"*, com a etapa, o prazo e o link de acompanhamento;
+- o pedido do OK do termo, à parte.
+
+O 5049 recebeu 10 mensagens em 16/12, às 07h40. Hoje são 5:
+1. a abertura com o nome, que vem da `obra_chamar`, como nas outras mensagens: *"☀️ Celia, sua instalação está pronta!
+   Veja algumas fotos 👇"*. Empresa sem "chamar de" lê *"Sua instalação está pronta!"*. Na manutenção: *"🔧 ..., a
+   manutenção do seu sistema está concluída!"*;
+2. a 4. três fotos: 2 dos módulos e 1 do inversor (no eletroposto, 2 do carport e 1 do eletroposto). Faltando um dos
+   dois itens, completa com o outro. Sem nenhum dos dois, ou na manutenção, vão as 3 primeiras fotos;
+5. *"📄 O relatório tem as 23 fotos, o vídeo e o termo de conclusão:"*, com o link. Embaixo vão duas linhas:
+   - o pedido do OK, só com o termo por assinar: *"Está tudo certo? Responda OK e registramos a sua aprovação."*;
+   - o próximo passo, só quando a obra avançou agora: *"Próximo passo: pedir a vistoria da CPFL. Avisamos aqui com a
+     data."* Com a vistoria pedida antes da instalação, vai o lembrete do prazo de sempre (*"A vistoria da CPFL já foi
+     pedida: a troca do medidor deve acontecer até 18/12 (sexta)."*). Na manutenção não há próximo passo.
+
+O que não mudou: a trava do envio único, a etapa de destino pela trilha, o aviso ao grupo da equipe (a ficha e 4 fotos) e
+a página do instalador. A janela do OK (`aceite_pedido_em`) agora abre se a Z-API aceitou a mensagem do link; antes,
+abria com o pedido do OK, que era outra mensagem. A resposta da função ganhou `mensagens` e `relatorio_ok`.
+⚠️ O link de acompanhamento (`cliente.html`) saiu do relatório, como na proposta: ele vai em toda mensagem de etapa. A
+versão curta da mensagem da vistoria, que sai nas 48 h depois do relatório (`cpfl_texto`), também não traz o link.
+
+**Testado** no Node, com o banco e a Z-API de mentira: 16 situações e 55 conferências. Entraram termo assinado ou não,
+vistoria pedida (com prazo e vencida), obra já na Vistoria, manutenção, eletroposto, sem nome, só vídeo e uma foto só.
+Entraram também a Z-API recusando a abertura ou a mensagem do link, e o relatório já enviado. A v19 falha em 29
+conferências, exatamente no que mudou, e reproduz as 11 mensagens. No ar, o que foi enviado é igual ao repositório, e o
+link errado leva 403.
+
+**Não testado:** um relatório de verdade. O próximo deve ser o da 4067, que tinha 34 fotos subidas na manhã de 16/12 e
+o relatório por mandar.
 
 ### Obra cancelada: sai de tudo, não se apaga
 Cliente que desistiu **se cancela, não se exclui** (23/10, BARBARA EDEN BINE 4756 —
@@ -2528,7 +2566,8 @@ Decisão do Vitor em 02/12 (*"pode fazer todas as melhorias maiores"*: os itens 
   avisa a pós-venda do que falta, e o resumo entra na régua na rodada seguinte ao
   número entrar.
 - **OK do termo junto do relatório (7).** O `foto-obra` (v18) pede o *OK* logo depois
-  do relatório quando o termo não foi assinado, e abre a janela do aceite. O gatilho da
+  do relatório quando o termo não foi assinado, e abre a janela do aceite (desde a v20, na
+  mesma mensagem do link: §4, "O relatório da instalação em 5 mensagens"). O gatilho da
   etapa 8 só abre a janela se o relatório já saiu (armadilha 21). Foi fechada a janela
   de 4 obras sem relatório (5042, 4985, 4975 e 3344). Sem lembrete depois.
 - **Privado da Isabela (8).** O webhook (v7) grava quem escreve direto para o número
@@ -5714,10 +5753,11 @@ Conferido no banco em **22/09/2026**.
       recomendações"*. **No ar** (§4, "A rede Wi-Fi da obra"): as regras (1) no agendamento, na remarcação e na
       véspera; a pergunta do Wi-Fi conferida pela marca (3); o «Conectou o Wi-Fi?» do instalador (5). A explicação
       automática (4) foi desfeita na mesma noite, a pedido do Vitor: a pergunta passou a pedir a rede e a senha, e quem
-      conversa com o cliente é a pós-venda (§4, "O Wi-Fi com a rede e a senha"). **Falta**, na ordem aprovada (2):
+      conversa com o cliente é a pós-venda (§4, "O Wi-Fi com a rede e a senha"). O relatório da instalação, de 11
+      mensagens para 5, foi ao ar às 08h13 de 16/12 (§4, "O relatório da instalação em 5 mensagens"). **Falta**, na
+      ordem aprovada (2):
       - a mensagem de etapa curta, com a notícia na primeira linha;
       - os pedidos da conta de 30 e 150 dias e a revisão de 6 meses;
-      - o relatório da instalação, de 11 mensagens para 5;
       - o número do mês na primeira linha do resumo;
       - a indicação, que espera a conversa do R$ 300.
 
@@ -5765,7 +5805,7 @@ Conferido no banco em **22/09/2026**.
       2. a mensagem de etapa curta, com a notícia na primeira linha e o primeiro nome (`buildWA` do painel);
       3. os pedidos da conta de 30 e 150 dias e a revisão de 6 meses, com o pedido na primeira linha (`regua_modelos`),
          simulados contra as mensagens que esperam na fila;
-      4. o relatório da instalação, de 11 mensagens para 5 (`foto-obra`);
+      4. ~~o relatório da instalação, de 11 mensagens para 5 (`foto-obra`)~~: **no ar às 08h13** (`foto-obra` v20; §4);
       5. o número do mês na primeira linha do resumo do mês (o próximo sai em 05/01), conferido nos 73 textos de
          novembro;
       6. o «lido» da Z-API guardado por 2 semanas. Para testar a enquete, falta um grupo de teste com a Isabela;
