@@ -37,6 +37,21 @@ function lembreteVistoria(conc: string, solicitado: string, prazo: string | null
   return `A vistoria da ${conc} já foi pedida, em ${diaBR(solicitado).slice(0, 5)}.`;
 }
 
+// As fotos que vão ao grupo do cliente (v20, 16/12): 2 do primeiro item (os módulos; no eletroposto, o
+// carport) e 1 do segundo (o inversor; no eletroposto, o eletroposto). Faltando um dos dois, completa
+// com o outro; sem nenhum dos dois, ou na manutenção, que tem a checklist dela, as 3 primeiras fotos.
+// Até a v19 iam até 8, cortadas pela ordem do item: com 16 fotos dos módulos, o 5034 (14/12) recebeu
+// 8 dos módulos e nenhuma do inversor.
+const FOTOS_CLIENTE = 3;
+function escolherFotos(imagens: any[], ids: number[]): any[] {
+  if (ids.length < 2) return imagens.slice(0, FOTOS_CLIENTE);
+  const a = imagens.filter((f) => f.item_id === ids[0]);
+  const b = imagens.filter((f) => f.item_id === ids[1]);
+  let sel = [...a.slice(0, 2), ...b.slice(0, 1)];
+  if (sel.length < FOTOS_CLIENTE) sel = sel.concat([...a.slice(2), ...b.slice(1)].slice(0, FOTOS_CLIENTE - sel.length));
+  return sel.length ? sel : imagens.slice(0, FOTOS_CLIENTE);
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   try {
@@ -221,34 +236,41 @@ Deno.serve(async (req: Request) => {
       const ehManut = trilha === 'manutencao';
       const elet = trilha === 'eletroposto';
 
-      // O texto segue a TRILHA, como o relatorio.html já faz. Antes toda obra
-      // recebia texto de instalação -- inclusive uma manutenção preventiva.
-      const Servico = ehManut ? 'Manutenção' : 'Instalação';
-      const servico = ehManut ? 'manutenção' : 'instalação';
-      const abriu = ehManut ? '🔧' : '☀️';
-      const fezOQue = ehManut
-        ? 'Nossa equipe concluiu a manutenção do seu sistema! Veja os principais registros: 👇'
-        : 'Nossa equipe finalizou a instalação do seu sistema! Veja os principais registros: 👇';
-
       const imagens = fotos.filter((f: any) => f.tipo !== 'video');
       const nVid = fotos.length - imagens.length;
       // os ids de destaque são da checklist de instalação; a manutenção tem a
       // dela, então ali vale o começo da sequência mesmo
       const idsDestaque = elet ? [24, 30] : [3, 5];
+      // `destaque` (até 8) continua só para o grupo da equipe, lá embaixo (até 4)
       let destaque = ehManut ? [] : imagens.filter((f: any) => idsDestaque.includes(f.item_id));
       if (!destaque.length) destaque = imagens.slice(0, 3);
       destaque = destaque.slice(0, 8);
+
+      // O relatório ao cliente em 5 mensagens (v20, 16/12; proposta das mensagens curtas, aprovada pelo
+      // Vitor em 15/12: "pode fazer todas as recomendações"): a abertura com o primeiro nome, 3 fotos e
+      // uma mensagem com o link do relatório, o pedido do OK e o próximo passo. Até a v19 eram até 11 no
+      // mesmo minuto: a abertura com o nome completo e o contrato, até 8 fotos, o "Relatório oficial"
+      // (com a etapa e o link de acompanhamento) e o pedido do OK à parte. O 5049 recebeu 10 em 16/12.
+      // O texto segue a TRILHA, como o relatorio.html já faz: numa manutenção não se conclui instalação.
+      const fotosCliente = escolherFotos(imagens, ehManut ? [] : idsDestaque);
+      // o nome é o do resto das mensagens: o "chamar de" do cadastro ou o primeiro nome, só em
+      // residencial e rural (obra_chamar); sem ele, a frase fica sem nome
+      const { data: chamar } = await admin.rpc('obra_chamar', { p_obra: obra.id });
+      const nome = String(chamar || '').trim();
+      const titulo = ehManut
+        ? (nome ? `${nome}, a manutenção do seu sistema está concluída!` : 'A manutenção do seu sistema está concluída!')
+        : (nome ? `${nome}, sua instalação está pronta!` : 'Sua instalação está pronta!');
+      const veja = fotosCliente.length ? ` Veja ${fotosCliente.length === 1 ? 'uma foto' : 'algumas fotos'} 👇` : '';
+      const abertura = `${ehManut ? '🔧' : '☀️'} *${titulo}*${veja}`;
 
       const base = `https://api.z-api.io/instances/${ZI}/token/${ZT}`;
       const zH = { 'Content-Type': 'application/json', 'Client-Token': ZC };
       const gid = obra.whatsapp_grupo_id;
       const linkRel = `https://obras.polarisenergiasolar.com/relatorio.html?id=${obra.slug}`;
-      const linkCli = `https://obras.polarisenergiasolar.com/cliente.html?id=${obra.slug}`;
 
       // a abertura é a primeira coisa que o cliente vê: se ela não sair, nada saiu
       const r0 = await fetch(`${base}/send-text`, { method: 'POST', headers: zH, body: JSON.stringify({
-        phone: gid,
-        message: `${abriu} *${Servico} concluída — ${obra.cliente}*${obra.contrato ? ' #' + obra.contrato : ''}\n\n${fezOQue}`,
+        phone: gid, message: abertura,
       })}).catch(() => null);
       if (!r0 || !r0.ok) {
         await soltar();
@@ -256,10 +278,10 @@ Deno.serve(async (req: Request) => {
       }
 
       let enviadas = 0;
-      for (const f of destaque) {
+      for (const f of fotosCliente) {
         const cap = f.checklist_itens?.titulo || '';
-        const r = await fetch(`${base}/send-image`, { method: 'POST', headers: zH, body: JSON.stringify({ phone: gid, image: f.url, caption: cap }) });
-        if (r.ok) enviadas++;
+        const r = await fetch(`${base}/send-image`, { method: 'POST', headers: zH, body: JSON.stringify({ phone: gid, image: f.url, caption: cap }) }).catch(() => null);
+        if (r && r.ok) enviadas++;
         await new Promise((res) => setTimeout(res, 900));
       }
 
@@ -282,51 +304,55 @@ Deno.serve(async (req: Request) => {
         }
       }
 
-      let msgFinal = `📄 *Relatório oficial da ${servico}*\n\nPreparamos um relatório completo com ${imagens.length} fotos${nVid ? ` e ${nVid} vídeo${nVid > 1 ? 's' : ''}` : ''}, os dados técnicos e o termo de conclusão:\n\n🔗 ${linkRel}`;
-      // a linha "Toque nas fotos do relatório para vê-las em tela cheia" saiu em
-      // 05/10 (Vitor: muita mensagem na etapa da vistoria)
-      // só anuncia a etapa se ela tiver nome -- sem nome a frase fica "avançou
-      // para a etapa *.*", que foi o que o cliente leu em 17/09
-      if (avancou && proxNome) {
-        msgFinal += `\n\n✅ Sua obra avançou para a etapa *${proxNome}*.`;
-        // Na etapa da vistoria (7 da padrão) o prazo genérico da tabela ("1 a 5
-        // dias úteis") prometia um prazo que ainda nem começou: a vistoria só é
-        // pedida depois, e quem avisa com a DATA certa é o painel, numa mensagem
-        // só (cpfl_texto, Vitor 30/09). Aqui fica só o que vem a seguir.
-        if (trilha === 'padrao' && etapaDestino === 7) {
-          const conc = String(obra.concessionaria || '').trim() || 'concessionária de energia';
-          if (!obra.cpfl_solicitado_em) {
-            msgFinal += `\n⏱️ Assim que solicitarmos a vistoria da ${conc}, avisamos aqui com a data prevista.`;
-          } else {
-            // vistoria pedida ANTES da instalação (Vitor, 05/11): a obra ficou na
-            // Execução e o cliente leu o prazo no aviso da vistoria. Aqui só lembra.
-            msgFinal += `\n⏱️ ${lembreteVistoria(conc, obra.cpfl_solicitado_em, obra.cpfl_prazo_em)}`;
-          }
-        } else if (proxPrazo) msgFinal += `\n⏱️ ${proxPrazo}`;
-        msgFinal += `\n\nAcompanhe em tempo real:\n${linkCli}`;
-      }
-      msgFinal += `\n\n*Equipe Polaris Energia Solar* ☀️`;
-      await fetch(`${base}/send-text`, { method: 'POST', headers: zH, body: JSON.stringify({ phone: gid, message: msgFinal }) });
+      // o que o relatório tem: "as 23 fotos, o vídeo e o termo de conclusão"
+      const itensRel: string[] = [];
+      if (imagens.length) itensRel.push(imagens.length === 1 ? 'a foto' : `as ${imagens.length} fotos`);
+      if (nVid) itensRel.push(nVid === 1 ? 'o vídeo' : `os ${nVid} vídeos`);
+      itensRel.push('o termo de conclusão');
+      const listaRel = itensRel.length === 1 ? itensRel[0]
+        : `${itensRel.slice(0, -1).join(', ')} e ${itensRel[itensRel.length - 1]}`;
 
+      const linhas: string[] = [];
       // O pedido do OK sai UMA vez, junto do relatório, quando o termo não foi
       // assinado na obra (decisão do Vitor em 17/10, no ar em 02/12). É ele que abre a
       // janela do OK: aceite_pedido_em, que o processar_aceite_whatsapp aceita por 30
       // dias. Antes a janela abria na etapa 8, com ou sem relatório, e um "ok"
       // qualquer no grupo viraria aceite de relatório que não existia (armadilha 21).
-      // Sem lembrete depois. Leva a assinatura: é automática e não fecha pendência.
-      let pediuOk = false;
-      if (!obra.aceite_em) {
-        const txtOk = `✅ *Pode conferir com calma*\n\n`
-          + `Se estiver tudo certo com a ${servico} e com o relatório acima, *responda OK aqui no grupo*`
-          + ` — assim registramos que você conferiu e aprovou.\n\n`
-          + `Ficou alguma dúvida? É só escrever aqui.\n\n*Equipe Polaris Energia Solar* ☀️`;
-        await new Promise((res) => setTimeout(res, 1500));
-        const rOk = await fetch(`${base}/send-text`, { method: 'POST', headers: zH,
-          body: JSON.stringify({ phone: gid, message: txtOk }) }).catch(() => null);
-        if (rOk && rOk.ok) {
-          pediuOk = true;
-          await admin.from('obras').update({ aceite_pedido_em: hojeBR() }).eq('id', obra.id).is('aceite_em', null);
+      // Sem lembrete depois. Desde a v20 vai na mesma mensagem do link do relatório.
+      if (!obra.aceite_em) linhas.push('Está tudo certo? *Responda OK* e registramos a sua aprovação.');
+      // O próximo passo só sai quando a obra avançou agora, e só se a etapa tiver
+      // nome -- sem nome a frase ficava "avançou para a etapa *.*", que foi o que o
+      // cliente leu em 17/09. Na manutenção a etapa é "Concluída", e a abertura já disse.
+      if (avancou && proxNome) {
+        if (trilha === 'padrao' && etapaDestino === 7) {
+          // Na etapa da vistoria (7 da padrão) o prazo genérico da tabela ("1 a 5
+          // dias úteis") prometia um prazo que ainda nem começou: a vistoria só é
+          // pedida depois, e quem avisa com a DATA certa é o painel, numa mensagem
+          // só (cpfl_texto, Vitor 30/09). Aqui fica só o que vem a seguir.
+          const conc = String(obra.concessionaria || '').trim() || 'concessionária de energia';
+          linhas.push(obra.cpfl_solicitado_em
+            // vistoria pedida ANTES da instalação (Vitor, 05/11): a obra ficou na
+            // Execução e o cliente leu o prazo no aviso da vistoria. Aqui só lembra.
+            ? lembreteVistoria(conc, obra.cpfl_solicitado_em, obra.cpfl_prazo_em)
+            : `Próximo passo: pedir a vistoria da ${conc}. Avisamos aqui com a data.`);
+        } else if (!ehManut) {
+          const prazo = String(proxPrazo || '').trim().replace(/\.+$/, '');
+          linhas.push(`Próximo passo: *${proxNome}*.${prazo ? ` ${prazo}.` : ''}`);
         }
+      }
+      // Leva a assinatura: é automática e não fecha pendência. O link de
+      // acompanhamento (cliente.html) saiu daqui: ele vai em toda mensagem de etapa.
+      const msgFinal = `📄 *O relatório tem ${listaRel}:*\n${linkRel}`
+        + (linhas.length ? `\n\n${linhas.join('\n')}\n` : '\n\n')
+        + '*Equipe Polaris Energia Solar* ☀️';
+      const rF = await fetch(`${base}/send-text`, { method: 'POST', headers: zH,
+        body: JSON.stringify({ phone: gid, message: msgFinal }) }).catch(() => null);
+      const relatorioOk = !!(rF && rF.ok);
+
+      let pediuOk = false;
+      if (!obra.aceite_em && relatorioOk) {
+        pediuOk = true;
+        await admin.from('obras').update({ aceite_pedido_em: hojeBR() }).eq('id', obra.id).is('aceite_em', null);
       }
 
       let avisoParceiro = false;
@@ -350,7 +376,7 @@ Deno.serve(async (req: Request) => {
         }
       }
 
-      return json({ ok: true, enviadas, total_fotos: imagens.length, videos: nVid, trilha, etapa_destino: etapaDestino, etapa_avancada: avancou, etapa_nome: proxNome, aviso_parceiro: avisoParceiro, pediu_ok: pediuOk });
+      return json({ ok: true, enviadas, mensagens: 1 + enviadas + (relatorioOk ? 1 : 0), relatorio_ok: relatorioOk, total_fotos: imagens.length, videos: nVid, trilha, etapa_destino: etapaDestino, etapa_avancada: avancou, etapa_nome: proxNome, aviso_parceiro: avisoParceiro, pediu_ok: pediuOk });
     }
 
     return json({ error: 'Ação desconhecida.' }, 400);
