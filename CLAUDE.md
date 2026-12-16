@@ -1228,7 +1228,8 @@ das mensagens curtas, aprovada em 15/12; `migrations/2026-12-16_regua_conta_e_re
   estrutura, e você recebe um laudo com fotos... / Responda AGENDAR para marcar a visita ou VALOR para saber o
   preço."* (uns 305; eram 989). Quem tem plano com visita (o Completo) lê *"Seu plano Completo já inclui essa
   revisão: responda AGENDAR e marcamos a visita."* A última linha é o `{revisao_pedido}` do `regua_texto`.
-  O preço saiu da mensagem: vai a quem responder VALOR. `{plano_frase}` continua no `regua_texto`, sem uso na régua.
+  O preço saiu da mensagem: vai a quem responder VALOR. `{plano_frase}` continua no `regua_texto`, sem uso na régua;
+  desde 16/12 a frase mora na `plano_frase_obra(obra)`, que a ferramenta de planos da Isabela também usa (§5).
 
 ⚠️ **Palavra, e não número.** A proposta pedia *"Responda 1 ou 2"*, mas `msg_trivial('1')` é true: a escada da
 Isabela trata o número sozinho como cortesia, como um "ok", e ninguém seria avisado. E, nos 10 dias depois da
@@ -3025,6 +3026,7 @@ Pedidos novos do mesmo dia (Vitor):
 | `isabela_rascunho_criar(conversa, obra, texto, fone, simular)` | o rascunho de mensagem para o cliente, na régua como `aguardando` (modelo `isabela_rascunho`). Só service_role (10/12) |
 | `isabela_conversa_abrir(p)` · `isabela_conversa_fechar(p)` | abre a pergunta (trava de repetida, teto do dia e o contexto: quem pergunta, a mensagem respondida, a conversa recente do grupo, as propostas abertas) · guarda a resposta, as ferramentas, os tokens e o custo. Desde 11/12 aceita `expira_horas` (padrão 2, a lição da revisão vale 72). Só service_role (10/12) |
 | `isabela_t_tempo(a)` · `isabela_sem_acento(texto)` | a consulta do tempo da Isabela (ferramenta `tempo`): sol, chuva e geração por cliente, usina, cidade ou região, num período de até 93 dias, com a bandeira; sem previsão · o texto sem acento e em minúsculas, para comparar nomes. Só service_role (11/12) |
+| `isabela_t_planos(a)` · `plano_frase_obra(obra)` | a consulta de planos da Isabela (ferramenta `planos`; a edge ainda não a declara): a tabela dos planos ativos, o adicional por endereço, o Completo para um porte (`modulos`, `enderecos`; acima de 125 módulos, sob consulta) e, com `obra_id`, o contrato de agora, os módulos, os endereços e a frase do plano · a frase do plano que a régua mandava na revisão de 6 meses (`{plano_frase}`), numa função só. Só service_role (16/12) |
 | `isabela_prova_iniciar(p)` · `isabela_prova_semanal()` · `isabela_prova_pendentes(rodada, ids)` · `isabela_prova_registrar(p)` · `isabela_prova_fechar(rodada)` · `isabela_prova_resumo(rodada)` | a prova fixa da Isabela: abre a rodada (a de sexta continua a do dia), lista o que falta com o telefone de quem pergunta, confere cada resposta no banco na hora (o esperado, as regras, as ferramentas, a ação, o rascunho) e fecha com o resumo; só as perguntas ligadas contam. Só service_role (11/12) |
 | `wifi_conferir(nome, marcas)` · `inversor_marcas(texto)` | **a regra do nome da rede Wi-Fi** pela marca do inversor (lida da descrição do card): `ok`, `atencao` ou `nao_serve`, os problemas, a frase do cliente, um nome que serve e `regra_senha`. Imutável; o card, a leitura da resposta e a véspera passam por ela (15/12) |
 | `obra_wifi_registrar(obra, nome, origem, mensagem, simular)` · `obra_wifi_definir(obra, nome)` · `obra_wifi_conferir(obra, nome)` · `obra_wifi_evento(obra, evento, ...)` | grava o nome da rede (do cliente ou da equipe), confere, guarda o histórico (`obra_wifi_hist`) e devolve o que mandar · o campo do card · a conferência enquanto se digita · os passos de cada aviso (a explicação, a senha, a equipe e, desde a parte 7, o nome em dúvida para a equipe conferir, uma vez por nome; o repetido volta `repetido`) (15/12). Desde a parte 8 (noite de 15/12), a rede nova desfaz a conferência da pós-venda, e os eventos `senha_recebida`, `equipe_recebido` (reserva o aviso à pós-venda pela `equipe_aviso_chave`) e `equipe_falhou` (solta a reserva) |
@@ -6154,7 +6156,14 @@ Conferido no banco em **22/09/2026**.
       7. ~~o aviso de espaço do Storage na conferência das 7h30 e o login dizendo "sistema fora do ar" quando o erro não
          é a senha~~: o aviso no ar às 16h33, e o login vai com o painel depois das 18h (armadilha 50);
       8. a ferramenta de planos da Isabela (*"quanto custa o plano completo para 20 placas?"* sobe para o modelo caro
-         porque não há ferramenta).
+         porque não há ferramenta): **o banco no ar às 16h47** (`migrations/2026-12-16_isabela_planos_banco.sql`),
+         com uma correção às 16h59 (`..._isabela_planos_correcao.sql`: sem `obra_id` a função quebrava, porque
+         citava um campo da obra que não tinha sido lida). A `isabela_t_planos` devolve a tabela, o adicional por
+         endereço e o Completo para o porte (20 placas: R$ 790/ano ou R$ 74,90/mês; 2 endereços: R$ 990; acima de
+         125: sob consulta) e, com `obra_id`, o contrato de agora e a frase do plano. Conferido pela porta da
+         Isabela (`isabela_ferramenta('planos', ...)`). O `{plano_frase}` do `regua_texto` saiu igual nas 137
+         obras, e as 334 mensagens da fila, também. **Falta a edge function** (`isabela-grupo`) declarar a
+         ferramenta, com a prova fixa antes e depois: fica para 17/12. Até lá, nada chama a ferramenta.
 
       O que não couber passa para o dia seguinte.
 - [ ] **O «lido» da Z-API: analisar e desligar em 30/12** (ligado às 16h27 de 16/12; §4, "O aviso de «lido» da Z-API").
