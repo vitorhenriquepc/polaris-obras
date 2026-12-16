@@ -538,6 +538,8 @@ O que mudou:
   - o grupo do pós-venda guarda também o corpo da Z-API com a senha escondida (`zapi_corpo_mascarado`).
 
   ⚠️ **A senha mandada sem a palavra "senha"** (*"CasaSilva"* e, embaixo, *"abc12345"*) **fica gravada como veio.**
+  Desde 16/12, não quando a mensagem anterior pediu a senha ou era só "Senha" (próxima seção, "A senha mandada
+  sozinha").
 - ⚠️ **A senha no grupo do pós-venda.** O aviso da Isabela diz só *se* a senha veio, nunca qual é. Se alguém escrever a
   senha no grupo do pós-venda, a cópia gravada sai escondida, mas a mensagem fica no WhatsApp de todos do grupo. Para
   passar a senha ao instalador, o melhor é o privado ou o telefone.
@@ -616,6 +618,56 @@ O que mudou:
 
 **Não testado:** uma rodada de verdade que manda aviso (a próxima resposta de cliente) e a consulta de quem está no
 grupo do pós-venda na Z-API, que só rodou no teste, com a Z-API de mentira.
+
+### A senha mandada sozinha também é escondida
+Pedido do Vitor na manhã de 16/12 (*"a mensagem do Wi-Fi pedir junto também a senha da internet"*). A pergunta já pedia a
+rede e a senha desde a noite de 15/12, mas as 8 obras perguntadas às 17h35 de 15/12 receberam a versão de antes, que
+pedia só o nome, e a Lívia passou a pedir a senha à mão nos grupos, das 8h24 às 8h52 de 16/12 (*"E qual sua senha?"*, e
+em áudio para o 5044). A véspera da 4950, às 9h01, já saiu com o pedido da rede e da senha.
+
+**O caso (3605, 08h33).** O cliente respondeu à Lívia em três mensagens: *"Bom dia"*, *"Senha"* e, 25 s depois, a senha,
+sozinha. A máscara só escondia o que vem depois da palavra senha na **mesma** mensagem, então a senha ficou gravada como
+veio. Ela foi escondida à mão às 08h37 (`mensagem_mascarada`), o card ganhou *"a senha veio"* (`obra_wifi_evento`
+`senha_recebida`), e o md5 dela na trava do webhook (`webhook_vistos`) foi trocado. Ela não foi para nenhum outro lugar:
+nem para o grupo do pós-venda, nem para a escada, nem para o histórico do Wi-Fi.
+
+**O que mudou** (`migrations/2026-12-16_senha_solta_*.sql`, quatro partes aplicadas das 08h51 às 09h21, e o
+`webhook-whatsapp-v2` v21 às 09h28):
+- a mensagem do cliente que é uma palavra só, do tamanho de uma senha de Wi-Fi (8 a 63 caracteres), vira
+  *"Senha: \*\*\*"* (`senha_solta_parece` e `senha_solta_pedida`, no gatilho `mascara_credencial`) quando:
+  - a mensagem anterior do cliente, até 10 minutos antes, é só o rótulo (*"Senha"*, *"Senha:"*, *"A senha é"*,
+    *"senha do wifi:"*); ou
+  - a última mensagem da equipe (ou nossa) no grupo, escrita ou áudio transcrito, até 48 horas antes, **pede** a senha
+    (*"qual a senha"*, *"me passa a senha"*, *"manda a senha do Wi-Fi"*, *"preciso da senha"*, *"E a senha?"*), sem
+    pedir a rede, e a senha vem entre as 5 primeiras mensagens do cliente depois dela;
+- não vale: pergunta de sim ou não sobre a senha (*"Vc tentou trocar a senha?"*, *"A senha funcionou?"*), aviso que
+  fala de senha sem pedir, pedido da rede e da senha juntas (a palavra solta pode ser o nome da rede, como no nosso
+  modelo *"Rede: / Senha:"*), link, e-mail, risada e as palavras de sempre (*"obrigado"*, *"perfeito"*, *"combinado"*,
+  também com emoji no fim);
+- *"Senha: \*\*\*"* é o formato da máscara de sempre: a `wifi-resposta` reconhece a mensagem como a da senha, o card
+  mostra *"a senha veio"* e a pós-venda recebe o aviso, como na senha com rótulo;
+- o webhook v21 manda a palavra solta também pela regra do banco antes da IA da classificação
+  (`mascarar_credenciais_obra`); antes, a IA recebia a senha crua quando ela tinha 12 caracteres ou mais (abaixo disso,
+  a mensagem nem vai à IA: `ia_min_caracteres`).
+
+**Provado de verdade às 09h22 de 16/12:** o Juvenal (5044) respondeu ao áudio da Lívia com a senha sozinha. Ficou
+gravada escondida, o card registrou a senha às 09h22m35, e às 09h23m09 a pós-venda recebeu **um** aviso no grupo, sem a
+senha no texto (*"🔑 A senha veio na mensagem do cliente: veja no grupo dele"*). Com 13 caracteres, ela ainda foi crua à
+IA da classificação: o webhook v21 subiu 6 minutos depois.
+
+**O histórico.** A regra, simulada em todas as mensagens gravadas, esconderia só duas, as duas senhas de verdade,
+mandadas sozinhas depois de um pedido explícito: 4767 (22/09, *"Qual a senha nova do aplicativo"*) e 4641 (29/09,
+*"Consegue me passar o login e senha da CPFL?"*). As duas foram escondidas em 16/12. A primeira versão da regra pegava
+também uma palavra comum mandada depois de *"Vc tentou trocar a senha?"* (3840) e um agradecimento com emoji (4618), e
+foi apertada antes de as duas serem escondidas.
+
+**Testado:** 52 casos no Postgres 16 local com as funções de produção (a versão de antes falha nos 7 casos da senha
+solta e acerta os outros); a `textoParaIA` do webhook no Node, 9 de 9 (a v20 falha nos 4 que mudaram), e os testes de
+antes do webhook, 14 de 14. No ar, as funções do banco são iguais às testadas (md5), o webhook publicado é igual ao
+repositório, o token errado leva 403, o modo simular respondeu e as mensagens de verdade seguem entrando (200 na v21).
+
+**Não testado:** a resposta tardia de verdade (o Juliano, 5147, e o Mario, 5172, a quem a Lívia pediu às 8h27) e a IA da
+classificação com uma senha solta de 12 caracteres ou mais.
 
 ### O relatório da instalação em 5 mensagens
 Item da proposta das mensagens curtas, aprovada pelo Vitor em 15/12 (*"pode fazer todas as recomendações"*). Em 16/12 ele
@@ -2749,7 +2801,7 @@ Pedidos novos do mesmo dia (Vitor):
 | `usina_quedas(dias)` | as quedas de comunicação de cada usina, montadas das leituras do SolarView: quantas, a mediana até voltar, a mais longa, se está em curso. Não conta a queda que começa num dia de `desliga_dias_semana` (02/12) |
 | `obra_por_fone(fone)` · `contato_privado_registrar(...)` | a obra de quem escreveu no privado da Isabela, pelo telefone (com ou sem o 9) · o número desconhecido que escreveu no privado, um registro por número (02/12) |
 | `atendimento_fatos(obra)` · `atendimento_respostas_parecidas(texto, obra, limite)` | o que a sugestão de resposta pode afirmar (etapa, prazo, datas, relatório, link, usinas) · como a equipe respondeu perguntas parecidas em outros grupos (180 dias). Só service_role (02/12) |
-| `mascarar_credenciais(texto)` | esconde só o valor da senha (e o login da mesma mensagem), sem apagar a conversa; o gatilho `mascara_credencial` usa no insert e no update (02/12). Desde 11/12 pula o que vem entre "senha" e o valor (até 4 palavras: *"do Wi-Fi"*, *"da CPFL"*, *"nova"*, *"padrão"*) e aceita *"é"*, *"era"*, *"fica"*, *"a seguinte"* e *"abaixo"* como separador. Esconde o valor que vem depois de ":" ou "=", o que tem cara de senha (4 letras ou mais, com número, símbolo ou maiúscula no meio) e, no Wi-Fi, o que vem depois de "é" e não é palavra comum ("a mesma", "errada"). Desde 15/12 o modem conta como Wi-Fi (*"a senha do modem é X"*), e as palavras de onde a senha fica (*"atrás"*, *"embaixo"*, *"escrita"*, *"colada"*...) contam como palavra comum: *"a senha do wifi fica atrás do roteador"* escondia o "atrás". Desde a noite de 15/12 (`mascarar_credenciais(texto, wifi)`): depois de "Senha:" (ou "="), a linha inteira, até outro rótulo na mesma linha ("Rede:"); o valor que termina em ":" é outro rótulo, e a nossa assinatura não é senha; numa conversa de Wi-Fi (a mensagem fala de rede, wi-fi, internet, roteador, modem ou net, ou a pergunta do Wi-Fi está aberta: `obra_wifi_em_conversa`), *"senha X"*, sem "é", esconde o X de 8 letras ou mais. O gatilho não mexe na nossa mensagem automática, o webhook manda à IA o texto mascarado com a obra (`mascarar_credenciais_obra`) e o grupo do pós-venda guarda o corpo da Z-API escondido (`zapi_corpo_mascarado`). ⚠️ A senha mandada sem a palavra "senha" fica como veio, e a nossa frase com "senha" seguida de ":" ou de palavra de 8 letras sai escondida na cópia do grupo do pós-venda (armadilha 67). O `webhook-whatsapp-v2` e a `isabela-atendimento` têm a mesma regra em JavaScript (`mascara`): mudou uma, mude as três |
+| `mascarar_credenciais(texto)` | esconde só o valor da senha (e o login da mesma mensagem), sem apagar a conversa; o gatilho `mascara_credencial` usa no insert e no update (02/12). Desde 11/12 pula o que vem entre "senha" e o valor (até 4 palavras: *"do Wi-Fi"*, *"da CPFL"*, *"nova"*, *"padrão"*) e aceita *"é"*, *"era"*, *"fica"*, *"a seguinte"* e *"abaixo"* como separador. Esconde o valor que vem depois de ":" ou "=", o que tem cara de senha (4 letras ou mais, com número, símbolo ou maiúscula no meio) e, no Wi-Fi, o que vem depois de "é" e não é palavra comum ("a mesma", "errada"). Desde 15/12 o modem conta como Wi-Fi (*"a senha do modem é X"*), e as palavras de onde a senha fica (*"atrás"*, *"embaixo"*, *"escrita"*, *"colada"*...) contam como palavra comum: *"a senha do wifi fica atrás do roteador"* escondia o "atrás". Desde a noite de 15/12 (`mascarar_credenciais(texto, wifi)`): depois de "Senha:" (ou "="), a linha inteira, até outro rótulo na mesma linha ("Rede:"); o valor que termina em ":" é outro rótulo, e a nossa assinatura não é senha; numa conversa de Wi-Fi (a mensagem fala de rede, wi-fi, internet, roteador, modem ou net, ou a pergunta do Wi-Fi está aberta: `obra_wifi_em_conversa`), *"senha X"*, sem "é", esconde o X de 8 letras ou mais. O gatilho não mexe na nossa mensagem automática, o webhook manda à IA o texto mascarado com a obra (`mascarar_credenciais_obra`) e o grupo do pós-venda guarda o corpo da Z-API escondido (`zapi_corpo_mascarado`). ⚠️ A senha mandada sem a palavra "senha" fica como veio, e a nossa frase com "senha" seguida de ":" ou de palavra de 8 letras sai escondida na cópia do grupo do pós-venda (armadilha 67). Desde 16/12, a palavra solta (8 a 63 caracteres) logo depois de "Senha" do cliente ou de a equipe pedir a senha vira "Senha: \*\*\*" no gatilho e na `mascarar_credenciais_obra` (`senha_solta_parece` e `senha_solta_pedida`; §4, "A senha mandada sozinha"; armadilha 69). O `webhook-whatsapp-v2` e a `isabela-atendimento` têm a mesma regra em JavaScript (`mascara`): mudou uma, mude as três |
 | `obra_no_posvenda(obra)` | quem é cliente do pós-venda: chegou na última etapa da trilha, não foi cancelada, não é a obra da visita do plano, e a manutenção só conta se o cliente não tiver outra obra ativa (02/12) |
 | `cliente_da_obra_achar(nome, telefone)` · `obra_cliente_auto()` (gatilho `trg_obra_cliente_auto`) · `clientes_criar_das_obras(simular)` | **toda obra ganha cliente** (02/12): junta a um cadastro que já existe só com o mesmo telefone (`fone_nucleo`) **e** uma palavra do nome em comum (`nomes_tem_palavra_comum`); senão cria com os dados da obra. O gatilho age na obra sem `cliente_id` ao inserir ou salvar e nunca derruba a gravação; a rotina faz as que já existem, uma a uma, e simula por padrão. Só service_role |
 | `aprovacao_grupo_montar(modo, itens)` · `aprovacao_grupo_registrar(tipo, msg, ids, lote, ordem, texto)` | o que postar no grupo do pós-venda para aprovação: `novas` (o horário automático: o que não foi mostrado no grupo em 3 dias), `todas` (o pedido de lista; o que foi mandado há menos de 15 minutos fica com ↑) ou `itens` (a versão nova de um texto ajustado); a lista com o número do dia e uma mensagem por item · guarda o id da Z-API de cada mensagem postada (com o mesmo texto, a anterior não vira "versão antiga"). A `aprovacao_grupo_preparar(itens)` de 07/12 chama a montar. Só service_role (07/12; 09/12) |
@@ -4215,6 +4267,14 @@ número. Os dois estão calibrados: o `perf_ratio` (0,78) e o `economia_por_kwh`
     pós-venda um segundo aviso, desmentindo o primeiro, 3 s depois (§4, "Um aviso só por resposta do Wi-Fi"). O aviso
     agora é por rodada: espera o cliente parar de escrever, e só a leitura da última mensagem manda. **Aviso que nasce
     de mensagem de cliente espera ele terminar de escrever, e a releitura não avisa de novo o que já foi avisado.**
+
+69. **Quem responde a um pedido de senha manda a senha sozinha, e a máscara lia só a mensagem.** Pela regra da máscara,
+    a senha era o que vinha depois da palavra senha na mesma mensagem. Quando a Lívia pediu a senha à mão (*"E qual sua
+    senha?"*), o cliente da 3605 respondeu *"Senha"* numa mensagem e a senha na seguinte (16/12), e ela ficou gravada
+    como veio. Desde 16/12 o gatilho olha também a conversa de antes: a palavra solta depois do pedido da equipe, ou
+    depois de *"Senha"* do próprio cliente, é a senha (§4, "A senha mandada sozinha"). **Quando a pergunta muda de
+    quem pergunta (o sistema para a pessoa, o texto para o áudio), a resposta muda de forma: confira a máscara com a
+    conversa inteira, não com a mensagem sozinha.**
 
 ---
 
@@ -5746,6 +5806,12 @@ Conferido no banco em **22/09/2026**.
       e o segundo aviso, que desmentia o primeiro, levou ao aviso único (§4, "Um aviso só por resposta do Wi-Fi").
       Falta a pós-venda conversar com ele. A primeira rodada de verdade da v8 é a próxima resposta de cliente:
       conferir no registro da função (`wifi-resposta rodada`) e no grupo do pós-venda que saiu um aviso só.
+
+      **Das 8h24 às 8h52 de 16/12 a Lívia pediu a senha à mão** na 3605, na 5147, na 5172 e na 5044 (a pergunta de
+      17h35 pedia só o nome). A 3605 mandou a senha sozinha às 08h33, e ela foi escondida à mão; a 5044 mandou às 09h22,
+      e a regra nova escondeu sozinha e avisou a pós-venda uma vez (§4, "A senha mandada sozinha"). Ainda sem o pedido
+      da senha: 5146, 5160 e 4944 (a véspera de cada uma pede a rede e a senha). Conferir a resposta da 5147 e da 5172:
+      a senha solta tem de sair escondida (`mensagem_mascarada`, motivo "senha mandada sozinha").
 - [ ] **Mensagens mais curtas e o Wi-Fi no agendamento: aprovadas em 15/12, metade no ar** (pedido de 15/12:
       *"a maioria das vezes os clientes acabam nem lendo a mensagem ... mensagens mais diretas e mais simples e
       autodidáticas"*, e perguntar no agendamento pelo Wi-Fi, porque nome com caractere especial faz a obra ser
