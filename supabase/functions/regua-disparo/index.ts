@@ -77,6 +77,7 @@ Deno.serve(async (req: Request) => {
     let enviados = 0;
     let bloqueados = 0;
     const detalhes: string[] = [];
+    const falhas: string[] = [];
 
     for (const f of fila) {
       if (enviados >= porDia) break;
@@ -88,6 +89,8 @@ Deno.serve(async (req: Request) => {
         enviados++;
         detalhes.push(`${f.cliente} — ${f.nome_modelo}`);
         await admin.rpc('regua_marcar_enviado', { p_id: f.id, p_texto: f.texto });
+      } else {
+        falhas.push(`${f.cliente} — ${f.nome_modelo}`);
       }
       // Espaçamento humano entre envios
       await new Promise((res) => setTimeout(res, 6000));
@@ -97,24 +100,34 @@ Deno.serve(async (req: Request) => {
     // 07/12: o resumo pode ir para o grupo do pós-venda, com menção (avisar_equipe.ts,
     // avisos_destino `regua_disparo`). Fora da lista, vai no privado, como sempre foi.
     // Os envios aos clientes, acima, não mudaram.
+    // 16/12 (Vitor: "otimizar ao máximo as mensagens ... no grupo"): o "📬 Régua de pós-venda — N envios
+    // hoje" repetia a lista que o resumo das 11h já tinha mostrado, e o "N contatos bloqueados — veja no
+    // painel" era o mesmo todo dia (bloqueio fica fora da régua de propósito). Agora o aviso das 17h só
+    // sai quando um envio falhou, com o nome de quem ficou sem a mensagem. Para voltar ao resumo de
+    // sempre: config.regua_disparo_aviso = sempre.
     let envio = null;
-    if (enviados && !manual) {
+    const sempre = (await cfg('regua_disparo_aviso', 'falha')) === 'sempre';
+    if (!manual && (falhas.length || (sempre && enviados))) {
       const { data: resp } = await admin.from('equipe')
         .select('nome, telefone').eq('resp_posvenda', true).eq('ativo', true).maybeSingle();
       if (resp?.telefone) {
-        const msg = `📬 *Régua de pós-venda — ${enviados} envio${enviados > 1 ? 's' : ''} hoje*\n\n` +
-          detalhes.map((d) => `• ${d}`).join('\n') +
-          (bloqueados ? `\n\n⚠️ ${bloqueados} contato${bloqueados > 1 ? 's' : ''} bloqueado${bloqueados > 1 ? 's' : ''} — veja no painel.` : '') +
-          `\n\n*Polaris — Pós-venda* ☀️`;
+        const msg = falhas.length
+          ? `⚠️ *Régua das 17h: ${falhas.length} ${falhas.length > 1 ? 'mensagens não saíram' : 'mensagem não saiu'}* (a Z-API recusou; ${enviados} ${enviados === 1 ? 'saiu' : 'saíram'})\n`
+            + falhas.map((d) => `• ${d}`).join('\n')
+            + (falhas.length > 1
+              ? `\n_Elas continuam na fila e saem na régua de amanhã, se ainda valerem._`
+              : `\n_Ela continua na fila e sai na régua de amanhã, se ainda valer._`)
+          : `📬 *Régua de pós-venda — ${enviados} envio${enviados > 1 ? 's' : ''} hoje*\n\n` + detalhes.map((d) => `• ${d}`).join('\n');
         const C: Record<string, string> = {
           avisos_destino: await cfg('avisos_destino', ''),
           posvenda_grupo_id: await cfg('posvenda_grupo_id', ''),
         };
-        envio = await avisarEquipe({ C, tipo: 'regua_disparo', texto: msg, privado: resp.telefone });
+        envio = await avisarEquipe({ C, tipo: 'regua_disparo', texto: msg, privado: resp.telefone,
+                                     mencionar: falhas.length ? undefined : '' });
       }
     }
 
-    return json({ ok: true, enviados, bloqueados, detalhes, envio });
+    return json({ ok: true, enviados, bloqueados, falhas, detalhes, envio });
   } catch (err) {
     return json({ error: 'Erro interno: ' + (err as Error).message }, 500);
   }

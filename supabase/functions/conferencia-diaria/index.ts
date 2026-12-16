@@ -40,15 +40,20 @@ Deno.serve(async (req) => {
       || (await admin.from('equipe').select('telefone').eq('resp_posvenda', true)
             .eq('ativo', true).maybeSingle()).data?.telefone;
 
-    // 03/12: o aviso pode ir para o grupo do pós-venda, com menção (avisar_equipe.ts).
-    // Se o grupo falha, vai no privado, como sempre foi.
+    // 03/12: o aviso pode ir para o grupo do pós-venda (avisar_equipe.ts). Se o grupo falha, vai no
+    // privado, como sempre foi.
+    // 16/12 (Vitor: "otimizar ao máximo as mensagens ... no grupo"): o que é novo vem primeiro, com 🆕;
+    // todos os pontos aparecem (cortava em 10); o achado que já traz o número no texto ("3 card(s) de
+    // obra incompletos") não ganha mais o ": *1*" do lado, que parecia outra conta; e sem menção, porque
+    // é varredura preventiva, sem urgência.
     let envio = null;
     if (destino) {
-      const msg = `🔍 *Conferência do sistema — ${lista.length} ponto${lista.length > 1 ? 's' : ''} para olhar*\n\n`
-        + lista.slice(0, 10).map((a: any) =>
-            `• ${a.achado}: *${a.qtd}*${(antes.get(a.achado) || 0) < a.qtd ? ' ← novo' : ''}`).join('\n')
-        + `\n\n_Sem ação urgente: é uma varredura preventiva._`;
-      envio = await avisarEquipe({ C, tipo: 'conferencia', texto: msg, privado: destino });
+      const ehNovo = (a: any) => (antes.get(a.achado) || 0) < a.qtd;
+      const linha = (a: any) => `${ehNovo(a) ? '🆕' : '•'} ${/^\d/.test(String(a.achado)) ? a.achado : `${a.achado}: ${a.qtd}`}`;
+      const ordem = [...lista.filter(ehNovo), ...lista.filter((a) => !ehNovo(a))];
+      const msg = `🔍 *Conferência do sistema: ${lista.length} ponto${lista.length > 1 ? 's' : ''}* (varredura preventiva, sem urgência)\n`
+        + ordem.map(linha).join('\n');
+      envio = await avisarEquipe({ C, tipo: 'conferencia', texto: msg, privado: destino, mencionar: '' });
     }
 
     return json({ ok: true, achados: lista.length, novos: novos.length, lista, envio });

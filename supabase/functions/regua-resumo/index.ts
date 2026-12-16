@@ -27,36 +27,35 @@ Deno.serve(async (req) => {
       return json({ ok: true, nada_a_avisar: true });
     }
 
-    let msg = '📋 *Régua de hoje*\n';
-
-    if (esperando.length) {
-      msg += `\n*${esperando.length} esperando sua autorização:*\n`;
-      msg += esperando.slice(0, 10).map((e: any) => {
-        const tempo = e.dias_parada > 0
-          ? ` _(parada há ${e.dias_parada} dia${e.dias_parada > 1 ? 's' : ''})_` : '';
-        return `• ${e.cliente} — ${e.assunto}${tempo}`;
-      }).join('\n');
-      if (esperando.length > 10) msg += `\n_e mais ${esperando.length - 10}_`;
-      msg += '\n';
+    // 16/12 (Vitor: "otimizar ao máximo as mensagens ... no grupo"): o que sai às 17h, inteiro (até a v4
+    // cortava em 8 e escrevia "e mais N"), sem menção (é só para saber, ninguém precisa agir) e sem
+    // repetir o que espera aprovação: com a aprovação pelo grupo ligada, aquilo já está na lista das :35.
+    const peloGrupo = (C.aprovacao_grupo_ativa || '0') === '1';
+    // nada sai hoje e o que espera aprovação já está na lista do grupo: não há o que dizer
+    if (!saiHoje.length && peloGrupo && !(venceAmanha > 0)) {
+      return json({ ok: true, nada_a_avisar: true, esperando: esperando.length });
     }
-
+    const L: string[] = [];
     if (saiHoje.length) {
-      msg += `\n*${saiHoje.length} ${saiHoje.length > 1 ? 'saem' : 'sai'} hoje às 17h, sem precisar de você:*\n`;
-      msg += saiHoje.slice(0, 8).map((e: any) => `• ${e.cliente} — ${e.assunto}`).join('\n');
-      if (saiHoje.length > 8) msg += `\n_e mais ${saiHoje.length - 8}_`;
-      msg += '\n';
+      L.push(`📋 *Régua de hoje: ${saiHoje.length} ${saiHoje.length > 1 ? 'mensagens saem' : 'mensagem sai'} às 17h*`);
+      for (const e of saiHoje) L.push(`• ${e.cliente} — ${e.assunto}`);
+    } else {
+      L.push('📋 *Régua de hoje: nada sai às 17h por enquanto*');
     }
-
-    if (venceAmanha > 0) {
-      msg += `\n⏰ ${venceAmanha} perde${venceAmanha > 1 ? 'm' : ''} a validade amanhã.\n`;
-    }
-
     if (esperando.length) {
-      // 09/12: com a aprovação pelo grupo ligada, cada uma vai ao grupo do pós-venda com o texto
-      msg += (C.aprovacao_grupo_ativa || '0') === '1'
-        ? '\n_Para aprovar: responda no grupo do pós-venda, em cima do texto de cada uma (escreva *lista* lá para eu mandar de novo). O que não for aprovado não sai._'
-        : '\n_Abra o Pós-venda → Régua para ler e aprovar. O que não for aprovado não sai._';
+      if (peloGrupo) {
+        L.push('', `📝 ${esperando.length} ${esperando.length > 1 ? 'esperam' : 'espera'} aprovação: ${esperando.length > 1 ? 'estão' : 'está'} na lista do grupo (escreva *lista* para ver de novo). O que não for aprovado não sai.`);
+      } else {
+        L.push('', `*${esperando.length} esperando sua autorização:*`);
+        for (const e of esperando) {
+          const tempo = e.dias_parada > 0 ? ` _(parada há ${e.dias_parada} dia${e.dias_parada > 1 ? 's' : ''})_` : '';
+          L.push(`• ${e.cliente} — ${e.assunto}${tempo}`);
+        }
+        L.push('_Abra o Pós-venda → Régua para ler e aprovar. O que não for aprovado não sai._');
+      }
     }
+    if (venceAmanha > 0) L.push('', `⏰ ${venceAmanha} perde${venceAmanha > 1 ? 'm' : ''} a validade amanhã.`);
+    const msg = L.join('\n').trim();
 
     if (body.simular) {
       return json({ ok: true, simulado: true, destino: destinoDoAviso(C, 'regua_resumo'), mensagem: msg });
@@ -68,7 +67,7 @@ Deno.serve(async (req) => {
 
     // 03/12: o aviso pode ir para o grupo do pós-venda, com menção (avisar_equipe.ts).
     // Se o grupo falha, vai no privado, como sempre foi.
-    const envio = await avisarEquipe({ C, tipo: 'regua_resumo', texto: msg, privado: resp.telefone });
+    const envio = await avisarEquipe({ C, tipo: 'regua_resumo', texto: msg, privado: resp.telefone, mencionar: '' });
 
     return json({ ok: envio.ok, para: resp.nome, esperando: esperando.length,
                   sai_hoje: saiHoje.length, destino: envio.destino, canais: envio.canais });
