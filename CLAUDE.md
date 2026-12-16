@@ -96,13 +96,15 @@ falhar (vai só um aviso no log). O cadastro nasce da obra e não acompanha corr
 depois: trocar o nome ou o telefone no card não muda o cliente.
 
 ⚠️ **A etapa 8 TEM mensagem — ela não mora na tabela `etapas`.**
-`etapas.mensagem_wa` da 8 é **vazia**, e quem lê só a tabela conclui que o dia
+`etapas.mensagem_wa` da 8 é **vazia** (e a `msg_curta` também), e quem lê só a tabela conclui que o dia
 em que a usina liga passa em silêncio. Não passa: o `buildWA()` do
-`painel.html` tem o texto próprio da 8 (*"seu sistema solar foi ativado"*),
-com a data e o tempo de entrega — `data_fechamento` → `data_conclusao`
-contra o `PRAZO_CONTRATUAL` (60 dias, **chumbado no código**): *"entregamos
-X dias antes do prazo"*, *"no prazo"*, ou só *"ativado, parabéns"* quando
-atrasou ou falta a data de fechamento. Sai pelos **dois** caminhos da tela
+`painel.html` tem o texto próprio da 8, com o tempo de entrega — `data_fechamento` → `data_conclusao`
+contra o `PRAZO_CONTRATUAL` (60 dias, **chumbado no código**). Desde 16/12 (as mensagens curtas, abaixo
+em "A mensagem de etapa é curta"): *"☀️ Maria, seu sistema solar foi ativado! 🚀 / Entregamos em 50 dias,
+10 dias antes do prazo do contrato. Ele já está gerando energia e reduzindo sua conta. 🌱"*. No prazo,
+*"dentro do prazo do contrato"*; atrasada ou sem a data de fechamento, sem a linha da entrega. Até 16/12
+começava por *"☀️ NOME COMPLETO, temos uma ótima notícia!"*, com o prazo e a entrega em linhas à parte e o
+link do relatório depois da assinatura. O eletroposto tem o texto dele, que não mudou. Sai pelos **dois** caminhos da tela
 (`mudarEtapa()` e `salvarForm()`), e a CELIA (4133) provou em 22/09:
 `notificar-grupo` 200 às 16:40:42 (armadilha 23). Corrigido no doc em 28/09,
 depois que o Vitor apontou a afirmação errada. **Antes de dizer que uma etapa
@@ -147,6 +149,27 @@ número de dias da etapa está no código. O painel carrega as etapas **ao
 abrir**: depois de mudar, F5 em todo computador — a trava de aba velha
 (armadilha 31) olha código, não dado. O eletroposto tem o prazo próprio de
 equipamentos (etapa 3, 5 a 15 dias úteis) e não mudou.
+
+**A mensagem de etapa é curta desde 16/12** (a proposta das mensagens curtas, aprovada pelo Vitor em 15/12:
+*"pode fazer todas as recomendações"*; `migrations/2026-12-16_mensagem_de_etapa_curta.sql`). A notícia vai na
+primeira linha, com o primeiro nome (`cabecaMsg`), e o prazo e o que o cliente faz, na segunda:
+*"🛒 Marta, estamos comprando os equipamentos da sua usina. / Prazo: 1 a 2 dias úteis. Por enquanto, nada para
+você fazer. / Acompanhe: (link)"*. Antes começava por *"Olá NOME COMPLETO! 👋"* (em maiúsculas em 37 de 57 obras
+recentes), e a notícia vinha na terceira linha, com a etapa e o prazo em duas linhas à parte. Fora o link, cada
+uma passou de 237 a 262 caracteres para 145 a 203.
+- os textos moram na tabela: `etapas.msg_curta` (a notícia, escrita para vir depois do nome) e `etapas.msg_acao`
+  (o que fazer, ou o próximo passo). `{concessionaria}` vira o nome da concessionária da obra, ou *"concessionária
+  de energia"* em branco (`nomeConc`). O prazo continua vindo de `prazo_texto`;
+- empresa e igreja sem "chamar de" leem a notícia com a primeira letra maiúscula, sem nome (*"Estamos fazendo o
+  projeto técnico..."*);
+- a etapa sem `msg_curta` segue o texto de antes, com a `mensagem_wa`: hoje a manutenção e o eletroposto (e a 8,
+  que tem texto próprio). Para encurtar uma delas, basta preencher as duas colunas;
+- a página do cliente (`get_acompanhamento`) e a Isabela (`atendimento_fatos`) seguem lendo a `mensagem_wa`, que
+  não mudou;
+- não mudaram: a Execução com a instalação marcada (a mensagem única do agendamento), a vistoria (`cpfl_texto`,
+  que sai no lugar da mensagem da etapa 7 na trilha padrão) e o eletroposto;
+- aba do painel aberta antes da publicação fica com o texto de antes, e a trava de aba velha segura as mensagens
+  dela até o F5 (armadilha 31).
 
 ⚠️ **A data de instalação é gatilho, não enfeite** (TANAKA 4745, 16/10 —
 armadilha 37). É ela que manda à equipe o **link do checklist** (marcar a data
@@ -707,6 +730,67 @@ link errado leva 403.
 **Não testado:** um relatório de verdade. O próximo deve ser o da 4067, que tinha 34 fotos subidas na manhã de 16/12 e
 o relatório por mandar.
 
+### O aviso de «lido» da Z-API, guardado por 2 semanas
+Item 6 da proposta das mensagens curtas, aprovada pelo Vitor em 15/12 (*"ligar o aviso de status da Z-API só para
+guardar, por 2 semanas, sem mudar nada para o cliente"*). O sistema não sabe quando o cliente lê, e as contas da
+proposta mediram o que ele faz depois (se escreveu no grupo em 24 h, se mandou a foto da conta). Ligado às 16h27 de
+16/12 (`migrations/2026-12-16_zapi_status.sql`, edge function `zapi-status` v1); a gravação para sozinha às 16h27 de
+30/12.
+- **A Z-API manda um aviso por mudança de status** de mensagem que sai pelo número da Isabela: `SENT`, `RECEIVED`,
+  `READ`, `READ_BY_ME` ou `PLAYED`, com os ids das mensagens, o número da conversa e se é grupo. Os ids são os
+  mesmos das cópias que voltam pelo webhook (`mensagens_recebidas.zapi_message_id`), então dá para dizer, mensagem
+  por mensagem, se alguém leu;
+- **o «lido» diz quem leu, pelo LID.** A documentação da Z-API não mostra participante no aviso, mas o «lido» de
+  grupo vem com `participant` (e `participantDevice`): o LID de quem leu, o identificador interno do WhatsApp, e não o
+  telefone (armadilha 54). Vem um «lido» por pessoa. O «recebido» vem sem participante, um por mensagem. O telefone
+  de cada LID sai da lista de membros do grupo (`resolver-grupos-lote` com `{membros: true}`), e é assim que dá para
+  separar o cliente da equipe. ⚠️ O `nossas_com_lido` do `zapi_status_resumo()` conta qualquer «lido», o da equipe
+  também;
+- **quem recebe é a `zapi-status`, separada do webhook de mensagens** de propósito: por ele passa toda mensagem de
+  cliente, e um aviso de status lido como mensagem iria para a escada da Isabela. Ela confere o mesmo token do
+  webhook (`?t=`), guarda em **`zapi_status`** (só o service_role lê: RLS ligado e nenhuma regra) enquanto
+  `config.zapi_status_guardar = 1` e agora < `zapi_status_ate`, e responde ok sem guardar fora disso;
+- **ligar e desligar é pela própria função**, com o `cron_token`: `{token, acao: 'ligar', dias: 14}` aponta o
+  webhook de status da Z-API para ela (`update-webhook-message-status`, só esse; os outros webhooks não mudam) e
+  grava a config; `'desligar'` manda o endereço vazio e para de guardar; `'estado'` devolve o
+  **`zapi_status_resumo()`** (quantos avisos, por status e tipo de conversa, e quantas das nossas mensagens tiveram
+  algum «lido»). A resposta nunca traz o endereço, que tem o token;
+- testada no Node com o banco e a Z-API de mentira (24 de 24: o aviso guardado com os campos certos, token errado,
+  desligado, fora do prazo, mensagem que não é aviso, a gravação que falha, ligar, a Z-API recusando, desligar, a
+  resposta sem a URL nem o token). No ar, o que foi enviado é igual ao repositório, o token errado leva 403 nos dois
+  jeitos de chamar, e a Z-API aceitou a ligação (`value: true`).
+
+**Os primeiros avisos de verdade** (16h30 a 17h01 de 16/12): 10 avisos, todos de grupo, 7 «recebido» e 3 «lido».
+- o «recebido» chegou uns 5 s depois do envio, antes da cópia que volta pelo webhook;
+- os 3 «lido» são de 3 pessoas diferentes (um no grupo do pós-venda e dois em grupos de cliente), e um veio 9 s
+  depois do envio da régua das 17h;
+- nenhum «enviado» (`SENT`);
+- 8 dos 10 casaram com uma cópia em `mensagens_recebidas`. Os outros 2 são do grupo do pós-venda, cujas mensagens
+  ficam em `grupo_posvenda_mensagens`.
+
+A análise e o desligamento estão marcados para 30/12 (§10).
+
+### A enquete da Z-API, testada no grupo do pós-venda
+Item 6 da proposta das mensagens curtas, aprovada em 15/12. Em 16/12 o Vitor escolheu testar no grupo do pós-venda
+(*"Grupo do pós-venda"*), para não criar um grupo só para isso. A enquete saiu às 17h14m25 de 16/12 pela
+`grupo-posvenda-postar` v3, que ganhou a opção `enquete` (`send-poll` da Z-API). A pergunta foi *"🧪 Teste do
+sistema (pode votar à vontade): a enquete apareceu direitinho aí?"*, com as opções *Sim* e *Apareceu estranha*.
+- **A cópia volta pelo webhook** com o campo `poll`: `{question, options: [{name}], pollMaxOptions}`;
+- **cada voto chega pelo webhook de mensagens**, como uma mensagem do grupo, com `pollVote: {pollMessageId,
+  options: [{name}]}`. O `pollMessageId` é o id da enquete, e o voto vem com o telefone de quem votou
+  (`participantPhone`), não só o LID. O Vitor votou 15 s depois do envio; a Lívia, 20 s depois de ele pedir no
+  grupo. Os dois votaram *Sim*;
+- **no grupo do pós-venda o voto fica gravado** em `grupo_posvenda_mensagens` (tipo `outro`, com o corpo), e não
+  chamou a Isabela nem a aprovação.
+
+⚠️ **Num grupo de cliente, o voto se perderia.** O webhook o gravaria como mensagem sem texto: o texto vira o nome
+do primeiro campo que ele não conhece (como *"[chatLid]"*), sem a opção marcada. Para mandar enquete a cliente
+(por exemplo, no lugar do *AGENDAR* ou *VALOR* da revisão de 6 meses), antes o webhook tem de ler o `pollVote`, e
+é preciso ver o que a escada da Isabela faz com o voto. O Vitor pediu para preparar em 17/12 (*"Pode preparar sim,
+mas deixa para amanhã"*; §10).
+
+**Não testado:** trocar ou tirar o voto (o que a Z-API manda quando alguém desmarca).
+
 ### Obra cancelada: sai de tudo, não se apaga
 Cliente que desistiu **se cancela, não se exclui** (23/10, BARBARA EDEN BINE 4756 —
 o Vitor pediu "excluir do sistema"). Excluir não dava e não devia: a obra tinha
@@ -1166,6 +1250,28 @@ em 15/10 (Vitor: *"pode liberar a de 6 meses para sair sozinha"*;
 `migrations/2026-10-15_regua_d180_libera.sql`). Hoje nenhum modelo de calendário pede
 aprovação.
 
+**Desde 16/12 os pedidos da conta e a revisão de 6 meses são curtos, com o pedido na primeira linha** (a proposta
+das mensagens curtas, aprovada em 15/12; `migrations/2026-12-16_regua_conta_e_revisao_curtas.sql`):
+- **30 dias:** *"📄 Maria, manda uma foto da sua primeira conta de luz depois da instalação? / Conferimos, sem
+  custo, se a CPFL lançou certo os créditos da usina e comparamos a geração com o projeto..."* Tinha 584
+  caracteres e 4 tópicos; tem uns 260;
+- **150 dias:** *"📄 Maria, manda uma foto da conta de luz deste mês? / Com ela montamos o comparativo dos seus 5 meses de
+  economia..."* (uns 195; eram 328, com o pedido no 2º parágrafo). O de 75 dias já era assim e não mudou;
+- **6 meses:** *"🔧 Maria, seu sistema fez 6 meses: é hora da primeira revisão. / Conferimos placas, conexões e
+  estrutura, e você recebe um laudo com fotos... / Responda AGENDAR para marcar a visita ou VALOR para saber o
+  preço."* (uns 305; eram 989). Quem tem plano com visita (o Completo) lê *"Seu plano Completo já inclui essa
+  revisão: responda AGENDAR e marcamos a visita."* A última linha é o `{revisao_pedido}` do `regua_texto`.
+  O preço saiu da mensagem: vai a quem responder VALOR. `{plano_frase}` continua no `regua_texto`, sem uso na régua;
+  desde 16/12 a frase mora na `plano_frase_obra(obra)`, que a ferramenta de planos da Isabela também usa (§5).
+
+⚠️ **Palavra, e não número.** A proposta pedia *"Responda 1 ou 2"*, mas `msg_trivial('1')` é true: a escada da
+Isabela trata o número sozinho como cortesia, como um "ok", e ninguém seria avisado. E, nos 10 dias depois da
+pesquisa de satisfação, o `nps-resposta` lê o número sozinho como nota. *"AGENDAR"* e *"VALOR"* não são cortesia:
+viram espera da escada, e a IA da triagem lê o pedido na cópia da régua que volta do grupo (ela vê os primeiros 300
+caracteres de cada mensagem, e o pedido termina antes disso). **Texto de régua que pede resposta pede palavra.**
+Simulado antes de gravar nas 136 mensagens da fila (nenhuma tinha `texto_custom`): nenhuma `{chave}` sobrou, a
+máscara de senha não mudou nenhuma, e as outras 198 da fila saíram iguais às de antes, byte a byte.
+
 ### NPS e avaliação no Google
 ⚠️ **Nota abaixo de 9 avisa a pós-venda pelos dois caminhos** (02/12). Até então, pelo
 WhatsApp, o `nps-resposta` chamava o `notificar-grupo` com os campos errados e sem login
@@ -1303,6 +1409,15 @@ acumulado desde a instalação, **quanto do investimento já voltou**
 (`valor_projeto`) e a **bandeira tarifária** do mês (e a do mês seguinte, se a
 ANEEL já definiu e mudou). Texto pronto para o grupo, **sem IA**: todo número
 sai do banco. Não grava nada.
+
+**Desde 16/12 a primeira linha traz o número do mês** (a proposta das mensagens curtas, aprovada em 15/12;
+`migrations/2026-12-16_resumo_numero_na_primeira_linha.sql`): *"☀️ Maria, em novembro sua usina gerou 605 kWh:
+R$ 484 de economia"* e, embaixo, *"⚡ 4% a mais que em outubro."* (ou *"Praticamente o mesmo que em outubro."*). Era
+*"☀️ Resumo de novembro — sua usina"*, depois *"Olá, Maria! Aqui vai o resumo do mês:"*, a geração e a economia em
+duas linhas. Os números são os mesmos (com várias usinas, a economia é a soma das linhas; com número do app, "≈"),
+e o resto do resumo não mudou. Empresa sem "chamar de" lê *"Em novembro sua usina gerou..."*. Simulado nos 72
+clientes de novembro antes de gravar: nos 71 com resumo, tudo depois da abertura saiu igual, byte a byte; os 71
+textos somam 42.671 caracteres, contra 46.952. O primeiro com a linha nova é o de dezembro (05/01).
 
 ⚠️ **"Dias sem geração" não afirma causa.** Antes de 06/09 não existe
 `usina_leitura`, então não dá para saber se a usina parou ou só não comunicou
@@ -1902,6 +2017,8 @@ devolvem depois; as outras respostas saíram iguais. Publicadas de 20h43 às 22h
 A `isabela-grupo` (v9), a `aprovacao-grupo` (v3) e a `plano-vencimento` (v8) passaram no modo simular, e a
 `resolver-grupos-lote` (v13) leu o status real da Z-API. Toda função no ar que fala com a Z-API passa a
 resposta por uma das duas cópias: mudou a `semSegredo()`, mude no `avisar_equipe.ts` e no `sem_segredo.ts`.
+Desde 16/12 o `sem_segredo.ts` está em 20 pastas: a 20ª é a `zapi-status` (§4, "O aviso de «lido» da Z-API"). O
+comentário do arquivo ainda diz 19, de propósito: mudar o comentário mudaria o md5 das outras 19 cópias.
 
 **Uma automação de fora também fala com o cliente pelo número da Isabela** (achado em 03/12). Às 7h01, a
 Rosilei (4373) recebeu no WhatsApp pessoal duas mensagens que não saíram do nosso sistema:
@@ -2516,7 +2633,8 @@ de modelos (v4, 20h50) e passou a aprender com a equipe (v5 e v6, 21h; abaixo).
   sem IA, com o `cron_token` (`{token, texto, responder_a, simular}`). Só vai para esse grupo (vem da config,
   nunca do corpo), tem até 3.000 letras, e devolve só o id e o status da Z-API. A cópia volta pelo webhook e fica
   gravada, e o webhook não a manda para a Isabela nem para a aprovação. A primeira foi a correção das mensagens de
-  11/12, às 08h57 de 12/12 (Vitor: *"pode fazer isso sim"*), em cima da resposta das 16h24.
+  11/12, às 08h57 de 12/12 (Vitor: *"pode fazer isso sim"*), em cima da resposta das 16h24. Desde 16/12 (v3) ela
+  manda também enquete (`enquete: {opcoes, max}`; §4, "A enquete da Z-API").
 - **Desliga** com `isabela_grupo_ativo = 0`: o grupo continua gravado e a aprovação segue igual.
 
 **Testado antes de ligar (10/12).** No banco, num bloco que terminava em erro de propósito (nada
@@ -2942,6 +3060,7 @@ Pedidos novos do mesmo dia (Vitor):
 | `isabela_rascunho_criar(conversa, obra, texto, fone, simular)` | o rascunho de mensagem para o cliente, na régua como `aguardando` (modelo `isabela_rascunho`). Só service_role (10/12) |
 | `isabela_conversa_abrir(p)` · `isabela_conversa_fechar(p)` | abre a pergunta (trava de repetida, teto do dia e o contexto: quem pergunta, a mensagem respondida, a conversa recente do grupo, as propostas abertas) · guarda a resposta, as ferramentas, os tokens e o custo. Desde 11/12 aceita `expira_horas` (padrão 2, a lição da revisão vale 72). Só service_role (10/12) |
 | `isabela_t_tempo(a)` · `isabela_sem_acento(texto)` | a consulta do tempo da Isabela (ferramenta `tempo`): sol, chuva e geração por cliente, usina, cidade ou região, num período de até 93 dias, com a bandeira; sem previsão · o texto sem acento e em minúsculas, para comparar nomes. Só service_role (11/12) |
+| `isabela_t_planos(a)` · `plano_frase_obra(obra)` | a consulta de planos da Isabela (ferramenta `planos`; a edge ainda não a declara): a tabela dos planos ativos, o adicional por endereço, o Completo para um porte (`modulos`, `enderecos`; acima de 125 módulos, sob consulta) e, com `obra_id`, o contrato de agora, os módulos, os endereços e a frase do plano · a frase do plano que a régua mandava na revisão de 6 meses (`{plano_frase}`), numa função só. Só service_role (16/12) |
 | `isabela_prova_iniciar(p)` · `isabela_prova_semanal()` · `isabela_prova_pendentes(rodada, ids)` · `isabela_prova_registrar(p)` · `isabela_prova_fechar(rodada)` · `isabela_prova_resumo(rodada)` | a prova fixa da Isabela: abre a rodada (a de sexta continua a do dia), lista o que falta com o telefone de quem pergunta, confere cada resposta no banco na hora (o esperado, as regras, as ferramentas, a ação, o rascunho) e fecha com o resumo; só as perguntas ligadas contam. Só service_role (11/12) |
 | `wifi_conferir(nome, marcas)` · `inversor_marcas(texto)` | **a regra do nome da rede Wi-Fi** pela marca do inversor (lida da descrição do card): `ok`, `atencao` ou `nao_serve`, os problemas, a frase do cliente, um nome que serve e `regra_senha`. Imutável; o card, a leitura da resposta e a véspera passam por ela (15/12) |
 | `obra_wifi_registrar(obra, nome, origem, mensagem, simular)` · `obra_wifi_definir(obra, nome)` · `obra_wifi_conferir(obra, nome)` · `obra_wifi_evento(obra, evento, ...)` | grava o nome da rede (do cliente ou da equipe), confere, guarda o histórico (`obra_wifi_hist`) e devolve o que mandar · o campo do card · a conferência enquanto se digita · os passos de cada aviso (a explicação, a senha, a equipe e, desde a parte 7, o nome em dúvida para a equipe conferir, uma vez por nome; o repetido volta `repetido`) (15/12). Desde a parte 8 (noite de 15/12), a rede nova desfaz a conferência da pós-venda, e os eventos `senha_recebida`, `equipe_recebido` (reserva o aviso à pós-venda pela `equipe_aviso_chave`) e `equipe_falhou` (solta a reserva) |
@@ -2950,6 +3069,7 @@ Pedidos novos do mesmo dia (Vitor):
 | `obra_wifi_leitura(obra, mensagem)` · `obra_wifi_rodada(obra)` | um aviso só por rodada do Wi-Fi (16/12): marca a mensagem do cliente mais nova cuja leitura começou (`obra_wifi.leitura_msg`) · a hora da última mensagem do cliente desde a pergunta, a leitura mais nova e o que está para avisar (as reservas dos últimos 15 minutos que ainda não entraram num aviso). Só service_role |
 | `wifi_resposta_tratada(mensagem, motivo, simular)` | a resposta do Wi-Fi já tratada ganha `metodo = 'wifi'` e sai da escada da Isabela (`atendimento_candidatos`). Recusa mensagem da equipe e a nossa. Só service_role (15/12) |
 | `instalador_wifi(slug, token, conectou, motivo, sinal)` | o «Conectou o inversor no Wi-Fi?» da página do instalador, sem login (o token da obra é a senha) (15/12) |
+| `zapi_status_resumo()` | o resumo do aviso de «lido» da Z-API guardado em `zapi_status`: quantos avisos, por status e por tipo de conversa, e quantas das nossas mensagens (as cópias que voltaram pelo webhook) tiveram algum «lido». A ação `estado` da `zapi-status` devolve ele. Só service_role (16/12) |
 | `isabela_revisao_dados(de, ate)` · `isabela_revisao_licao_abrir(texto)` | a semana da Isabela para a revisão: as perguntas de verdade, os sinais de problema (com o que a equipe escreveu depois), as lacunas, as ações, as lições, o glossário e a última prova · a conversa de cada lição proposta, para o *sim* em cima dela confirmar só ela. Só service_role (11/12) |
 
 ---
@@ -2976,6 +3096,7 @@ dia 2 fechamento · dia 5 resumo mensal da IA (desligado desde 02/12) · dia 6 m
 tarifa · domingo 11h30 limpa órfãos ·
 **a qualquer hora, quando alguém a chama: a Isabela responde no grupo do pós-venda** (`isabela-grupo`, pelo webhook; §4, "Isabela no grupo do pós-venda") ·
 **a qualquer hora, quando o cliente responde com a pergunta do Wi-Fi aberta: a `wifi-resposta` lê a rede, registra se a senha (escondida) veio e avisa a pós-venda, um aviso só, 30 s depois de o cliente parar de escrever** (gatilho `trg_wifi_mensagem`; §4, "A rede Wi-Fi da obra", "O Wi-Fi com a rede e a senha" e "Um aviso só por resposta do Wi-Fi") ·
+**a qualquer hora, de 16/12 a 30/12: a Z-API avisa o status de cada mensagem que sai (enviada, recebida, lida), e a `zapi-status` guarda, só para medir** (§4, "O aviso de «lido» da Z-API") ·
 **sexta, das 15h às 15h55: a prova fixa da Isabela; sexta às 16h05: a revisão da semana no grupo do pós-venda** (`isabela-prova` e `isabela-revisao`, dia útil; §4, "A Isabela treinável")
 
 Desde 03/12 a conferência das 7h30, as pendências das 8h, o aviso das 10h40 e a régua das 11h
@@ -3114,6 +3235,8 @@ Prefira criar parâmetro a chumbar número no código.
 | `wifi_aviso_dias_antes` | 3 | a instalação dos próximos N dias com a rede não conferida entra na lista das 8h e na aba Hoje, para a pós-venda ligar |
 | `wifi_rodada_seg` · `wifi_rodada_max_seg` | 30 · 75 (desde 16/12) | o aviso do Wi-Fi à pós-venda espera o cliente parar de escrever: tantos segundos sem mensagem nova dele, no máximo o segundo número desde a leitura. Em 0, avisa logo depois de ler (§4, "Um aviso só por resposta do Wi-Fi") |
 | `isabela_grupo_continua_min` | 10 (desde 11/12) | por quantos minutos depois de falar com a Isabela a pergunta solta da mesma pessoa ainda é para ela (`isabela_grupo_continua`). Em 0, só o nome, o @ e a resposta em cima de uma mensagem dela a chamam |
+| `zapi_status_guardar` · `zapi_status_ate` | **1** · 30/12 às 16h27 (desde 16/12) | o aviso de «lido» da Z-API é guardado em `zapi_status` enquanto a primeira for 1 e agora for antes da segunda. Quem grava as duas é a `zapi-status` (`ligar` e `desligar`); em 0, ela responde ok à Z-API e não guarda (§4, "O aviso de «lido» da Z-API") |
+| `espaco_alerta_pct` · `espaco_arquivos_gb` · `espaco_banco_gb` | 80 · 100 · 8 (desde 16/12) | a conferência das 7h30 avisa quando os arquivos (fotos e relatórios) ou o banco passam desse tanto por cento do que o plano do Supabase inclui (o Pro: 100 GB de arquivos e 8 GB de disco). Mudou o plano, mude os limites (armadilha 50) |
 
 ⚠️ A `config` tem RLS: a tela só enxerga `agenda_token`, `grupo_fixos`,
 `iptu_envio_ativo` e `provisao_posvenda_desde`. Chave nova que a tela
@@ -4127,6 +4250,20 @@ número. Os dois estão calibrados: o `perf_ratio` (0,78) e o `economia_por_kwh`
     `resolver-grupos-lote` com `{"so_status": true}` e o `cron_token`. Ela só lê e
     devolve o `/status` da Z-API.
 
+    **Desde 16/12 o sistema avisa antes e não chama de senha o que não é senha**
+    (`migrations/2026-12-16_alerta_de_espaco.sql`):
+    - a conferência das 7h30 (`conferir_saude_base`) acende com 80% do plano (`espaco_alerta_pct`): os arquivos
+      contra 100 GB (`espaco_arquivos_gb`) e o banco contra 8 GB de disco (`espaco_banco_gb`), que é o que cabe no
+      Pro. O número do ponto é quantos GB estão em uso, e ela avisa de novo quando ele cresce. Com o limite de gasto
+      ligado, o padrão do Pro, passar do plano leva às mesmas restrições de 24/11. Em 16/12: 2,05 GB de arquivos e
+      0,2 GB de banco. Mudou o plano, mude as duas chaves;
+    - o login do `painel.html` e do `login.html` (`erroDoLogin`) diz *"E-mail ou senha incorretos"* só quando é a
+      senha. O 402 diz *"O sistema está fora do ar (o banco de dados está bloqueado). Não é a sua senha"*; sem
+      internet ou erro do servidor, *"Não foi possível falar com o sistema agora... Não é a sua senha"*; e há os
+      textos de muitas tentativas e de e-mail não confirmado. Antes, o painel dizia senha incorreta para tudo, e o
+      `login.html` mostrava a mensagem crua, em inglês. Testado no Chromium com o supabase-js de verdade, nos seis
+      casos e nas duas páginas: 34 de 34, e as páginas de antes, 19 de 34.
+
 51. **A API do SolarView quer a data sem hífen, e com hífen devolve vazio sem
     erro.** A primeira versão do "dado de hoje" (`usina-status` v6, 02/12) mandava
     `2026-12-02`, e as 11 usinas sem comunicar voltaram sem dado nenhum. A leitura
@@ -4421,6 +4558,15 @@ número. Os dois estão calibrados: o `perf_ratio` (0,78) e o `economia_por_kwh`
     do grupo do pós-venda, mais curtos"). **Quando um número de uma lista parecer redondo (10, 20, 30), procure o
     `limit` antes de acreditar nele. E quem escreve "e mais N" tem de saber o total de verdade, não o tamanho do que
     recebeu.**
+
+71. **Duas funções com o mesmo nome na mesma página: a de baixo passa por cima, sem erro.** Em 15/12 o painel ganhou
+    `quandoBR(ini, fim)`, que escreve a data da instalação (*"segunda, 28/12"*). Já existia uma `quandoBR(ts)`, de 29/10,
+    que escreve a hora de um aviso (*"15/12 às 13:40"*). Em JavaScript, a segunda declaração ganha, e a validação da
+    sintaxe não acusa nada. Das 18h01 de 15/12 até a publicação de 16/12, o aviso para a equipe *"O cliente já recebeu o
+    aviso desta vistoria em ..."* saiu como *"terça, 15T13:40:00+00:00/12"*. Nada foi ao cliente. Achado em 16/12
+    relendo o código; a primeira passou a se chamar `quandoHoraBR`. Nas outras páginas não há nome repetido. **Antes de
+    criar uma função numa página, procure o nome no arquivo inteiro:**
+    `grep -oE "^\s*(async\s+)?function\s+\w+" painel.html | sort | uniq -d` tem de voltar vazio.
 
 ---
 
@@ -5423,9 +5569,10 @@ Conferido no banco em **22/09/2026**.
       Leituras" da próxima conta. A leitura alterna entre o cliente e a CPFL, e o
       lembrete só sai para as do cliente. (Antes este item dizia que faltavam datas no
       meio. Não faltavam: as do meio eram da CPFL.)
-- [ ] **Alerta de espaço e login honesto** (armadilha 50): avisar quando o Storage
+- [x] ~~**Alerta de espaço e login honesto** (armadilha 50): avisar quando o Storage
       passar de 80% do plano, e a tela de login dizer "sistema fora do ar" quando o erro
-      não for de senha.
+      não for de senha.~~ **Feito em 16/12:** o alerta na conferência das 7h30 (no ar às 16h33) e o login nas duas
+      páginas (vai ao ar com o painel, depois das 18h). Está na armadilha 50.
 - [x] ~~**O "para tratar" do pós-venda.**~~ **Virou "esperando resposta" da Isabela em
       02/12** (item 15). O que estava escrito: A lista Respostas do painel e as "mensagens sem
       tratar" do aviso das 8h saíram em 02/12 (#74, §4). Continuam usando a mesma
@@ -5980,12 +6127,16 @@ Conferido no banco em **22/09/2026**.
       conversa com o cliente é a pós-venda (§4, "O Wi-Fi com a rede e a senha"). O relatório da instalação, de 11
       mensagens para 5, foi ao ar às 08h13 de 16/12 (§4, "O relatório da instalação em 5 mensagens"). **Falta**, na
       ordem aprovada (2):
-      - a mensagem de etapa curta, com a notícia na primeira linha;
-      - os pedidos da conta de 30 e 150 dias e a revisão de 6 meses;
-      - o número do mês na primeira linha do resumo;
+      - ~~a mensagem de etapa curta, com a notícia na primeira linha~~: o banco em 16/12 e o painel depois das 18h
+        de 16/12 (§4, "A mensagem de etapa é curta");
+      - ~~os pedidos da conta de 30 e 150 dias e a revisão de 6 meses~~: no ar às 16h12 de 16/12, com *AGENDAR* e
+        *VALOR* no lugar do *1* e do *2* (§4, "Régua: calendário × evento");
+      - ~~o número do mês na primeira linha do resumo~~: no ar às 16h19 de 16/12; o primeiro é o de dezembro, em
+        05/01 (§4, "Resumo mensal por cliente");
       - a indicação, que espera a conversa do R$ 300.
 
-      Faltam também a (6), guardar o «lido» da Z-API por 2 semanas e testar a enquete num grupo de teste, e a (7),
+      A (6) foi feita em 16/12: o «lido» da Z-API é guardado até 30/12 (§4, "O aviso de «lido» da Z-API"), e a enquete
+      foi testada no grupo do pós-venda, com os votos chegando ao sistema (§4, "A enquete da Z-API"). Falta a (7),
       o Vitor desligar no SolarView a automação de fora dos 6 meses (item acima). Os números da proposta
       (mensagens de 15/10 a 13/12):
       - do contrato à usina ligada, o cliente recebe de 5 a 13 textos e mais 8 fotos, cerca de 3.150 caracteres em 29
@@ -6010,7 +6161,8 @@ Conferido no banco em **22/09/2026**.
       **A Z-API** manda enquete só em grupo (`send-poll`) e avisa o voto no webhook (`pollVote`; quem votou pode vir
       como `@lid`). Botão e lista não servem: a própria Z-API diz que a lista não funciona mais em grupo. O aviso de
       status (`update-webhook-message-status`) traz o «lido», mas em grupo não diz quem leu. O nosso webhook não lê nem
-      o voto nem o status.
+      o voto nem o status. (Corrigido em 16/12: o «lido» de grupo vem com o LID de quem leu, um por pessoa; §4, "O aviso
+      de «lido» da Z-API".)
 
       As 7 decisões: (1) as regras: a notícia ou o pedido na 1ª linha, um pedido por mensagem, até uns 300 caracteres
       fora o link; (2) a ordem: agendamento com o Wi-Fi e a véspera, mensagem de etapa, pedidos da conta de 30 e 150
@@ -6026,19 +6178,48 @@ Conferido no banco em **22/09/2026**.
       pode realizar sem eu precisar aprovação"*). Na ordem, as telas só depois das 18h:
       1. às 10h50, a conferência da manhã: a cobrança das fotos das 8h, a lista das 8h, a véspera da 4950 às 9h, a
          geração baixa das 10h20 e o aviso das 10h40 (está marcada com `send_later`);
-      2. a mensagem de etapa curta, com a notícia na primeira linha e o primeiro nome (`buildWA` do painel);
-      3. os pedidos da conta de 30 e 150 dias e a revisão de 6 meses, com o pedido na primeira linha (`regua_modelos`),
-         simulados contra as mensagens que esperam na fila;
+      2. ~~a mensagem de etapa curta, com a notícia na primeira linha e o primeiro nome (`buildWA` do painel)~~: o
+         banco às 15h55 e o painel depois das 18h (§4, "A mensagem de etapa é curta"). Na mesma publicação vai a
+         correção do aviso *"o cliente já recebeu o aviso desta vistoria em ..."* (armadilha 71);
+      3. ~~os pedidos da conta de 30 e 150 dias e a revisão de 6 meses, com o pedido na primeira linha (`regua_modelos`),
+         simulados contra as mensagens que esperam na fila~~: no ar às 16h12 (§4, "Régua: calendário × evento");
       4. ~~o relatório da instalação, de 11 mensagens para 5 (`foto-obra`)~~: **no ar às 08h13** (`foto-obra` v20; §4);
-      5. o número do mês na primeira linha do resumo do mês (o próximo sai em 05/01), conferido nos 73 textos de
-         novembro;
-      6. o «lido» da Z-API guardado por 2 semanas. Para testar a enquete, falta um grupo de teste com a Isabela;
-      7. o aviso de espaço do Storage na conferência das 7h30 e o login dizendo "sistema fora do ar" quando o erro não
-         é a senha (armadilha 50);
+      5. ~~o número do mês na primeira linha do resumo do mês (o próximo sai em 05/01), conferido nos 73 textos de
+         novembro~~: no ar às 16h19, conferido nos 72 clientes de novembro (§4, "Resumo mensal por cliente");
+      6. ~~o «lido» da Z-API guardado por 2 semanas~~: ligado às 16h27, guarda até 30/12 (§4, "O aviso de «lido» da
+         Z-API"). A enquete foi testada às 17h14 no grupo do pós-venda, e os votos chegaram (§4, "A enquete da Z-API");
+      7. ~~o aviso de espaço do Storage na conferência das 7h30 e o login dizendo "sistema fora do ar" quando o erro não
+         é a senha~~: o aviso no ar às 16h33, e o login vai com o painel depois das 18h (armadilha 50);
       8. a ferramenta de planos da Isabela (*"quanto custa o plano completo para 20 placas?"* sobe para o modelo caro
-         porque não há ferramenta).
+         porque não há ferramenta): **o banco no ar às 16h47** (`migrations/2026-12-16_isabela_planos_banco.sql`),
+         com uma correção às 16h59 (`..._isabela_planos_correcao.sql`: sem `obra_id` a função quebrava, porque
+         citava um campo da obra que não tinha sido lida). A `isabela_t_planos` devolve a tabela, o adicional por
+         endereço e o Completo para o porte (20 placas: R$ 790/ano ou R$ 74,90/mês; 2 endereços: R$ 990; acima de
+         125: sob consulta) e, com `obra_id`, o contrato de agora e a frase do plano. Conferido pela porta da
+         Isabela (`isabela_ferramenta('planos', ...)`). O `{plano_frase}` do `regua_texto` saiu igual nas 137
+         obras, e as 334 mensagens da fila, também. **Falta a edge function** (`isabela-grupo`) declarar a
+         ferramenta (`planos` em `LEITURA` e em `FERRAMENTAS`), com a prova fixa antes e depois: fica para 17/12.
+         Até lá, nada chama a ferramenta. ⚠️ A pergunta 15 da prova (*"quanto custa o plano completo para 20
+         placas?"*) espera que ela diga que não tem a ferramenta: no mesmo dia ela sai desligada, e entram a mesma
+         pergunta conferindo o preço da faixa no banco e uma com obra (o plano de hoje do Gilberto e o Completo para
+         o porte dele).
 
       O que não couber passa para o dia seguinte.
+- [ ] **Ler o voto da enquete nos grupos de cliente** (Vitor, 16/12: *"Pode preparar sim, mas deixa para amanhã"*;
+      §4, "A enquete da Z-API"). Para 17/12:
+      - o `webhook-whatsapp-v2` ler o `pollVote` no grupo de cliente: a opção marcada e a enquete a que responde
+        (`pollMessageId`), em vez de gravar uma mensagem sem texto;
+      - ver o que a escada da Isabela faz com o voto (um voto responde a uma pergunta nossa e não pede resposta);
+      - testar com mensagens de mentira antes de publicar. Só depois disso, e com o texto aprovado pelo Vitor, uma
+        enquete na régua (a revisão de 6 meses, no lugar do *AGENDAR* ou *VALOR*).
+- [ ] **O «lido» da Z-API: analisar e desligar em 30/12** (ligado às 16h27 de 16/12; §4, "O aviso de «lido» da Z-API").
+      A gravação para sozinha às 16h27 de 30/12, mas o webhook de status continua apontado para a `zapi-status` até
+      alguém chamar `{acao: 'desligar'}`. Em grupo vem «lido», um por pessoa, com o LID de quem leu (16/12). Na análise:
+      - trocar cada LID pelo telefone, pela lista de membros de cada grupo, e separar o cliente da equipe;
+      - por tipo de mensagem, quantas o cliente leu e em quanto tempo, contra quantos clientes escreveram em 24 h (as
+        contas da proposta).
+
+      Está marcado com `send_later` para as 16h40 de 30/12.
 - [ ] **Avisos do grupo do pós-venda: ver a primeira semana** (no ar em 16/12; §4, "Os avisos do grupo do pós-venda,
       mais curtos"). Conferir em `grupo_posvenda_mensagens`:
       - a lista das 8h de 17/12 (a primeira de verdade) e a primeira lista da semana, em 21/12: se a Lívia acha os

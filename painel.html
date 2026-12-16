@@ -722,6 +722,18 @@ root.innerHTML = `<div class="login"><div class="box">
 <a href="login.html" style="font-size:12px;color:var(--muted);font-weight:700;text-decoration:none">Esqueci a senha</a>
 </div>
 </div></div>`;
+// 16/12 (armadilha 50): de 24/11 a 02/12 o Supabase respondia 402 a todo pedido, e a tela dizia "E-mail ou
+// senha incorretos" (o Vitor achou que era a senha). Só a senha errada diz isso; o sistema fora do ar diz que
+// não é a senha. O login.html tem a mesma função.
+function erroDoLogin(e){
+  const st=Number((e&&e.status)||0), cod=String((e&&e.code)||''), m=String((e&&e.message)||'');
+  if(cod==='invalid_credentials'||/invalid login credentials/i.test(m)) return 'E-mail ou senha incorretos.';
+  if(cod==='email_not_confirmed'||/email not confirmed/i.test(m)) return 'Confirme o e-mail antes de entrar: o link está na sua caixa de entrada.';
+  if(st===429||/rate limit/i.test(m)) return 'Muitas tentativas seguidas. Espere alguns minutos e tente de novo.';
+  if(st===402||/restricted|quota/i.test(m)) return 'O sistema está fora do ar (o banco de dados está bloqueado). Não é a sua senha: fale com o administrador.';
+  if(!st||st>=500||/fetch|network|load failed/i.test(m)) return 'Não foi possível falar com o sistema agora (sem internet, ou o sistema fora do ar). Não é a sua senha: tente de novo em alguns minutos.';
+  return 'Não foi possível entrar: '+m;
+}
 const doLogin = async ()=>{
 const email=document.getElementById('email').value.trim();
 const password=document.getElementById('senha').value;
@@ -729,7 +741,7 @@ const errEl=document.getElementById('loginErr');
 if(!email||!password){errEl.textContent='Preencha e-mail e senha.';return;}
 document.getElementById('bLogin').textContent='Entrando...';
 const { data, error } = await sb.auth.signInWithPassword({ email, password });
-if(error){ errEl.textContent='E-mail ou senha incorretos.'; document.getElementById('bLogin').textContent='Entrar'; return; }
+if(error){ errEl.textContent=erroDoLogin(error); document.getElementById('bLogin').textContent='Entrar'; return; }
 renderApp(data.session);
 };
 document.getElementById('bLogin').onclick = doLogin;
@@ -1791,7 +1803,9 @@ function cpflVenceu(o){
    "Reenviar?": o JULIANO (4924) recebeu o mesmo aviso as 11:02 e as 11:06. O
    notificar-grupo tambem recusa o mesmo texto no mesmo grupo em 24 h. */
 function temVistoria(o){ return ((o&&o.trilha)||'padrao')==='padrao'; }
-function quandoBR(ts){ const x=new Date(ts); if(isNaN(x)) return '';
+// "15/12 às 13:40". Até 16/12 se chamava quandoBR, o mesmo nome da função das datas de instalação
+// ("segunda, 28/12"), declarada depois: a segunda passava por cima, e este aviso mostrava a hora embaralhada.
+function quandoHoraBR(ts){ const x=new Date(ts); if(isNaN(x)) return '';
   return x.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',timeZone:'America/Sao_Paulo'})+' às '
     +x.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'}); }
 async function avisarCpfl(id, manual){
@@ -1802,7 +1816,7 @@ async function avisarCpfl(id, manual){
   }
   const d=t.data;
   if(!d.grupo){ toast('Vistoria salva, mas o cliente não foi avisado: esta obra não tem grupo'); return false; }
-  if(d.ja_avisado){ pendTirar(id,'vistoria'); toast('O cliente já recebeu o aviso desta vistoria em '+quandoBR(d.ja_avisado)+'. Nada foi enviado de novo'); return 'ja'; }
+  if(d.ja_avisado){ pendTirar(id,'vistoria'); toast('O cliente já recebeu o aviso desta vistoria em '+quandoHoraBR(d.ja_avisado)+'. Nada foi enviado de novo'); return 'ja'; }
   if(d.mesmo_prazo){
     await sb.rpc('cpfl_marcar_avisado',{p_obra:id});
     pendTirar(id,'vistoria');
@@ -3005,11 +3019,14 @@ if(dias!==null) m+=`\n\n📊 Prazo previsto: 45 a 60 dias\n✅ Entregamos em: *$
 m+=blocoRelatorio(o)+`\n\nMonitoramento 24/7 e pós-venda Polaris ativos a partir de agora.\n\n*Equipe Polaris Energia Solar* ☀️`;
 return m;
 }
-if(dias!==null && antes>0)
-return `☀️ *${o.cliente}*, temos uma ótima notícia!\n\nSeu sistema solar foi *ativado* — e com muito orgulho: entregamos sua obra *${antes} dias antes* do prazo contratual! 🚀\n\n📊 Prazo contratual: ${PRAZO_CONTRATUAL} dias\n✅ Entregamos em: *${dias} dias*\n\nSeu sistema já está gerando energia limpa e reduzindo sua conta. 🌱\n\n*Equipe Polaris Energia Solar* ☀️` + blocoRelatorio(o) + ``;
-if(dias!==null && antes===0)
-return `☀️ *${o.cliente}*, seu sistema foi *ativado* no prazo! ✅\n\nEntregamos em exatamente *${dias} dias*, dentro do prazo contratual.\n\nSeu sistema já está gerando energia limpa. 🌱\n\n*Equipe Polaris Energia Solar* ☀️` + blocoRelatorio(o) + ``;
-return `☀️ *${o.cliente}*, seu sistema solar foi *ativado*! Parabéns! 🚀\n\nSeu sistema já está gerando energia limpa e reduzindo sua conta. 🌱\n\n*Equipe Polaris Energia Solar* ☀️` + blocoRelatorio(o) + ``;
+// 16/12 (a proposta das mensagens curtas, aprovada em 15/12): a notícia na primeira linha, com o
+// primeiro nome (cabecaMsg), e o tempo de entrega numa linha só. Era "☀️ *NOME COMPLETO*, temos uma
+// ótima notícia!", com o prazo e a entrega em duas linhas à parte e o relatório depois da assinatura.
+const entrega = (dias!==null && antes>0) ? `Entregamos em ${dias} dias, ${antes} ${antes===1?'dia':'dias'} antes do prazo do contrato. `
+  : (dias!==null && antes===0) ? `Entregamos em ${dias} dias, dentro do prazo do contrato. ` : '';
+return '☀️ *'+cabecaMsg(o,'seu sistema solar foi ativado!')+'* 🚀\n'
+  + entrega + 'Ele já está gerando energia e reduzindo sua conta. 🌱'
+  + blocoRelatorio(o) + '\n\n*Equipe Polaris Energia Solar* ☀️';
 }
 // A etapa 6 NAO tem mensagem propria — cai no texto generico da trilha.
 //
@@ -3036,6 +3053,20 @@ return `☀️ *${o.cliente}*, seu sistema solar foi *ativado*! Parabéns! 🚀\
 // agendamento, com a etapa junto (msgAgendaExecucao). Sem data, ou com ela passada, segue o
 // texto da trilha.
 if(agendaNaExecucao(o)) return msgAgendaExecucao(o);
+// 16/12 (a proposta das mensagens curtas, aprovada em 15/12): a notícia na primeira linha, com o
+// primeiro nome, e o prazo e o que o cliente faz na segunda. Os textos moram na tabela etapas
+// (msg_curta e msg_acao, migrations/2026-12-16_mensagem_de_etapa_curta.sql); {concessionaria} vira o
+// nome da obra (nomeConc). Etapa sem msg_curta (a manutenção e o eletroposto, por enquanto) segue o
+// texto de antes, embaixo. Antes: "Olá *NOME COMPLETO*! 👋", a notícia na 3ª linha, a etapa e o
+// prazo em duas linhas e "Você pode acompanhar sua obra em tempo real neste link".
+if(e.msg_curta){
+const conc=nomeConc(o), troca=t=>String(t||'').split('{concessionaria}').join(conc).trim();
+const prazo=String(e.prazo_texto||'').trim().replace(/\.$/,'');
+const linha2=[prazo?prazo+'.':'', troca(e.msg_acao)].filter(Boolean).join(' ');
+return (e.icone?e.icone+' ':'')+'*'+cabecaMsg(o,troca(e.msg_curta))+'*\n'
+  + (linha2?linha2+'\n':'')
+  + '\nAcompanhe: '+CLIENT_BASE_URL+'?id='+o.slug+'\n*Equipe Polaris Energia Solar* ☀️';
+}
 let msg=`Olá *${o.cliente}*! 👋\n\n`;
 if(e.mensagem_wa) msg+=e.mensagem_wa+'\n\n';
 msg+=`📍 Etapa atual: *${(e.nome||'').replace('!','')}*`;

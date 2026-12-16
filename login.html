@@ -129,6 +129,18 @@ sb.auth.onAuthStateChange(function(event){
 });
 
 /* ── Login ── */
+/* 16/12 (armadilha 50): de 24/11 a 02/12 o Supabase respondia 402 a todo pedido, e o login dizia que era a
+   senha. Só a senha errada diz isso; o sistema fora do ar diz que não é a senha. É a mesma do painel.html. */
+function erroDoLogin(e){
+  var st=Number((e&&e.status)||0), cod=String((e&&e.code)||''), m=String((e&&e.message)||'');
+  if(cod==='invalid_credentials'||/invalid login credentials/i.test(m)) return 'Email ou senha incorretos.';
+  if(cod==='email_not_confirmed'||/email not confirmed/i.test(m)) return 'Confirme o email antes de entrar: o link está na sua caixa de entrada.';
+  if(st===429||/rate limit/i.test(m)) return 'Muitas tentativas seguidas. Espere alguns minutos e tente de novo.';
+  if(st===402||/restricted|quota/i.test(m)) return 'O sistema está fora do ar (o banco de dados está bloqueado). Não é a sua senha: fale com o administrador.';
+  if(!st||st>=500||/fetch|network|load failed/i.test(m)) return 'Não foi possível falar com o sistema agora (sem internet, ou o sistema fora do ar). Não é a sua senha: tente de novo em alguns minutos.';
+  return 'Não foi possível entrar: '+m;
+}
+
 async function doLogin(){
   clearMsg();
   var email=document.getElementById('loginEmail').value.trim();
@@ -138,7 +150,7 @@ async function doLogin(){
   var r=await sb.auth.signInWithPassword({email:email,password:pass});
   if(r.error){
     btn.disabled=false;btn.textContent='Entrar';
-    msg(r.error.message.includes('Invalid')?'Email ou senha incorretos.':r.error.message);
+    msg(erroDoLogin(r.error));
     return;
   }
   // Checa se ainda está autorizado (pode ter sido removido pelo admin)
