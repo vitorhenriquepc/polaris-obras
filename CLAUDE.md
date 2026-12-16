@@ -786,7 +786,8 @@ sistema (pode votar à vontade): a enquete apareceu direitinho aí?"*, com as op
 ⚠️ **Num grupo de cliente, o voto se perderia.** O webhook o gravaria como mensagem sem texto: o texto vira o nome
 do primeiro campo que ele não conhece (como *"[chatLid]"*), sem a opção marcada. Para mandar enquete a cliente
 (por exemplo, no lugar do *AGENDAR* ou *VALOR* da revisão de 6 meses), antes o webhook tem de ler o `pollVote`, e
-é preciso ver o que a escada da Isabela faz com o voto. Decisão do Vitor.
+é preciso ver o que a escada da Isabela faz com o voto. O Vitor pediu para preparar em 17/12 (*"Pode preparar sim,
+mas deixa para amanhã"*; §10).
 
 **Não testado:** trocar ou tirar o voto (o que a Z-API manda quando alguém desmarca).
 
@@ -6204,6 +6205,13 @@ Conferido no banco em **22/09/2026**.
          o porte dele).
 
       O que não couber passa para o dia seguinte.
+- [ ] **Ler o voto da enquete nos grupos de cliente** (Vitor, 16/12: *"Pode preparar sim, mas deixa para amanhã"*;
+      §4, "A enquete da Z-API"). Para 17/12:
+      - o `webhook-whatsapp-v2` ler o `pollVote` no grupo de cliente: a opção marcada e a enquete a que responde
+        (`pollMessageId`), em vez de gravar uma mensagem sem texto;
+      - ver o que a escada da Isabela faz com o voto (um voto responde a uma pergunta nossa e não pede resposta);
+      - testar com mensagens de mentira antes de publicar. Só depois disso, e com o texto aprovado pelo Vitor, uma
+        enquete na régua (a revisão de 6 meses, no lugar do *AGENDAR* ou *VALOR*).
 - [ ] **O «lido» da Z-API: analisar e desligar em 30/12** (ligado às 16h27 de 16/12; §4, "O aviso de «lido» da Z-API").
       A gravação para sozinha às 16h27 de 30/12, mas o webhook de status continua apontado para a `zapi-status` até
       alguém chamar `{acao: 'desligar'}`. Em grupo vem «lido», um por pessoa, com o LID de quem leu (16/12). Na análise:
