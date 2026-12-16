@@ -368,18 +368,23 @@ publicado e os testes do Chromium repetidos contra ele (56 de 56 e 66 de 66). A 
 v5 vieram às 18h05 e 18h11, depois das primeiras respostas de verdade (abaixo), e o painel de novo às 18h17 (#101),
 só com a linha do aviso do Wi-Fi na lista de quem recebe o quê (conferido igual, com os mesmos testes).
 
+⚠️ **Desde a noite de 15/12 a pergunta pede a rede e a senha, e quem conduz é a pós-venda** (próxima seção). A
+explicação automática ao cliente e o aviso da senha, descritos abaixo, pararam às 18h47 de 15/12.
+
 - **A pergunta vai no agendamento.** A mensagem da instalação marcada (`msgAgendaExecucao`) e a da remarcação
   ficaram curtas, com a notícia na primeira linha e o primeiro nome (*"📅 Maria, sua instalação: segunda,
-  28/12"*). Enquanto a rede não foi conferida, levam *"📶 Qual é o nome da rede Wi-Fi da casa? Responda só o nome,
-  do jeito que aparece no celular. É por ela que a usina manda a geração."*. A manutenção não pergunta. O 📣
-  oferece *"📶 Perguntar o nome do Wi-Fi"* (*"(de novo)"*, se já perguntou) enquanto a instalação está por vir e o
-  relatório por mandar. O nome vem do "chamar de" do cadastro ou do primeiro nome, só em residencial e rural
-  (`obra_chamar` no banco, `primeiroNome` no painel: "MARTA" vira "Marta").
+  28/12"*). Enquanto a rede não foi conferida, levavam *"📶 Qual é o nome da rede Wi-Fi da casa? Responda só o
+  nome, do jeito que aparece no celular. É por ela que a usina manda a geração."*; desde a noite de 15/12, o pedido
+  da rede e da senha (próxima seção). A manutenção não pergunta. O 📣 oferecia *"📶 Perguntar o nome do Wi-Fi"*
+  (*"(de novo)"*, se já perguntou) enquanto a instalação está por vir e o relatório por mandar. O nome vem do
+  "chamar de" do cadastro ou do primeiro nome, só em residencial e rural (`obra_chamar` no banco, `primeiroNome` no
+  painel: "MARTA" vira "Marta").
 - **A pergunta abre quando a cópia volta do grupo**, não no envio (armadilha 47). O gatilho `trg_wifi_mensagem`
   (em `mensagens_recebidas`) vê a nossa mensagem com a marca `config.wifi_pergunta_marca` (*"Responda só o
-  nome"*) e grava `obra_wifi.pedido_em`. **Mudou o texto da pergunta, mude a marca.** Com a pergunta aberta, cada
-  texto do cliente no grupo chama a `wifi-resposta` (chave `wifi_resposta_ativa`), até a rede ser conferida, a
-  instalação passar ou o relatório sair. A gravação da mensagem nunca depende disso.
+  nome"*; desde a noite de 15/12, também *"o nome da rede e a senha"*) e grava `obra_wifi.pedido_em`. **Mudou o
+  texto da pergunta, mude a marca.** Com a pergunta aberta, cada texto do cliente no grupo chama a `wifi-resposta`
+  (chave `wifi_resposta_ativa`), até a rede ser conferida, a instalação passar ou o relatório sair. A gravação da
+  mensagem nunca depende disso.
 - **A `wifi-resposta` lê a resposta com a IA do dia a dia** (`ia_modelo`, formato fechado). Ela tira só o nome
   da rede, que tem de estar escrito nas mensagens, letra por letra: a IA não inventa nem corrige. A senha já chega
   escondida (`mascara_credencial`) e nunca é gravada. A IA também diz se o cliente falou que não há internet no
@@ -396,8 +401,9 @@ só com a linha do aviso do Wi-Fi na lista de quem recebe o quê (conferido igua
   conectar"*, sem afirmar (parte 4).
 - **A senha também, em quatro casos** (Vitor, 15/12: *"o Growatt, eu descobri que a senha, se tiver caractere
   especial, não funciona também ... num teste no campo"*). Growatt, Solis, GoodWe e a marca não lida têm
-  `regra_senha`: a senha também tem de ser só letras e números. Ninguém pede a senha: o texto só avisa.
-- **O que sai depois da resposta:**
+  `regra_senha`: a senha também tem de ser só letras e números. Até a noite de 15/12 ninguém pedia a senha: o
+  texto só avisava.
+- **O que saía depois da resposta, até a v5** (desde a v6, o cliente ganha só um ✅: próxima seção):
   - **serve:** um ✅ na mensagem do cliente, e mais nada no grupo. Com `regra_senha`, no lugar do ✅ vai, uma vez
     (`senha_avisada_em`), *"✅ Juliano, a rede «X» serve para o inversor. Só um cuidado: a senha também precisa
     ser só letras e números. Se a sua tiver símbolo (@, #, !, -), troque antes da instalação ou avise aqui que a
@@ -417,24 +423,26 @@ só com a linha do aviso do Wi-Fi na lista de quem recebe o quê (conferido igua
   O ✅, o aviso da senha e a explicação vão em cima da mensagem do cliente que tem o nome, e não da última (v4): o
   cliente pode mandar o nome e, depois, *"este é o nome do Wi-Fi"*.
 
-  **A explicação e o aviso da senha são exceção à regra 3.5** (Vitor, 15/12): texto fixo montado no banco e chave
-  própria, `wifi_aviso_auto_ativo`, ligada às 17h35 de 15/12. Desligada, só a equipe é avisada, e o aviso diz que
-  a explicação não saiu. O *1* não vira nota da pesquisa de satisfação: a pergunta vai antes da instalação, a
-  pesquisa só depois da ativação, e o grupo dividido com uma obra ativa fica com a obra em andamento
-  (`obra_do_grupo`).
+  **A explicação e o aviso da senha eram exceção à regra 3.5** (Vitor, 15/12): texto fixo montado no banco e chave
+  própria, `wifi_aviso_auto_ativo`, ligada às 17h35 e desligada às 18h47 de 15/12. Desligada, só a equipe era
+  avisada, e o aviso dizia que a explicação não saiu. O *1* não vira nota da pesquisa de satisfação: a pergunta vai
+  antes da instalação, a pesquisa só depois da ativação, e o grupo dividido com uma obra ativa fica com a obra em
+  andamento (`obra_do_grupo`).
 - **A resposta tratada sai da escada da Isabela.** A mensagem com o nome (ou com "não tem internet" ou "me
   liga") que não traz outro assunto ganha `metodo = 'wifi'` (`wifi_resposta_tratada`), e o
   `atendimento_candidatos` não a conta. Sem isso, quem só mandou o nome da rede viraria "cliente esperando" e, à
   noite, leria o aviso de horário. A que traz outro assunto segue com a escada.
 - **No card** (trilha padrão), o campo *"📶 Rede Wi-Fi do local"* mostra o que o cliente mandou, quando e a
   conferência. Salvar grava pela `obra_wifi_definir`: a equipe pode escrever o nome que soube por telefone. O
-  aviso de agendamento à equipe leva a linha da rede (`wifiLinhaEquipe`, a mesma da `wifi_linha_equipe`).
-- **Na véspera** (`lembrete-instalacao` v12, pela `lembrete_dados` e a `wifi_vespera`): com a rede conferida, o
-  lembrete pede para ter a senha à mão, e com `regra_senha` vem a linha 🔑 da senha; sem o nome, pede de novo, e a
-  marca reabre a pergunta. A "Agenda de amanhã" da equipe diz a rede.
+  aviso de agendamento à equipe leva a linha da rede (`wifiLinhaEquipe`, a mesma da `wifi_linha_equipe`). Desde a
+  noite de 15/12 o card tem também a senha (próxima seção).
+- **Na véspera** (`lembrete-instalacao` v12, pela `lembrete_dados` e a `wifi_vespera`): até a noite de 15/12, com a
+  rede conferida, o lembrete pedia para ter a senha à mão (com `regra_senha`, a linha 🔑 da senha) e, sem o nome,
+  pedia de novo; a marca reabre a pergunta. Desde então, quem decide é a conferência da pós-venda (próxima seção). A
+  "Agenda de amanhã" da equipe diz a rede.
 - **A lista das 8h e a aba Hoje** (`pendencias_posvenda` → `wifi`): a instalação dos próximos
-  `wifi_aviso_dias_antes` (3) dias com a rede não conferida, para a pós-venda ligar. Não vai lembrete automático
-  ao cliente.
+  `wifi_aviso_dias_antes` (3) dias com a rede não conferida (desde a noite de 15/12, sem a conferência da rede e da
+  senha pela pós-venda), para a pós-venda ligar. Não vai lembrete automático ao cliente.
 - **O instalador responde** na página dele *"Conectou o inversor no Wi-Fi? Sim / Não"*, o porquê (nome com
   símbolo, 5 GHz, sinal fraco, senha errada, cliente ausente, sem internet, outro) e o sinal ao lado do inversor
   (`instalador_wifi`, sem login; a conferência das 7h30 cobra o acesso do anon, armadilha 26). Não segura o
@@ -465,6 +473,102 @@ instalação); o lembrete da véspera no Node; o banco num Postgres 16 local, co
 Postgres local (20 conferências) e, no ar, o md5 das três funções igual ao do arquivo; a v5 no Node (35 conferências
 novas, a v3 passa em 10; e as 33 e 25 de antes), e o modo de teste em produção com 20 conversas, entre elas as três
 de verdade: as 20 lidas como devia.
+
+### O Wi-Fi com a rede e a senha: quem conduz é a pós-venda
+Pedido do Vitor na noite de 15/12 (*"a gente tem que ter a senha e a rede ... quando o cliente passar o nome da rede e
+a senha, o pós-venda, ele mesmo já assuma a liderança para poder conversar e passar para o instalador para ver se vai
+precisar mudar a senha ou não, para não ficar muito robotizado e automático pela Isabela"*). À proposta: *"Pode sim,
+pode colocar isso já junto com o agendamento de obra"*. Tudo foi ao ar na mesma noite:
+- a explicação automática ao cliente parou às 18h47 (`wifi_aviso_auto_ativo` = 0);
+- a máscara, às 20h06 (`migrations/2026-12-15_senha_linha_inteira.sql`);
+- o banco, às 20h24 (`..._wifi_da_obra_parte8.sql`) e às 22h27 (`..._parte9.sql`);
+- a `wifi-resposta` v6 às 20h46, o `webhook-whatsapp-v2` v20 às 20h56 e a `isabela-atendimento` v19 às 22h09;
+- o painel, às 22h42 (#103). O site serviu o painel igual à `main`, byte a byte, com a sintaxe validada no arquivo
+  publicado e os testes do Chromium repetidos contra ele.
+
+O que mudou:
+- **O pedido.** O agendamento, a remarcação e o 📣 (*"📶 Pedir a rede e a senha do Wi-Fi"*) pedem as duas num modelo
+  para o cliente preencher: *"📶 Para a usina mandar a geração, o inversor usa o Wi-Fi da casa. Mande aqui o nome da
+  rede e a senha: / Rede: / Senha:"*. Fora de residencial e rural, *"do local"* (`wifi_local` no banco, `wifiLocal`
+  no painel). A pergunta sozinha (`wifi_texto_pergunta`, a mesma do 📣) leva o nome e a assinatura. O pedido vai
+  enquanto a pós-venda não marcou a conferência, o cliente não disse que lá não tem internet e não mandou as duas
+  (`wifiPerguntar`). A marca da pergunta aceita mais de uma frase, separadas por "|"
+  (`o nome da rede e a senha|Responda só o nome`); a de antes vale para as 8 obras perguntadas às 17h35 e para aba
+  velha.
+- **A senha não é gravada.** O cliente escreve "Senha: ..." e a máscara esconde a linha inteira (abaixo). O banco
+  guarda só quando a senha chegou (`obra_wifi.senha_recebida_em` e `senha_mensagem_id`, a mensagem já escondida).
+  Quem lê a senha é a pós-venda, no WhatsApp.
+- **A Isabela não escreve mais ao cliente sobre o Wi-Fi.** A `wifi-resposta` v6 lê a resposta como antes (o nome,
+  letra por letra; "não tem internet"; "me liga"; a leitura em dúvida). O cliente ganha só um ✅ em cada mensagem com
+  a rede ou a senha. A explicação do nome que não serve e o aviso da senha não saem mais, e a v6 não lê a chave
+  `wifi_aviso_auto_ativo`. O *1* sozinho só vale como pedido de ligação se a explicação que o oferecia saiu antes.
+- **Cada rede nova ou senha nova vai para a pós-venda**, no grupo do pós-venda (tipo `wifi`, com menção). O aviso
+  traz a rede conferida pela marca do inversor (serve, atenção ou não serve, com o porquê e um nome que serve), se a
+  senha veio, a regra da senha da marca e o que fazer (`wifi_texto_equipe`, tipo `recebido`). Sai uma vez por rede,
+  situação e mensagem da senha (`obra_wifi_evento` `equipe_recebido`, pela `equipe_aviso_chave`); o aviso que falha
+  solta a reserva (`equipe_falhou`). O vendedor também recebe, no privado, quando a rede não serve. "Não tem
+  internet", "me liga" e a leitura em dúvida continuam indo só para a equipe.
+- **A pós-venda conduz:** conversa com o cliente, confere a senha e passa as duas à equipe de campo. No card
+  (📶 Rede Wi-Fi do local):
+  - a linha da senha diz se ela veio e quando (*"🔑 A senha veio no grupo em ...: leia no WhatsApp (o sistema não
+    guarda a senha) e confira abaixo."* ou *"🔑 A senha ainda não veio."*);
+  - a caixa *"🔑 conferir a senha"* diz na hora se a senha serve na marca do inversor: só letras e números na
+    Growatt, na Solis, na GoodWe e sem a marca lida. Ela também avisa de menos de 8 ou mais de 63 caracteres e de
+    espaço no começo ou no fim. O que se digita ali não vai ao banco nem ao grupo e não fica guardado no navegador;
+  - a marca *"✅ Rede e senha conferidas com o cliente"* grava quem conferiu e quando (`obra_wifi_confirmar`,
+    `confirmado_em` e `confirmado_por`). Trocar o nome da rede no card desmarca, e a rede nova que o cliente mandar
+    desfaz a conferência (`obra_wifi_registrar`).
+- **A pergunta fica aberta** até a pós-venda marcar a conferência ou até a senha chegar com uma rede que serve
+  (`wifi_pergunta_aberta`). A rede que serve, sozinha, não fecha mais a pergunta: falta a senha.
+- **Na véspera** (`wifi_vespera`): com a conferência da pós-venda, *"tenha à mão a senha"*; sem ela, *"confirme aqui
+  o nome da rede e a senha"*, e a marca reabre a pergunta. A linha da equipe (`wifi_linha_equipe`, e o
+  `wifiLinhaEquipe` do painel) vai na agenda de amanhã, no aviso de agendamento e na página do instalador. Ela diz
+  *"✅ rede e senha conferidas pela pós-venda"*, *"a senha está com a pós-venda"*, *"falta a senha"*, *"a pós-venda
+  está vendo"* (a rede que não serve) ou que o cliente ainda não mandou.
+- **A lista das 8h e a aba Hoje** (`pendencias_posvenda` → `wifi`): a instalação dos próximos 3 dias sem a
+  conferência da pós-venda, com a frase do que falta.
+- **A máscara** (`mascarar_credenciais`, e a mesma `mascara()` do webhook v20 e da escada v19):
+  - depois de "Senha:" (ou "="), a linha inteira, até outro rótulo na mesma linha ("Rede:");
+  - o valor que termina em ":" é outro rótulo, e a nossa assinatura não é senha;
+  - numa conversa de Wi-Fi, *"senha X"*, sem "é", esconde o X de 8 letras ou mais (o mínimo de uma senha de Wi-Fi).
+    É conversa de Wi-Fi quando a mensagem fala de rede, wi-fi, internet, roteador, modem ou net, ou quando a pergunta
+    do Wi-Fi está aberta na obra (`mascarar_credenciais(texto, true)`, pela `obra_wifi_em_conversa`);
+  - o gatilho não mexe na nossa mensagem automática (o modelo vazio "Rede:/Senha:" fica como saiu), e o webhook manda
+    à IA o texto mascarado com a obra (`mascarar_credenciais_obra`);
+  - o grupo do pós-venda guarda também o corpo da Z-API com a senha escondida (`zapi_corpo_mascarado`).
+
+  ⚠️ **A senha mandada sem a palavra "senha"** (*"CasaSilva"* e, embaixo, *"abc12345"*) **fica gravada como veio.**
+- ⚠️ **A senha no grupo do pós-venda.** O aviso da Isabela diz só *se* a senha veio, nunca qual é. Se alguém escrever a
+  senha no grupo do pós-venda, a cópia gravada sai escondida, mas a mensagem fica no WhatsApp de todos do grupo. Para
+  passar a senha ao instalador, o melhor é o privado ou o telefone.
+- **A parte 9** (22h27): a máscara escondia duas frases nossas na cópia do grupo do pós-venda. O aviso dizia
+  *"marque no card: ✅ Rede e senha conferidas com o cliente"* e ficou gravado *"Rede e senha \*\*\* com o cliente"*;
+  a frase da lista das 8h *"e a senha: falta a pós-venda conferir"* também saía escondida. As duas foram reescritas
+  (*"marque no card (📶 Rede Wi-Fi do local) que conferiu as duas com o cliente"* e *"e a senha, falta a pós-venda
+  conferir"*). A máscara não mudou, porque afrouxá-la deixaria passar senha de cliente (armadilha 67).
+- **A primeira resposta de verdade** (3605, às 22h00 de 15/12, ainda com o painel de antes): só o nome da rede, com
+  hífen. Na Growatt não serve, e o aviso trouxe o mesmo nome sem o hífen como sugestão. O cliente ganhou o ✅, e a
+  pós-venda recebeu o aviso no grupo às 22h00, com *"🔑 A senha ainda não veio"*. Falta a pós-venda conversar com o
+  cliente.
+
+**Testado:**
+- a máscara, em 387.173 frases no Postgres 16 e no JavaScript, iguais com e sem a pergunta aberta. Simulada em
+  produção, das 200 mensagens gravadas com "senha", só uma mudou (a de 13/08 no grupo do 4582, que ainda tinha um
+  resto de 14 letras depois do "\*\*\*");
+- o banco, num Postgres 16 local com as obras de verdade: 77 conferências, e a versão de antes da parte 9 falha só nos
+  4 casos que mudaram. No ar, as duas frases novas e as permissões conferidas;
+- a `wifi-resposta` v6 no Node, com o banco, a IA e a Z-API de mentira: 56 de 56, e o envio da pergunta, 25 de 25.
+  Os testes de antes falham só no que saiu de propósito (a explicação e o aviso da senha no grupo do cliente);
+- o webhook v20 e a escada v19: o código publicado é igual ao do repositório, lido de volta, e o token errado leva
+  403. O webhook, no modo simular, achou a obra sem gravar nada. A escada fez as rodadas das 22h15 e das 22h30 sem erro
+  (23 grupos);
+- o painel no Chromium com o supabase-js de verdade: 77 de 77 no Wi-Fi (o painel de antes passa 31 de 57) e 66 de 66
+  na data de instalação, os dois repetidos contra o arquivo publicado. Nenhuma senha digitada no card aparece nas 40
+  requisições do teste nem fica no navegador.
+
+**Não testado:** uma resposta de verdade com a senha (nenhuma até as 22h45), a véspera de verdade com o texto novo
+(a primeira é a da 4950, às 9h de 16/12) e a marca do card usada por alguém. Os outros testes do painel (o geral, a
+trava, o card, o Fast Track e a vistoria) não foram repetidos: ficaram na máquina anterior.
 
 ### Obra cancelada: sai de tudo, não se apaga
 Cliente que desistiu **se cancela, não se exclui** (23/10, BARBARA EDEN BINE 4756 —
@@ -1523,7 +1627,7 @@ não pelo nome nem pelo número:
 
 | coluna | quem é hoje | o que chega |
 |---|---|---|
-| `resp_posvenda` | Lívia de Paula | 20 tipos de aviso: conferência das 7h30, pendências das 8h, obras sem usina, régua das 11h, mensagens da IA para aprovar, resumo do mês, autoleitura, aniversário, usinas para olhar, mensagem que não chegou, cliente esperando há 2 h, conversa que a IA não consegue ler (12/12), Wi-Fi da instalação que não serve ou ficou em dúvida (15/12), indicação, "pediu para sair?", número desconhecido no privado, nota baixa, resposta da pesquisa para conferir (05/12), transcrição parada e tarifa |
+| `resp_posvenda` | Lívia de Paula | 20 tipos de aviso: conferência das 7h30, pendências das 8h, obras sem usina, régua das 11h, mensagens da IA para aprovar, resumo do mês, autoleitura, aniversário, usinas para olhar, mensagem que não chegou, cliente esperando há 2 h, conversa que a IA não consegue ler (12/12), cada resposta do Wi-Fi da instalação, com a rede conferida pela marca e se a senha veio (15/12), indicação, "pediu para sair?", número desconhecido no privado, nota baixa, resposta da pesquisa para conferir (05/12), transcrição parada e tarifa |
 | `resp_alertas` | Vitor | obras há 30 dias ou mais (8h, todo dia), vencimento de plano, transcrição parada |
 
 `definir_responsavel(equipe, funcao)` troca a pessoa (`is_admin()`), e
@@ -2559,7 +2663,7 @@ Pedidos novos do mesmo dia (Vitor):
 | `usina_quedas(dias)` | as quedas de comunicação de cada usina, montadas das leituras do SolarView: quantas, a mediana até voltar, a mais longa, se está em curso. Não conta a queda que começa num dia de `desliga_dias_semana` (02/12) |
 | `obra_por_fone(fone)` · `contato_privado_registrar(...)` | a obra de quem escreveu no privado da Isabela, pelo telefone (com ou sem o 9) · o número desconhecido que escreveu no privado, um registro por número (02/12) |
 | `atendimento_fatos(obra)` · `atendimento_respostas_parecidas(texto, obra, limite)` | o que a sugestão de resposta pode afirmar (etapa, prazo, datas, relatório, link, usinas) · como a equipe respondeu perguntas parecidas em outros grupos (180 dias). Só service_role (02/12) |
-| `mascarar_credenciais(texto)` | esconde só o valor da senha (e o login da mesma mensagem), sem apagar a conversa; o gatilho `mascara_credencial` usa no insert e no update (02/12). Desde 11/12 pula o que vem entre "senha" e o valor (até 4 palavras: *"do Wi-Fi"*, *"da CPFL"*, *"nova"*, *"padrão"*) e aceita *"é"*, *"era"*, *"fica"*, *"a seguinte"* e *"abaixo"* como separador. Esconde o valor que vem depois de ":" ou "=", o que tem cara de senha (4 letras ou mais, com número, símbolo ou maiúscula no meio) e, no Wi-Fi, o que vem depois de "é" e não é palavra comum ("a mesma", "errada"). Desde 15/12 o modem conta como Wi-Fi (*"a senha do modem é X"*), e as palavras de onde a senha fica (*"atrás"*, *"embaixo"*, *"escrita"*, *"colada"*...) contam como palavra comum: *"a senha do wifi fica atrás do roteador"* escondia o "atrás". O `webhook-whatsapp-v2` e a `isabela-atendimento` têm a mesma regra em JavaScript (`mascara`): mudou uma, mude as três |
+| `mascarar_credenciais(texto)` | esconde só o valor da senha (e o login da mesma mensagem), sem apagar a conversa; o gatilho `mascara_credencial` usa no insert e no update (02/12). Desde 11/12 pula o que vem entre "senha" e o valor (até 4 palavras: *"do Wi-Fi"*, *"da CPFL"*, *"nova"*, *"padrão"*) e aceita *"é"*, *"era"*, *"fica"*, *"a seguinte"* e *"abaixo"* como separador. Esconde o valor que vem depois de ":" ou "=", o que tem cara de senha (4 letras ou mais, com número, símbolo ou maiúscula no meio) e, no Wi-Fi, o que vem depois de "é" e não é palavra comum ("a mesma", "errada"). Desde 15/12 o modem conta como Wi-Fi (*"a senha do modem é X"*), e as palavras de onde a senha fica (*"atrás"*, *"embaixo"*, *"escrita"*, *"colada"*...) contam como palavra comum: *"a senha do wifi fica atrás do roteador"* escondia o "atrás". Desde a noite de 15/12 (`mascarar_credenciais(texto, wifi)`): depois de "Senha:" (ou "="), a linha inteira, até outro rótulo na mesma linha ("Rede:"); o valor que termina em ":" é outro rótulo, e a nossa assinatura não é senha; numa conversa de Wi-Fi (a mensagem fala de rede, wi-fi, internet, roteador, modem ou net, ou a pergunta do Wi-Fi está aberta: `obra_wifi_em_conversa`), *"senha X"*, sem "é", esconde o X de 8 letras ou mais. O gatilho não mexe na nossa mensagem automática, o webhook manda à IA o texto mascarado com a obra (`mascarar_credenciais_obra`) e o grupo do pós-venda guarda o corpo da Z-API escondido (`zapi_corpo_mascarado`). ⚠️ A senha mandada sem a palavra "senha" fica como veio, e a nossa frase com "senha" seguida de ":" ou de palavra de 8 letras sai escondida na cópia do grupo do pós-venda (armadilha 67). O `webhook-whatsapp-v2` e a `isabela-atendimento` têm a mesma regra em JavaScript (`mascara`): mudou uma, mude as três |
 | `obra_no_posvenda(obra)` | quem é cliente do pós-venda: chegou na última etapa da trilha, não foi cancelada, não é a obra da visita do plano, e a manutenção só conta se o cliente não tiver outra obra ativa (02/12) |
 | `cliente_da_obra_achar(nome, telefone)` · `obra_cliente_auto()` (gatilho `trg_obra_cliente_auto`) · `clientes_criar_das_obras(simular)` | **toda obra ganha cliente** (02/12): junta a um cadastro que já existe só com o mesmo telefone (`fone_nucleo`) **e** uma palavra do nome em comum (`nomes_tem_palavra_comum`); senão cria com os dados da obra. O gatilho age na obra sem `cliente_id` ao inserir ou salvar e nunca derruba a gravação; a rotina faz as que já existem, uma a uma, e simula por padrão. Só service_role |
 | `aprovacao_grupo_montar(modo, itens)` · `aprovacao_grupo_registrar(tipo, msg, ids, lote, ordem, texto)` | o que postar no grupo do pós-venda para aprovação: `novas` (o horário automático: o que não foi mostrado no grupo em 3 dias), `todas` (o pedido de lista; o que foi mandado há menos de 15 minutos fica com ↑) ou `itens` (a versão nova de um texto ajustado); a lista com o número do dia e uma mensagem por item · guarda o id da Z-API de cada mensagem postada (com o mesmo texto, a anterior não vira "versão antiga"). A `aprovacao_grupo_preparar(itens)` de 07/12 chama a montar. Só service_role (07/12; 09/12) |
@@ -2576,8 +2680,9 @@ Pedidos novos do mesmo dia (Vitor):
 | `isabela_t_tempo(a)` · `isabela_sem_acento(texto)` | a consulta do tempo da Isabela (ferramenta `tempo`): sol, chuva e geração por cliente, usina, cidade ou região, num período de até 93 dias, com a bandeira; sem previsão · o texto sem acento e em minúsculas, para comparar nomes. Só service_role (11/12) |
 | `isabela_prova_iniciar(p)` · `isabela_prova_semanal()` · `isabela_prova_pendentes(rodada, ids)` · `isabela_prova_registrar(p)` · `isabela_prova_fechar(rodada)` · `isabela_prova_resumo(rodada)` | a prova fixa da Isabela: abre a rodada (a de sexta continua a do dia), lista o que falta com o telefone de quem pergunta, confere cada resposta no banco na hora (o esperado, as regras, as ferramentas, a ação, o rascunho) e fecha com o resumo; só as perguntas ligadas contam. Só service_role (11/12) |
 | `wifi_conferir(nome, marcas)` · `inversor_marcas(texto)` | **a regra do nome da rede Wi-Fi** pela marca do inversor (lida da descrição do card): `ok`, `atencao` ou `nao_serve`, os problemas, a frase do cliente, um nome que serve e `regra_senha`. Imutável; o card, a leitura da resposta e a véspera passam por ela (15/12) |
-| `obra_wifi_registrar(obra, nome, origem, mensagem, simular)` · `obra_wifi_definir(obra, nome)` · `obra_wifi_conferir(obra, nome)` · `obra_wifi_evento(obra, evento, ...)` | grava o nome da rede (do cliente ou da equipe), confere, guarda o histórico (`obra_wifi_hist`) e devolve o que mandar · o campo do card · a conferência enquanto se digita · os passos de cada aviso (a explicação, a senha, a equipe e, desde a parte 7, o nome em dúvida para a equipe conferir, uma vez por nome; o repetido volta `repetido`) (15/12) |
-| `wifi_texto_pergunta(obra)` · `wifi_texto_cliente(obra, nome)` · `wifi_texto_senha(obra, nome)` · `wifi_texto_equipe(obra, tipo, trecho)` · `wifi_linha_equipe(obra)` · `wifi_vespera(obra)` | os textos do Wi-Fi: a pergunta sozinha (a mesma do 📣), a explicação do nome que não serve, o aviso da senha, o aviso à equipe (não serve, sem internet, ligação e, desde a parte 7, `conferir`), a linha da rede na agenda da equipe e o pedaço da véspera. Só service_role (15/12) |
+| `obra_wifi_registrar(obra, nome, origem, mensagem, simular)` · `obra_wifi_definir(obra, nome)` · `obra_wifi_conferir(obra, nome)` · `obra_wifi_evento(obra, evento, ...)` | grava o nome da rede (do cliente ou da equipe), confere, guarda o histórico (`obra_wifi_hist`) e devolve o que mandar · o campo do card · a conferência enquanto se digita · os passos de cada aviso (a explicação, a senha, a equipe e, desde a parte 7, o nome em dúvida para a equipe conferir, uma vez por nome; o repetido volta `repetido`) (15/12). Desde a parte 8 (noite de 15/12), a rede nova desfaz a conferência da pós-venda, e os eventos `senha_recebida`, `equipe_recebido` (reserva o aviso à pós-venda pela `equipe_aviso_chave`) e `equipe_falhou` (solta a reserva) |
+| `obra_wifi_confirmar(obra, confirmado)` · `wifi_pergunta_aberta(obra)` · `wifi_local(obra)` | a marca do card *"Rede e senha conferidas com o cliente"*: grava ou tira `confirmado_em` e `confirmado_por` · a pergunta do Wi-Fi está aberta: até a pós-venda conferir, ou até a senha chegar com uma rede que serve (fecha também com o relatório, a instalação passada, a obra cancelada ou 45 dias); é ela que decide se a mensagem do cliente vai para a `wifi-resposta` · *"da casa"* em residencial e rural, *"do local"* no resto (parte 8, noite de 15/12) |
+| `wifi_texto_pergunta(obra)` · `wifi_texto_cliente(obra, nome)` · `wifi_texto_senha(obra, nome)` · `wifi_texto_equipe(obra, tipo, trecho)` · `wifi_linha_equipe(obra)` · `wifi_vespera(obra)` | os textos do Wi-Fi: a pergunta sozinha (a mesma do 📣), a explicação do nome que não serve, o aviso da senha, o aviso à equipe (não serve, sem internet, ligação e, desde a parte 7, `conferir`), a linha da rede na agenda da equipe e o pedaço da véspera. Só service_role (15/12). Desde a parte 8 (noite de 15/12): a pergunta pede a rede e a senha num modelo; o aviso `recebido` à pós-venda (a rede conferida pela marca, se a senha veio, a regra da senha e o que fazer); a linha da equipe diz se a pós-venda conferiu; a véspera pede de novo enquanto a pós-venda não conferiu. A explicação e o aviso da senha ao cliente ficaram sem uso (a `wifi-resposta` v6 não os manda) |
 | `wifi_resposta_tratada(mensagem, motivo, simular)` | a resposta do Wi-Fi já tratada ganha `metodo = 'wifi'` e sai da escada da Isabela (`atendimento_candidatos`). Recusa mensagem da equipe e a nossa. Só service_role (15/12) |
 | `instalador_wifi(slug, token, conectou, motivo, sinal)` | o «Conectou o inversor no Wi-Fi?» da página do instalador, sem login (o token da obra é a senha) (15/12) |
 | `isabela_revisao_dados(de, ate)` · `isabela_revisao_licao_abrir(texto)` | a semana da Isabela para a revisão: as perguntas de verdade, os sinais de problema (com o que a equipe escreveu depois), as lacunas, as ações, as lições, o glossário e a última prova · a conversa de cada lição proposta, para o *sim* em cima dela confirmar só ela. Só service_role (11/12) |
@@ -2605,7 +2710,7 @@ Pedidos novos do mesmo dia (Vitor):
 dia 2 fechamento · dia 5 resumo mensal da IA (desligado desde 02/12) · dia 6 marcos · dia 10 lembrete de
 tarifa · domingo 11h30 limpa órfãos ·
 **a qualquer hora, quando alguém a chama: a Isabela responde no grupo do pós-venda** (`isabela-grupo`, pelo webhook; §4, "Isabela no grupo do pós-venda") ·
-**a qualquer hora, quando o cliente responde com a pergunta do Wi-Fi aberta: a `wifi-resposta` lê o nome da rede** (gatilho `trg_wifi_mensagem`; §4, "A rede Wi-Fi da obra") ·
+**a qualquer hora, quando o cliente responde com a pergunta do Wi-Fi aberta: a `wifi-resposta` lê a rede, registra se a senha (escondida) veio e avisa a pós-venda** (gatilho `trg_wifi_mensagem`; §4, "A rede Wi-Fi da obra" e "O Wi-Fi com a rede e a senha") ·
 **sexta, das 15h às 15h55: a prova fixa da Isabela; sexta às 16h05: a revisão da semana no grupo do pós-venda** (`isabela-prova` e `isabela-revisao`, dia útil; §4, "A Isabela treinável")
 
 Desde 03/12 a conferência das 7h30, as pendências das 8h, o aviso das 10h40 e a régua das 11h
@@ -2729,8 +2834,8 @@ Prefira criar parâmetro a chumbar número no código.
 | `isabela_grupo_cache_ttl` · `isabela_licoes_max` | `1h` · 40 | quanto tempo o texto fixo (e as lições) fica no cache: `1h` ou `5m` · quantas lições ativas a Isabela guarda; passou disso, ela pede para esquecer uma |
 | `isabela_fone` · `isabela_lid` | o número da Isabela · o LID dela, gravado pela própria `isabela-grupo` (`{descobrir_lid: true}`) | para reconhecer a menção com @ no grupo (armadilha 54) |
 | `isabela_prova_semanal_ativa` · `isabela_revisao_ativa` | **1** · **1** (desde 11/12) | a prova fixa de sexta às 15h e a revisão da semana às 16h05 (§4, "A Isabela treinável"). Em 0, o agendamento roda e não faz nada |
-| `wifi_pergunta_marca` | `Responda só o nome` | a frase que abre a pergunta do Wi-Fi quando a cópia da nossa mensagem volta do grupo (`trg_wifi_mensagem`). Está no agendamento, na remarcação, na pergunta sozinha e na véspera: mudou o texto, mude a marca (15/12) |
-| `wifi_resposta_ativa` · `wifi_aviso_auto_ativo` | **1** · **1** (desde 17h35 de 15/12) | a leitura da resposta pela `wifi-resposta` · a explicação do nome que não serve e o aviso da senha, sozinhos no grupo do cliente (exceção à regra 3.5). Em 0, só a equipe é avisada |
+| `wifi_pergunta_marca` | `o nome da rede e a senha\|Responda só o nome` (desde a noite de 15/12; era `Responda só o nome`) | as frases que abrem a pergunta do Wi-Fi quando a cópia da nossa mensagem volta do grupo (`trg_wifi_mensagem`), separadas por "\|". A nova está no agendamento, na remarcação, na pergunta sozinha e na véspera; a de antes vale para as 8 obras perguntadas às 17h35 e para aba velha. Mudou o texto, mude a marca (15/12) |
+| `wifi_resposta_ativa` · `wifi_aviso_auto_ativo` | **1** (desde 17h35 de 15/12) · **0** (ligada às 17h35 e desligada às 18h47 de 15/12) | a leitura da resposta pela `wifi-resposta` · a explicação do nome que não serve e o aviso da senha, sozinhos no grupo do cliente (exceção à regra 3.5). A `wifi-resposta` v6 (noite de 15/12) não lê mais esta chave: o cliente ganha só um ✅, e quem conversa com ele é a pós-venda |
 | `wifi_aviso_dias_antes` | 3 | a instalação dos próximos N dias com a rede não conferida entra na lista das 8h e na aba Hoje, para a pós-venda ligar |
 | `isabela_grupo_continua_min` | 10 (desde 11/12) | por quantos minutos depois de falar com a Isabela a pergunta solta da mesma pessoa ainda é para ela (`isabela_grupo_continua`). Em 0, só o nome, o @ e a resposta em cima de uma mensagem dela a chamam |
 
@@ -4005,6 +4110,16 @@ número. Os dois estão calibrados: o `perf_ratio` (0,78) e o `economia_por_kwh`
     produção: o aviso ficou com as 3 obras ativas (5067, 4875 e 5056). Nenhuma outra função escolhe obra para o
     monitoramento por "etapa 7 ou mais", e nenhuma usina estava ligada a obra que não está ativa. **Quem diz que a
     obra está ligada é a `obra_ativa()`, não um número de etapa escrito à mão** (é a armadilha 41 de novo).
+
+67. **A máscara de senha também lê o que nós escrevemos no grupo do pós-venda.** Nos grupos de cliente, o gatilho
+    pula a nossa mensagem automática; no grupo do pós-venda, a `grupo_posvenda_gravar` mascara toda mensagem, a nossa
+    também. Às 22h00 de 15/12, o primeiro aviso do Wi-Fi da regra nova chegou certo ao grupo, mas a cópia gravada dizia
+    *"Rede e senha \*\*\* com o cliente"*. Pela regra daquela noite, numa conversa de Wi-Fi, *"senha X"* esconde o X de
+    8 letras ou mais, e *"conferidas"* tem 10. A frase da lista das 8h *"e a senha: falta a pós-venda conferir"*
+    também saía escondida, pelo ":". É dessa cópia que a Isabela lê a conversa recente do grupo (armadilha 62).
+    Corrigido na parte 9 trocando as duas frases, sem mexer na máscara. **Texto nosso com a palavra "senha" passa pela
+    `mascarar_credenciais(texto, true)` antes de ir ao ar: nada de ":" logo depois de "senha", nem palavra de 8 letras
+    ou mais em seguida.**
 
 ---
 
@@ -5442,6 +5557,12 @@ Conferido no banco em **22/09/2026**.
         respondeu normal.
 
       Fica de fora *"a senha do modem e do wifi é X"*: o "e" é lido como separador, como já era na do Wi-Fi.
+
+      **Mudou de novo na noite de 15/12**, quando a pergunta do agendamento passou a pedir a senha: depois de
+      "Senha:", a linha inteira; numa conversa de Wi-Fi, *"senha X"* sem "é" esconde o X de 8 letras ou mais; a nossa
+      mensagem automática fica como saiu (§4, "O Wi-Fi com a rede e a senha"). O `esquema/funcoes/mascara_credencial.sql`
+      foi atualizado junto, e o `conferir_saude_base.sql`, que tinha ficado para trás desde a tarde de 15/12 (a
+      conferência do acesso do instalador ao Wi-Fi).
 - [ ] **Agente SDR na OpenAI: confirmar onde ele roda** (10/12). A pesquisa de 10/12 achou que a OpenAI
       desligou a Assistants API em 26/08/2026 e o construtor de agentes (Agent Builder) em 30/11/2026.
       A planilha "BASE ATENDIMENTOS IA" foi atualizada em 10/12 às 20h06, então o SDR continua rodando:
@@ -5498,13 +5619,31 @@ Conferido no banco em **22/09/2026**.
       equipe conferir «Antonio 206» (o aviso foi ao grupo do pós-venda às 18h13). A primeira leitura em dúvida de
       verdade pela v5 (sem reprocessar) ainda não aconteceu: conferir se a confiança de 4 a 6 vai para a equipe e se
       a de 7 para cima continua saindo sozinha.
+
+      **Desde a noite de 15/12, quem conduz é a pós-venda** (§4, "O Wi-Fi com a rede e a senha"). Conferir:
+      - a primeira resposta com a senha (`obra_wifi.senha_recebida_em`) e o aviso `recebido` no grupo do pós-venda;
+      - a primeira marca de conferência no card (`confirmado_em`);
+      - a véspera da 4950 (9h de 16/12), que deve pedir *"confirme aqui o nome da rede e a senha"*;
+      - se a cópia do aviso no grupo do pós-venda sai sem nenhum "\*\*\*" (armadilha 67).
+
+      Às 22h45 de 15/12, as 8 estavam com a pergunta aberta e nenhuma tinha a conferência da pós-venda:
+      - a 3605 (instalação em 06/01) mandou só a rede, que não serve na Growatt por causa do hífen: falta a pós-venda
+        conversar com o cliente;
+      - a 5172 tem a rede que serve, e falta a senha;
+      - a 4944 tem a rede de 5 GHz, e o cliente ia criar outra;
+      - a 5160 espera alguém conferir «Antonio 206»;
+      - a 4950, a 5044, a 5147 e a 5146 não responderam.
+
+      As 8 receberam às 17h35 a pergunta de antes (só o nome) e não foram perguntadas de novo: a véspera pede a rede e
+      a senha enquanto a pós-venda não conferiu.
 - [ ] **Mensagens mais curtas e o Wi-Fi no agendamento: aprovadas em 15/12, metade no ar** (pedido de 15/12:
       *"a maioria das vezes os clientes acabam nem lendo a mensagem ... mensagens mais diretas e mais simples e
       autodidáticas"*, e perguntar no agendamento pelo Wi-Fi, porque nome com caractere especial faz a obra ser
       remarcada). Proposta em https://claude.ai/artifact/Q26oE7UM8HuF6iUgd6hRjC; Vitor: *"pode fazer todas as
       recomendações"*. **No ar** (§4, "A rede Wi-Fi da obra"): as regras (1) no agendamento, na remarcação e na
-      véspera; a pergunta do Wi-Fi conferida pela marca (3); a explicação automática (4); o «Conectou o Wi-Fi?» do
-      instalador (5). **Falta**, na ordem aprovada (2):
+      véspera; a pergunta do Wi-Fi conferida pela marca (3); o «Conectou o Wi-Fi?» do instalador (5). A explicação
+      automática (4) foi desfeita na mesma noite, a pedido do Vitor: a pergunta passou a pedir a rede e a senha, e quem
+      conversa com o cliente é a pós-venda (§4, "O Wi-Fi com a rede e a senha"). **Falta**, na ordem aprovada (2):
       - a mensagem de etapa curta, com a notícia na primeira linha;
       - os pedidos da conta de 30 e 150 dias e a revisão de 6 meses;
       - o relatório da instalação, de 11 mensagens para 5;
