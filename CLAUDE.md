@@ -737,10 +737,15 @@ proposta mediram o que ele faz depois (se escreveu no grupo em 24 h, se mandou a
 16/12 (`migrations/2026-12-16_zapi_status.sql`, edge function `zapi-status` v1); a gravação para sozinha às 16h27 de
 30/12.
 - **A Z-API manda um aviso por mudança de status** de mensagem que sai pelo número da Isabela: `SENT`, `RECEIVED`,
-  `READ`, `READ_BY_ME` ou `PLAYED`, com os ids das mensagens, o número da conversa e se é grupo. **Não diz quem
-  leu:** o aviso não tem participante. O que se quer saber em 2 semanas: em grupo, vem «lido»? Um por mensagem ou um
-  por pessoa? Quanto tempo depois do envio? Os ids são os mesmos das cópias que voltam pelo webhook
-  (`mensagens_recebidas.zapi_message_id`), então dá para dizer, mensagem por mensagem, se alguém leu;
+  `READ`, `READ_BY_ME` ou `PLAYED`, com os ids das mensagens, o número da conversa e se é grupo. Os ids são os
+  mesmos das cópias que voltam pelo webhook (`mensagens_recebidas.zapi_message_id`), então dá para dizer, mensagem
+  por mensagem, se alguém leu;
+- **o «lido» diz quem leu, pelo LID.** A documentação da Z-API não mostra participante no aviso, mas o «lido» de
+  grupo vem com `participant` (e `participantDevice`): o LID de quem leu, o identificador interno do WhatsApp, e não o
+  telefone (armadilha 54). Vem um «lido» por pessoa. O «recebido» vem sem participante, um por mensagem. O telefone
+  de cada LID sai da lista de membros do grupo (`resolver-grupos-lote` com `{membros: true}`), e é assim que dá para
+  separar o cliente da equipe. ⚠️ O `nossas_com_lido` do `zapi_status_resumo()` conta qualquer «lido», o da equipe
+  também;
 - **quem recebe é a `zapi-status`, separada do webhook de mensagens** de propósito: por ele passa toda mensagem de
   cliente, e um aviso de status lido como mensagem iria para a escada da Isabela. Ela confere o mesmo token do
   webhook (`?t=`), guarda em **`zapi_status`** (só o service_role lê: RLS ligado e nenhuma regra) enquanto
@@ -755,8 +760,15 @@ proposta mediram o que ele faz depois (se escreveu no grupo em 24 h, se mandou a
   resposta sem a URL nem o token). No ar, o que foi enviado é igual ao repositório, o token errado leva 403 nos dois
   jeitos de chamar, e a Z-API aceitou a ligação (`value: true`).
 
-**Não testado:** o primeiro aviso de verdade (até a ligação, às 16h27, não havia mensagem saindo). A análise e o
-desligamento estão marcados para 30/12 (§10).
+**Os primeiros avisos de verdade** (16h30 a 17h01 de 16/12): 10 avisos, todos de grupo, 7 «recebido» e 3 «lido».
+- o «recebido» chegou uns 5 s depois do envio, antes da cópia que volta pelo webhook;
+- os 3 «lido» são de 3 pessoas diferentes (um no grupo do pós-venda e dois em grupos de cliente), e um veio 9 s
+  depois do envio da régua das 17h;
+- nenhum «enviado» (`SENT`);
+- 8 dos 10 casaram com uma cópia em `mensagens_recebidas`. Os outros 2 são do grupo do pós-venda, cujas mensagens
+  ficam em `grupo_posvenda_mensagens`.
+
+A análise e o desligamento estão marcados para 30/12 (§10).
 
 ### Obra cancelada: sai de tudo, não se apaga
 Cliente que desistiu **se cancela, não se exclui** (23/10, BARBARA EDEN BINE 4756 —
@@ -6127,7 +6139,8 @@ Conferido no banco em **22/09/2026**.
       **A Z-API** manda enquete só em grupo (`send-poll`) e avisa o voto no webhook (`pollVote`; quem votou pode vir
       como `@lid`). Botão e lista não servem: a própria Z-API diz que a lista não funciona mais em grupo. O aviso de
       status (`update-webhook-message-status`) traz o «lido», mas em grupo não diz quem leu. O nosso webhook não lê nem
-      o voto nem o status.
+      o voto nem o status. (Corrigido em 16/12: o «lido» de grupo vem com o LID de quem leu, um por pessoa; §4, "O aviso
+      de «lido» da Z-API".)
 
       As 7 decisões: (1) as regras: a notícia ou o pedido na 1ª linha, um pedido por mensagem, até uns 300 caracteres
       fora o link; (2) a ordem: agendamento com o Wi-Fi e a véspera, mensagem de etapa, pedidos da conta de 30 e 150
@@ -6168,9 +6181,12 @@ Conferido no banco em **22/09/2026**.
       O que não couber passa para o dia seguinte.
 - [ ] **O «lido» da Z-API: analisar e desligar em 30/12** (ligado às 16h27 de 16/12; §4, "O aviso de «lido» da Z-API").
       A gravação para sozinha às 16h27 de 30/12, mas o webhook de status continua apontado para a `zapi-status` até
-      alguém chamar `{acao: 'desligar'}`. Na análise: em grupo, vem «lido»? Um por mensagem ou um por pessoa? Em quanto
-      tempo? E, por tipo de mensagem, quantas tiveram algum «lido», contra quantos clientes escreveram em 24 h (as contas
-      da proposta). Está marcado com `send_later` para as 16h40 de 30/12.
+      alguém chamar `{acao: 'desligar'}`. Em grupo vem «lido», um por pessoa, com o LID de quem leu (16/12). Na análise:
+      - trocar cada LID pelo telefone, pela lista de membros de cada grupo, e separar o cliente da equipe;
+      - por tipo de mensagem, quantas o cliente leu e em quanto tempo, contra quantos clientes escreveram em 24 h (as
+        contas da proposta).
+
+      Está marcado com `send_later` para as 16h40 de 30/12.
 - [ ] **Avisos do grupo do pós-venda: ver a primeira semana** (no ar em 16/12; §4, "Os avisos do grupo do pós-venda,
       mais curtos"). Conferir em `grupo_posvenda_mensagens`:
       - a lista das 8h de 17/12 (a primeira de verdade) e a primeira lista da semana, em 21/12: se a Lívia acha os
