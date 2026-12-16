@@ -135,8 +135,11 @@ const mascara = (t: string, wifi = false) => {
 // 15/12 (noite): o texto do cliente que vai para a IA. Com a palavra senha, passa pela regra do banco
 // com a obra (mascarar_credenciais_obra): com a pergunta do Wi-Fi aberta, "a senha é joaozinho" também
 // esconde, mesmo sem a palavra Wi-Fi. Se o banco não responder, vale a regra daqui (sem a obra).
+// 16/12 (v21): a palavra solta, do tamanho de uma senha (8 a 63 caracteres), também passa pelo banco: logo
+// depois de a equipe pedir a senha ("E qual a senha?") ou de o cliente escrever só "Senha", ela é a senha
+// (senha_solta_pedida) e vai à IA como "Senha: ***". A regra daqui não sabe das mensagens anteriores.
 async function textoParaIA(admin: any, texto: string, obraId: string | null): Promise<string> {
-  if (obraId && /(senha|password|passw|\bpwd\b|\bpin\b|\bpass\b)/i.test(texto)) {
+  if (obraId && (/(senha|password|passw|\bpwd\b|\bpin\b|\bpass\b)/i.test(texto) || /^\S{8,63}$/.test(texto.trim()))) {
     try {
       const { data, error } = await admin.rpc('mascarar_credenciais_obra', { p_texto: texto, p_obra: obraId });
       if (!error && typeof data === 'string') return mascara(data);   // o e-mail sai pela mascara()
@@ -255,6 +258,10 @@ Responda APENAS com JSON:
 // de Wi-Fi, "senha é X" e "senha X" também. A pergunta do agendamento passou a pedir rede e senha. E a IA
 // recebe o texto mascarado pela regra do banco com a obra (textoParaIA): com a pergunta do Wi-Fi aberta,
 // "a senha é joaozinho" esconde mesmo sem a palavra Wi-Fi.
+// v21 (16/12): a senha mandada sozinha, numa mensagem só dela, logo depois de a equipe pedir a senha ou de o
+// cliente escrever só "Senha" (3605, 08h33 de 16/12), também não vai à IA: a palavra solta passa pela regra do
+// banco com a obra (textoParaIA → mascarar_credenciais_obra → senha_solta_pedida). O que fica gravado, o gatilho
+// mascara_credencial já esconde.
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   // solta a trava de mensagem repetida se a gravação falhar, para a Z-API poder
