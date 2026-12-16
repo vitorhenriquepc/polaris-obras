@@ -60,6 +60,9 @@ import { avisarEquipe, semSegredo } from './avisar_equipe.ts';
 //          Só no simulado: { simular_falha_ia: [contratos], falha_min } força a falha nesses
 //          contratos e troca os 45 minutos, para ver o aviso antes de ele acontecer.
 //          E a resposta passa pela semSegredo (avisar_equipe.ts), como nas outras 17 funções.
+//        15/12 (v18): o modem conta como Wi-Fi na máscara de senha. 15/12 à noite (v19): a máscara
+//          nova, igual à do banco: depois de "Senha:", a linha inteira; numa conversa de Wi-Fi, "senha
+//          é X" e "senha X" também (a pergunta do agendamento passou a pedir rede e senha).
 // Aprendizado: os casos corrigidos pela equipe (atendimento_exemplo) entram no
 // prompt como exemplo — o mesmo desenho do classificacoes_exemplo do webhook.
 //
@@ -125,12 +128,15 @@ const nomeCliente = (s: string) => String(s || '').trim().split(/\s+/).slice(0, 
 // webhook-whatsapp-v2 e isabela-atendimento têm esta mesma cópia). 11/12: a de antes
 // escondia só a palavra seguinte a "senha", e em "A senha do Wi-Fi é: X" escondia o "do".
 // 15/12: o modem conta como Wi-Fi ("a senha do modem é X"), e "fica atrás dele" não é senha.
+// 15/12 (noite): depois de "Senha:", a linha inteira (até outro rótulo, como "Rede:"); numa conversa
+// de Wi-Fi (ou com wifi = true, a pergunta do Wi-Fi aberta na obra), "senha é X" e "senha X" (8 letras
+// ou mais) escondem o X; "Senha:" vazio com "Rede:" ou a nossa assinatura embaixo não esconde nada.
 const RE_SENHA = new RegExp(
   '(senha|password|passw\\w*|\\bpwd\\b|\\bpin\\b|\\bpass\\b)'
   + '((?:\\s+(?:d[oa]s?|de|pra|para|pro|no|na)\\s+(?:wi\\s*-?\\s*fi|[^\\s:=]+)'
   + '|\\s+(?:wi\\s*-?\\s*fi|wifi|internet|rede|roteador|modem|app|aplicativo|cpfl|portal|site|conta'
   + '|dele|dela|nova|novo|atual|antiga|antigo|correta|certa|padr[aã]o|provis[oó]ri[ao]'
-  + '|tempor[aá]ri[ao]|inicial)(?=[\\s:=]|$)){0,4})'
+  + '|tempor[aá]ri[ao]|inicial|vivo|claro|tim|net|oi)(?=[\\s:=]|$)){0,4})'
   + '((?:\\s*(?:(?:é|eh|e|era|seria|fica|[ao]\\s+seguinte|seguinte|padr[aã]o|abaixo)(?=[\\s:=])'
   + '|[:=–-]))+\\s*|\\s+)'
   + '(\\S+)', 'gi');
@@ -142,20 +148,63 @@ const SENHA_COMUM = new RegExp('^(a|o|as|os|um|uma|mesma|mesmo|nova|novo|outra|o
   + '|para|pra|com|sem|por|pelo|pela|uma|duas|tres|três|ok|isso'
   // onde ela fica (15/12): "a senha do modem fica atrás dele" não esconde o "atrás"
   + '|atras|atrás|embaixo|debaixo|dentro|escrita|escrito|anotada|anotado|colada|colado'
-  + '|impressa|impresso)$');
-const mascara = (t: string) => {
+  + '|impressa|impresso'
+  // 15/12 (noite): o que vem depois de "senha" sem ":" numa conversa de Wi-Fi ("a senha mudou")
+  + '|está|estava|tinha|veio|chegou|mudou|mudei|muda|mudar|mudaram|trocou|troquei|troca|trocar'
+  + '|trocaram|funciona|funcionou|funcionando|conecta|conectou|conectar|conectando|ficou|fica'
+  + '|continua|continuou|apareceu|aparece|aparecendo|pede|pediu|pedindo|esqueci|esqueceu|lembro'
+  + '|mandei|mando|manda|mandar|envio|enviei|enviar|passei|passo|passa|passar|coloquei|coloca'
+  + '|colocar|digitei|digita|digitar|certinha|certinho|incorreta|incorreto|invalida|inválida'
+  + '|invalido|inválido|bloqueada|bloqueado|numerica|numérica|longa|curta|complicada|complicado'
+  + '|pequeno|mais|meio|tipo|assim|sempre|nunca|super|bastante|ontem|hoje|amanha|amanhã|agora'
+  + '|depois|antes|logo|cedo|tarde|então|entao|porque|pois|quando|onde|como|caso|obrigado'
+  + '|obrigada|valeu|beleza|pronto|deles|delas|desse|dessa|deste|desta|nesse|nessa|neste|nesta'
+  + '|precisa|precisam|preciso|esteja|estiver|contém|contem|possui|usava|serve|servir|deve|devo|pode'
+  + '|podem|posso|consigo|consegue|lembrar|lembra|sabe|saber|tenho|temos|tava|estão|estao|vamos'
+  + '|atualizada|atualizado|cadastrada|cadastrado|configurada|configurado|resetada|resetado|salva|salvo'
+  + '|filho|filha|marido|esposa|mulher|mãe|mae|pai|irmão|irmao|irmã|irma|neto|neta|genro|nora|vizinho|vizinha'
+  + '|pros|pras|vocês|voces|você|voce|eles|elas|k+|(ha)+|(rs)+)$');
+// 15/12 (noite): o fim do valor de "Senha:" na mesma linha é outro rótulo ("..., Rede: X")
+const FIM_SENHA = new RegExp('[\\s,;/|]+(?:e\\s+)?(?:(?:a|o)\\s+)?'
+  + '(?:nome|rede|wi\\s*-?\\s*fi|wifi|ssid|login|usu[aá]rio|usuario|username|user|e-?mail|cpf|senha|password)'
+  + '[^:=]{0,25}[:=]', 'i');
+const mascara = (t: string, wifi = false) => {
   let s = String(t || '');
   if (/(senha|password|passw|\bpwd\b|\bpin\b|\bpass\b)/i.test(s)) {
     let achou = false;
+    // a conversa é de Wi-Fi (a mensagem fala da rede, ou a pergunta do Wi-Fi está aberta na obra: wifi):
+    // "rede X senha Y" e "a senha é Y" também escondem o Y
+    const wifiMsg = wifi || /(wi\s*-?\s*fi|wifi|internet|\brede|roteador|modem|\bnet\b)/i.test(s);
     for (const m of [...s.matchAll(RE_SENHA)]) {
       const v = m[4].replace(/[.,;!?)]+$/, '');
       const n = Array.from(v).length;
-      if (n >= 3 && !/^https?:\/\//i.test(v) && !/^\*+$/.test(v)
-          && (/[:=]/.test(m[3])
-              || (n >= 4 && (/[0-9]/.test(v) || /[@#$%&*!?_]/.test(v) || /^.+[A-Z]/.test(v)))
-              || (/(wi\s*-?\s*fi|wifi|internet|rede|roteador|modem)/i.test(m[2]) && /(é|eh|era|seria|fica)/i.test(m[3])
-                  && n >= 4 && !SENHA_COMUM.test(v.toLowerCase())))) {
-        s = s.split(m[1] + m[2] + m[3] + v).join(m[1] + m[2] + m[3] + '***');
+      const pre = m[1] + m[2] + m[3];
+      const rotulo = /[:=]/.test(m[3]);
+      if (n >= 3 && !/^https?:\/\//i.test(v)
+          // "Senha:" vazio com "Rede:" embaixo: o valor é outro rótulo
+          && !/:$/.test(v)
+          // "Senha:" vazio com a nossa assinatura embaixo
+          && !(/^[_*~]*equipe$/.test(v.toLowerCase()) && /polaris energia solar/i.test(s))
+          && (rotulo
+              || (!/^\*+$/.test(v)
+                  && ((n >= 4 && (/[0-9]/.test(v) || /[@#$%&*!?_]/.test(v) || /^.+[A-Z]/.test(v)))
+                      || ((/(wi\s*-?\s*fi|wifi|internet|rede|roteador|modem|\b(?:net|vivo|claro|tim|oi)\b)/i.test(m[2]) || wifiMsg)
+                          && (/(é|eh|era|seria|fica)/i.test(m[3]) || !/\S/.test(m[3]))
+                          // só o espaço, sem "é": 8 letras ou mais (o mínimo de uma senha de Wi-Fi)
+                          && n >= (/\S/.test(m[3]) ? 4 : 8) && !SENHA_COMUM.test(v.toLowerCase())))))) {
+        if (rotulo) {
+          // "Senha: Maria 2024": esconde a linha inteira, até outro rótulo ("Rede:")
+          const p = s.indexOf(pre + v);
+          if (p >= 0) {
+            const resto = s.slice(p + pre.length);
+            const linha = resto.split('\n')[0];
+            const q = linha.search(FIM_SENHA);
+            const oculto = q >= 0 ? linha.slice(0, q) : linha;
+            s = s.slice(0, p) + pre + '***' + resto.slice(oculto.length);
+          }
+        } else {
+          s = s.split(pre + v).join(pre + '***');
+        }
         achou = true;
       }
     }
