@@ -570,6 +570,53 @@ O que mudou:
 (a primeira é a da 4950, às 9h de 16/12) e a marca do card usada por alguém. Os outros testes do painel (o geral, a
 trava, o card, o Fast Track e a vistoria) não foram repetidos: ficaram na máquina anterior.
 
+### Um aviso só por resposta do Wi-Fi
+Pedido do Vitor às 7h30 de 16/12 (*"a Isabela manda mensagem no grupo e no pessoal e no grupo sai 2 mensagens,
+consegue deixar somente 1 mensagem no grupo"*; `migrations/2026-12-16_wifi_um_aviso_por_rodada.sql` e `wifi-resposta`
+v7 e v8). No ar às 7h57 de 16/12: o banco às 7h50, a v7 às 7h52 e a v8 (só o registro da rodada) às 7h57.
+
+**O caso.** Às 07h00m12 o Juliano (5147) mandou o nome da rede e, em seguida, mais dois textos (07h00m17 e 07h00m39).
+Cada mensagem do cliente chama a `wifi-resposta`, e cada chamada avisava na hora:
+- a primeira leu o nome, gravou e mandou o aviso de que a rede não serve (07h00m24);
+- a segunda releu a conversa, achou o mesmo nome com confiança 5 (dois textos seguidos: um pode ser a senha) e mandou
+  *"Wi-Fi para conferir ... não tenho certeza de que é o nome da rede"* (07h00m27).
+
+Foram duas mensagens no grupo do pós-venda em 3 segundos, uma desmentindo a outra, e as duas também no privado do
+vendedor, o Vitor, que está no grupo.
+
+O que mudou:
+- cada chamada continua lendo e gravando na hora (a rede, a senha, o ✅ e a escada), mas só reserva o aviso. Ela marca
+  a sua mensagem como a leitura mais nova da obra (`obra_wifi.leitura_msg`, pela `obra_wifi_leitura`);
+- o aviso espera o cliente parar de escrever: 30 s sem mensagem nova dele (`wifi_rodada_seg`), no máximo 75 s
+  (`wifi_rodada_max_seg`). A espera é em segundo plano (`EdgeRuntime.waitUntil`), e a chamada do gatilho volta logo.
+  Quem avisa é a leitura da última mensagem, com **um** aviso que leva tudo o que ficou reservado desde o último
+  (`obra_wifi_rodada` → `pendentes`). O aviso grava a lista das reservas que levou (`obra_wifi_hist`, `aviso_equipe`
+  → `eventos`). A rede numa mensagem e a senha na seguinte viram um aviso só;
+- com a rede já gravada, a leitura em dúvida não vira aviso. Se é a mesma rede, é o cliente seguindo a conversa, e a
+  mensagem sai da escada (motivo `seguimento`). Se é outro nome, pode ser a senha mandada sem a palavra "senha", que o
+  aviso citaria no grupo: não vai, e a mensagem fica na escada para alguém olhar;
+- sem rede gravada, o nome em dúvida vai no mesmo aviso que a senha (`wifi_texto_equipe(obra, 'recebido',
+  candidato)`: *"O cliente escreveu «Vivo», e não tenho certeza de que é o nome da rede: se for, escreva no card..."*).
+  O pedido de ligação e o "não tem internet" da mesma rodada entram numa linha embaixo;
+- o vendedor que já está no grupo do pós-venda não recebe mais a cópia no privado. Quem está no grupo vem da Z-API
+  (`light-group-metadata`); sem conseguir ver o grupo, manda, como antes. O vendedor que não está no grupo continua
+  recebendo no privado quando a rede não serve, a leitura está em dúvida ou o cliente pediu ligação;
+- cada rodada fica no registro da função: `wifi-resposta rodada {"mensagem":...}`, com `adiado` (outra mensagem do
+  cliente chegou depois), `nada` (nada para avisar) ou os `tipos` e os `eventos` do aviso que saiu.
+
+**Testado:**
+- a `wifi-resposta` no Node, com o banco, a IA e a Z-API de mentira: 75 de 75, e o envio da pergunta, 25 de 25. A v6
+  passa 46 dos 75: falha nos 29 que mudaram, entre eles o caso de hoje, que ela repete (o "conferir" do mesmo nome no
+  grupo e no privado do vendedor);
+- no banco, antes e depois, os textos do aviso à equipe das 9 obras com Wi-Fi saíram iguais, menos o `recebido` com o
+  nome em dúvida das 5 obras sem rede gravada. A máscara não mexe no texto novo (armadilha 67);
+- no ar, o que foi publicado é igual ao repositório (v7 e v8), e o token errado leva 403. O caso de hoje, refeito com a
+  IA de verdade, simulado e de verdade, leu o mesmo nome em dúvida e decidiu *"é a rede que já está gravada"*: nenhum
+  aviso. A rodada em segundo plano rodou no ar e registrou `nada` 5 s depois.
+
+**Não testado:** uma rodada de verdade que manda aviso (a próxima resposta de cliente) e a consulta de quem está no
+grupo do pós-venda na Z-API, que só rodou no teste, com a Z-API de mentira.
+
 ### Obra cancelada: sai de tudo, não se apaga
 Cliente que desistiu **se cancela, não se exclui** (23/10, BARBARA EDEN BINE 4756 —
 o Vitor pediu "excluir do sistema"). Excluir não dava e não devia: a obra tinha
@@ -2682,7 +2729,8 @@ Pedidos novos do mesmo dia (Vitor):
 | `wifi_conferir(nome, marcas)` · `inversor_marcas(texto)` | **a regra do nome da rede Wi-Fi** pela marca do inversor (lida da descrição do card): `ok`, `atencao` ou `nao_serve`, os problemas, a frase do cliente, um nome que serve e `regra_senha`. Imutável; o card, a leitura da resposta e a véspera passam por ela (15/12) |
 | `obra_wifi_registrar(obra, nome, origem, mensagem, simular)` · `obra_wifi_definir(obra, nome)` · `obra_wifi_conferir(obra, nome)` · `obra_wifi_evento(obra, evento, ...)` | grava o nome da rede (do cliente ou da equipe), confere, guarda o histórico (`obra_wifi_hist`) e devolve o que mandar · o campo do card · a conferência enquanto se digita · os passos de cada aviso (a explicação, a senha, a equipe e, desde a parte 7, o nome em dúvida para a equipe conferir, uma vez por nome; o repetido volta `repetido`) (15/12). Desde a parte 8 (noite de 15/12), a rede nova desfaz a conferência da pós-venda, e os eventos `senha_recebida`, `equipe_recebido` (reserva o aviso à pós-venda pela `equipe_aviso_chave`) e `equipe_falhou` (solta a reserva) |
 | `obra_wifi_confirmar(obra, confirmado)` · `wifi_pergunta_aberta(obra)` · `wifi_local(obra)` | a marca do card *"Rede e senha conferidas com o cliente"*: grava ou tira `confirmado_em` e `confirmado_por` · a pergunta do Wi-Fi está aberta: até a pós-venda conferir, ou até a senha chegar com uma rede que serve (fecha também com o relatório, a instalação passada, a obra cancelada ou 45 dias); é ela que decide se a mensagem do cliente vai para a `wifi-resposta` · *"da casa"* em residencial e rural, *"do local"* no resto (parte 8, noite de 15/12) |
-| `wifi_texto_pergunta(obra)` · `wifi_texto_cliente(obra, nome)` · `wifi_texto_senha(obra, nome)` · `wifi_texto_equipe(obra, tipo, trecho)` · `wifi_linha_equipe(obra)` · `wifi_vespera(obra)` | os textos do Wi-Fi: a pergunta sozinha (a mesma do 📣), a explicação do nome que não serve, o aviso da senha, o aviso à equipe (não serve, sem internet, ligação e, desde a parte 7, `conferir`), a linha da rede na agenda da equipe e o pedaço da véspera. Só service_role (15/12). Desde a parte 8 (noite de 15/12): a pergunta pede a rede e a senha num modelo; o aviso `recebido` à pós-venda (a rede conferida pela marca, se a senha veio, a regra da senha e o que fazer); a linha da equipe diz se a pós-venda conferiu; a véspera pede de novo enquanto a pós-venda não conferiu. A explicação e o aviso da senha ao cliente ficaram sem uso (a `wifi-resposta` v6 não os manda) |
+| `wifi_texto_pergunta(obra)` · `wifi_texto_cliente(obra, nome)` · `wifi_texto_senha(obra, nome)` · `wifi_texto_equipe(obra, tipo, trecho)` · `wifi_linha_equipe(obra)` · `wifi_vespera(obra)` | os textos do Wi-Fi: a pergunta sozinha (a mesma do 📣), a explicação do nome que não serve, o aviso da senha, o aviso à equipe (não serve, sem internet, ligação e, desde a parte 7, `conferir`), a linha da rede na agenda da equipe e o pedaço da véspera. Só service_role (15/12). Desde a parte 8 (noite de 15/12): a pergunta pede a rede e a senha num modelo; o aviso `recebido` à pós-venda (a rede conferida pela marca, se a senha veio, a regra da senha e o que fazer); a linha da equipe diz se a pós-venda conferiu; a véspera pede de novo enquanto a pós-venda não conferiu. A explicação e o aviso da senha ao cliente ficaram sem uso (a `wifi-resposta` v6 não os manda). Desde 16/12, o `recebido` sem rede gravada leva o nome em dúvida (`trecho`) no mesmo aviso, em vez de um segundo aviso `conferir` |
+| `obra_wifi_leitura(obra, mensagem)` · `obra_wifi_rodada(obra)` | um aviso só por rodada do Wi-Fi (16/12): marca a mensagem do cliente mais nova cuja leitura começou (`obra_wifi.leitura_msg`) · a hora da última mensagem do cliente desde a pergunta, a leitura mais nova e o que está para avisar (as reservas dos últimos 15 minutos que ainda não entraram num aviso). Só service_role |
 | `wifi_resposta_tratada(mensagem, motivo, simular)` | a resposta do Wi-Fi já tratada ganha `metodo = 'wifi'` e sai da escada da Isabela (`atendimento_candidatos`). Recusa mensagem da equipe e a nossa. Só service_role (15/12) |
 | `instalador_wifi(slug, token, conectou, motivo, sinal)` | o «Conectou o inversor no Wi-Fi?» da página do instalador, sem login (o token da obra é a senha) (15/12) |
 | `isabela_revisao_dados(de, ate)` · `isabela_revisao_licao_abrir(texto)` | a semana da Isabela para a revisão: as perguntas de verdade, os sinais de problema (com o que a equipe escreveu depois), as lacunas, as ações, as lições, o glossário e a última prova · a conversa de cada lição proposta, para o *sim* em cima dela confirmar só ela. Só service_role (11/12) |
@@ -2710,7 +2758,7 @@ Pedidos novos do mesmo dia (Vitor):
 dia 2 fechamento · dia 5 resumo mensal da IA (desligado desde 02/12) · dia 6 marcos · dia 10 lembrete de
 tarifa · domingo 11h30 limpa órfãos ·
 **a qualquer hora, quando alguém a chama: a Isabela responde no grupo do pós-venda** (`isabela-grupo`, pelo webhook; §4, "Isabela no grupo do pós-venda") ·
-**a qualquer hora, quando o cliente responde com a pergunta do Wi-Fi aberta: a `wifi-resposta` lê a rede, registra se a senha (escondida) veio e avisa a pós-venda** (gatilho `trg_wifi_mensagem`; §4, "A rede Wi-Fi da obra" e "O Wi-Fi com a rede e a senha") ·
+**a qualquer hora, quando o cliente responde com a pergunta do Wi-Fi aberta: a `wifi-resposta` lê a rede, registra se a senha (escondida) veio e avisa a pós-venda, um aviso só, 30 s depois de o cliente parar de escrever** (gatilho `trg_wifi_mensagem`; §4, "A rede Wi-Fi da obra", "O Wi-Fi com a rede e a senha" e "Um aviso só por resposta do Wi-Fi") ·
 **sexta, das 15h às 15h55: a prova fixa da Isabela; sexta às 16h05: a revisão da semana no grupo do pós-venda** (`isabela-prova` e `isabela-revisao`, dia útil; §4, "A Isabela treinável")
 
 Desde 03/12 a conferência das 7h30, as pendências das 8h, o aviso das 10h40 e a régua das 11h
@@ -2837,6 +2885,7 @@ Prefira criar parâmetro a chumbar número no código.
 | `wifi_pergunta_marca` | `o nome da rede e a senha\|Responda só o nome` (desde a noite de 15/12; era `Responda só o nome`) | as frases que abrem a pergunta do Wi-Fi quando a cópia da nossa mensagem volta do grupo (`trg_wifi_mensagem`), separadas por "\|". A nova está no agendamento, na remarcação, na pergunta sozinha e na véspera; a de antes vale para as 8 obras perguntadas às 17h35 e para aba velha. Mudou o texto, mude a marca (15/12) |
 | `wifi_resposta_ativa` · `wifi_aviso_auto_ativo` | **1** (desde 17h35 de 15/12) · **0** (ligada às 17h35 e desligada às 18h47 de 15/12) | a leitura da resposta pela `wifi-resposta` · a explicação do nome que não serve e o aviso da senha, sozinhos no grupo do cliente (exceção à regra 3.5). A `wifi-resposta` v6 (noite de 15/12) não lê mais esta chave: o cliente ganha só um ✅, e quem conversa com ele é a pós-venda |
 | `wifi_aviso_dias_antes` | 3 | a instalação dos próximos N dias com a rede não conferida entra na lista das 8h e na aba Hoje, para a pós-venda ligar |
+| `wifi_rodada_seg` · `wifi_rodada_max_seg` | 30 · 75 (desde 16/12) | o aviso do Wi-Fi à pós-venda espera o cliente parar de escrever: tantos segundos sem mensagem nova dele, no máximo o segundo número desde a leitura. Em 0, avisa logo depois de ler (§4, "Um aviso só por resposta do Wi-Fi") |
 | `isabela_grupo_continua_min` | 10 (desde 11/12) | por quantos minutos depois de falar com a Isabela a pergunta solta da mesma pessoa ainda é para ela (`isabela_grupo_continua`). Em 0, só o nome, o @ e a resposta em cima de uma mensagem dela a chamam |
 
 ⚠️ A `config` tem RLS: a tela só enxerga `agenda_token`, `grupo_fixos`,
@@ -4120,6 +4169,13 @@ número. Os dois estão calibrados: o `perf_ratio` (0,78) e o `economia_por_kwh`
     Corrigido na parte 9 trocando as duas frases, sem mexer na máscara. **Texto nosso com a palavra "senha" passa pela
     `mascarar_credenciais(texto, true)` antes de ir ao ar: nada de ":" logo depois de "senha", nem palavra de 8 letras
     ou mais em seguida.**
+
+68. **Quando cada mensagem dispara uma leitura, avisar a cada leitura repete o aviso.** O cliente responde em mais de
+    uma mensagem (a rede, a senha, um "obrigado"), cada uma chama a `wifi-resposta`, e cada chamada relê a conversa
+    inteira. Em 16/12 a segunda releitura do Juliano (5147) achou o mesmo nome com menos certeza e mandou ao grupo do
+    pós-venda um segundo aviso, desmentindo o primeiro, 3 s depois (§4, "Um aviso só por resposta do Wi-Fi"). O aviso
+    agora é por rodada: espera o cliente parar de escrever, e só a leitura da última mensagem manda. **Aviso que nasce
+    de mensagem de cliente espera ele terminar de escrever, e a releitura não avisa de novo o que já foi avisado.**
 
 ---
 
@@ -5645,6 +5701,12 @@ Conferido no banco em **22/09/2026**.
 
       As 8 receberam às 17h35 a pergunta de antes (só o nome) e não foram perguntadas de novo: a véspera pede a rede e
       a senha enquanto a pós-venda não conferiu.
+
+      **Às 7h00 de 16/12 o Juliano (5147) respondeu:** a rede tem acento e hífen e não serve na Growatt, e os dois
+      textos que vieram depois não têm a palavra "senha" (o sistema não registrou senha). A pós-venda recebeu o aviso,
+      e o segundo aviso, que desmentia o primeiro, levou ao aviso único (§4, "Um aviso só por resposta do Wi-Fi").
+      Falta a pós-venda conversar com ele. A primeira rodada de verdade da v8 é a próxima resposta de cliente:
+      conferir no registro da função (`wifi-resposta rodada`) e no grupo do pós-venda que saiu um aviso só.
 - [ ] **Mensagens mais curtas e o Wi-Fi no agendamento: aprovadas em 15/12, metade no ar** (pedido de 15/12:
       *"a maioria das vezes os clientes acabam nem lendo a mensagem ... mensagens mais diretas e mais simples e
       autodidáticas"*, e perguntar no agendamento pelo Wi-Fi, porque nome com caractere especial faz a obra ser
