@@ -1348,6 +1348,15 @@ acumulado desde a instalação, **quanto do investimento já voltou**
 ANEEL já definiu e mudou). Texto pronto para o grupo, **sem IA**: todo número
 sai do banco. Não grava nada.
 
+**Desde 16/12 a primeira linha traz o número do mês** (a proposta das mensagens curtas, aprovada em 15/12;
+`migrations/2026-12-16_resumo_numero_na_primeira_linha.sql`): *"☀️ Maria, em novembro sua usina gerou 605 kWh:
+R$ 484 de economia"* e, embaixo, *"⚡ 4% a mais que em outubro."* (ou *"Praticamente o mesmo que em outubro."*). Era
+*"☀️ Resumo de novembro — sua usina"*, depois *"Olá, Maria! Aqui vai o resumo do mês:"*, a geração e a economia em
+duas linhas. Os números são os mesmos (com várias usinas, a economia é a soma das linhas; com número do app, "≈"),
+e o resto do resumo não mudou. Empresa sem "chamar de" lê *"Em novembro sua usina gerou..."*. Simulado nos 72
+clientes de novembro antes de gravar: nos 71 com resumo, tudo depois da abertura saiu igual, byte a byte; os 71
+textos somam 42.671 caracteres, contra 46.952. O primeiro com a linha nova é o de dezembro (05/01).
+
 ⚠️ **"Dias sem geração" não afirma causa.** Antes de 06/09 não existe
 `usina_leitura`, então não dá para saber se a usina parou ou só não comunicou
 — o texto diz *"sem registro de geração"* e o previsto. Só diz *"sem
@@ -6035,9 +6044,10 @@ Conferido no banco em **22/09/2026**.
       ordem aprovada (2):
       - ~~a mensagem de etapa curta, com a notícia na primeira linha~~: o banco em 16/12 e o painel depois das 18h
         de 16/12 (§4, "A mensagem de etapa é curta");
-      - ~~os pedidos da conta de 30 e 150 dias e a revisão de 6 meses~~: no ar às 16h10 de 16/12, com *AGENDAR* e
+      - ~~os pedidos da conta de 30 e 150 dias e a revisão de 6 meses~~: no ar às 16h12 de 16/12, com *AGENDAR* e
         *VALOR* no lugar do *1* e do *2* (§4, "Régua: calendário × evento");
-      - o número do mês na primeira linha do resumo;
+      - ~~o número do mês na primeira linha do resumo~~: no ar às 16h19 de 16/12; o primeiro é o de dezembro, em
+        05/01 (§4, "Resumo mensal por cliente");
       - a indicação, que espera a conversa do R$ 300.
 
       Faltam também a (6), guardar o «lido» da Z-API por 2 semanas e testar a enquete num grupo de teste, e a (7),
@@ -6085,10 +6095,10 @@ Conferido no banco em **22/09/2026**.
          banco às 15h55 e o painel depois das 18h (§4, "A mensagem de etapa é curta"). Na mesma publicação vai a
          correção do aviso *"o cliente já recebeu o aviso desta vistoria em ..."* (armadilha 71);
       3. ~~os pedidos da conta de 30 e 150 dias e a revisão de 6 meses, com o pedido na primeira linha (`regua_modelos`),
-         simulados contra as mensagens que esperam na fila~~: no ar às 16h10 (§4, "Régua: calendário × evento");
+         simulados contra as mensagens que esperam na fila~~: no ar às 16h12 (§4, "Régua: calendário × evento");
       4. ~~o relatório da instalação, de 11 mensagens para 5 (`foto-obra`)~~: **no ar às 08h13** (`foto-obra` v20; §4);
-      5. o número do mês na primeira linha do resumo do mês (o próximo sai em 05/01), conferido nos 73 textos de
-         novembro;
+      5. ~~o número do mês na primeira linha do resumo do mês (o próximo sai em 05/01), conferido nos 73 textos de
+         novembro~~: no ar às 16h19, conferido nos 72 clientes de novembro (§4, "Resumo mensal por cliente");
       6. o «lido» da Z-API guardado por 2 semanas. Para testar a enquete, falta um grupo de teste com a Isabela;
       7. o aviso de espaço do Storage na conferência das 7h30 e o login dizendo "sistema fora do ar" quando o erro não
          é a senha (armadilha 50);
