@@ -419,8 +419,8 @@ explicação automática ao cliente e o aviso da senha, descritos abaixo, parara
   local, se pediu para a gente ligar e se a mensagem traz outro assunto. Desde a v4 (parte 7) ela lê a conversa
   desde a pergunta, uma mensagem por linha, com quem escreveu (a nossa mensagem, a equipe, o cliente) e o texto
   entre « e » (`wifi_contexto` → `conversa`), mas o nome só vale se estiver numa mensagem de texto do cliente: o
-  que só nós escrevemos (o *"ex.: Lima24"* da explicação) não conta. Até a v3 iam só as linhas do cliente, e a
-  resposta "Mario" foi lida como o cabeçalho da mensagem.
+  que só nós escrevemos (o exemplo de nome que a explicação sugere) não conta. Até a v3 iam só as linhas do cliente, e
+  a resposta do 5172, um nome de pessoa, foi lida como o cabeçalho da mensagem.
 - **A conferência é pela marca do inversor**, lida da descrição do card (`inversor_marcas`), numa regra só
   (`wifi_conferir`; o card pergunta a ela enquanto se digita). Em toda marca, o nome não serve com acento, ç,
   emoji ou símbolo, com mais de 32 bytes, ou se parece a rede de 5 GHz (as seis marcas que instalamos só conectam
@@ -442,7 +442,7 @@ explicação automática ao cliente e o aviso da senha, descritos abaixo, parara
   - **"não tem internet" e "me liga" (o *1*):** só a equipe;
   - **em dúvida** (desde a v4, parte 7): um nome escrito pelo cliente, com confiança de 4 a 6, vai só para a
     equipe, uma vez por nome (`obra_wifi_evento` `conferir`): *"📶 Wi-Fi para conferir: ... O cliente respondeu
-    «Antonio 206», e não tenho certeza de que é o nome da rede. Se for, escreva no card (📶 Rede Wi-Fi do local): o
+    «…», e não tenho certeza de que é o nome da rede. Se for, escreva no card (📶 Rede Wi-Fi do local): o
     card diz na hora se serve para o inversor. Se não for, pergunte de novo pelo 📣."* Nada vai ao cliente. Fica em
     dúvida: só o nome da operadora ("Vivo"); dois textos seguidos sem dizer qual é a rede, porque o outro pode ser
     a senha mandada sem a palavra "senha"; um nome que pode responder a outra pergunta da equipe. Até a v3, abaixo
@@ -484,15 +484,15 @@ explicação automática ao cliente e o aviso da senha, descritos abaixo, parara
   texto é o do 📣, montado na `wifi_texto_pergunta`, com a reserva contra repetição e a conferência de entrega,
   uma mensagem a cada 4 s. As 8 cópias voltaram dos grupos em até 11 s, e as 8 perguntas abriram.
 - **As primeiras respostas** (17h40 a 17h50 de 15/12; todas Growatt):
-  - 4944: *"Lima5G"* e, depois da explicação, *"Sim...tem Lima2.4"*. As duas foram lidas, conferidas e explicadas em
-    10 s (a rede de 5 GHz; o ponto no nome), e o cliente respondeu *"vou resolver e te mando"*;
-  - 5172: *"Mario"*, *"Ok."* e *"Este é o nome do Wi-Fi"*. A v3 leu "Mario" como o cabeçalho da mensagem e não fez
-    nada. Reprocessada pela v5 às 18h13, gravou a rede e mandou o aviso da senha em cima do "Mario"; a cópia voltou
-    do grupo em 11 s;
-  - 5160: *"Vivo"* e, 33 s depois, *"Antonio 206"*. A v3 leu com confiança 5 e ninguém foi avisado. Reprocessada
-    pela v5 às 18h13, foi para a equipe conferir (o grupo do pós-venda e o vendedor), sem mensagem à cliente. Com a
-    v4, "Antonio 206" saía com confiança 7 e a explicação do espaço iria para a cliente; a v5 deixa em dúvida dois
-    textos seguidos, porque um pode ser a senha.
+  - 4944: o nome de uma rede de 5 GHz e, depois da explicação, o da rede de 2,4 GHz, com um ponto no nome. As duas
+    foram lidas, conferidas e explicadas em 10 s, e o cliente respondeu *"vou resolver e te mando"*;
+  - 5172: um nome de pessoa, *"Ok."* e *"Este é o nome do Wi-Fi"*. A v3 leu o nome como o cabeçalho da mensagem e
+    não fez nada. Reprocessada pela v5 às 18h13, gravou a rede e mandou o aviso da senha em cima da primeira
+    mensagem; a cópia voltou do grupo em 11 s;
+  - 5160: *"Vivo"* (a operadora) e, 33 s depois, um nome com espaço e número. A v3 leu com confiança 5 e ninguém foi
+    avisado. Reprocessada pela v5 às 18h13, foi para a equipe conferir (o grupo do pós-venda e o vendedor), sem
+    mensagem à cliente. Com a v4, o segundo texto saía com confiança 7 e a explicação do espaço iria para a cliente;
+    a v5 deixa em dúvida dois textos seguidos, porque um pode ser a senha.
 
 **Testado:** a `wifi-resposta` no Node, com o banco, a IA e a Z-API de mentira (33 conferências da leitura e 25
 do envio da pergunta; a v1 passa em 18 das 33), e o modo de teste dela em produção, com a IA de verdade (8 leituras
@@ -876,8 +876,11 @@ em cima de uma enquete. É o mesmo envio (`send-text` com `messageId`) que o web
 de exemplo, às 21h32 e 21h34, o aviso à pós-venda (sem a menção, para não chamar a Lívia à noite) e o lembrete do brinde
 com a enquete dele.
 
-**Não testado:** uma enquete e um voto de verdade num grupo de cliente (o próximo convite automático ou o próximo clique no
-botão) e a enquete no celular do cliente.
+**Provado de verdade em 17/12**, com o Humberto Keller (4970): a pesquisa saiu às 10h00, a nota 10 veio às 10h24, e o
+pedido com a enquete de 3 opções saiu às 10h28, pela fila (a cópia voltou do grupo no mesmo minuto). Às 10h45 veio o voto
+*"⭐ Já avaliei · quero o copo térmico"*: o banco gravou o brinde, o voucher e a avaliação dita pelo cliente
+(`avaliou_origem = 'enquete'`), a confirmação saiu no grupo 22 s depois, e a pós-venda foi avisada às 10h46. A enquete
+apareceu no celular do cliente e aceitou o voto. Falta a equipe conferir a avaliação no Google antes de entregar.
 
 ### Obra cancelada: sai de tudo, não se apaga
 Cliente que desistiu **se cancela, não se exclui** (23/10, BARBARA EDEN BINE 4756 —
@@ -4816,7 +4819,7 @@ Conferido no banco em **22/09/2026**.
       **23 sem valor**, 22 sem os dois — **59 com pelo menos um furo**.
       Toda obra tem ficha financeira criada; o que falta é preencher.
       Somam-se a isso **13 obras** cujas parcelas não fecham com o preço
-      (diferença acima de R$ 1,00).
+      (diferença acima de R$ 1,00). Em 17/12 eram **28 fichas**, o ponto novo (🆕) da conferência das 7h30.
 
       ⚠️ **Metade do buraco do km não era desleixo: era a trava** (armadilha
       24). Obra de Araçatuba tem distância zero, e o zero era recusado como se
@@ -4837,8 +4840,10 @@ Conferido no banco em **22/09/2026**.
       Pastor Reginaldo, Birigui 20. O 4985, de Birigui, estava com 1 km e foi para 20. O 4631
       ganhou a cidade (já tinha 20 km). Outras 9 sem cidade seguem com 0 km, e o endereço delas
       não diz a cidade (8 manutenções e a Zuleica, 4618).
-- [ ] 4 cards incompletos: 4420, 4483, 4563, 4808 (a 4349, do Fernando, foi
-      fechada em 26/09: vendedor Vitor, network, 0 km)
+- [ ] 3 cards incompletos: 4420, 4483 e 4563, os três sem o vendedor e, por isso, sem o km (são de Araçatuba: 0 km).
+      A 4808 já não aparece em 17/12, e a 4349, do Fernando, foi fechada em 26/09 (vendedor Vitor, network, 0 km).
+      Às 7h33 de 17/12 o Vitor perguntou à Isabela quais eram, e ela não soube: a conferência das 7h30 manda ao grupo
+      só o total de cada ponto, e nenhuma ferramenta dela lê o detalhe (lacuna registrada; US$ 0,10, com o modelo forte).
 - [x] ~~Confirmar se as parcelas de ~30% são entrada de financiamento~~ **Desconsiderar** (Vitor,
       10/12: "pode desconsiderar").
 - [x] **EDVALDO MARCIO GONCALVES (4657): a 3ª e a 4ª parcela vencem no mesmo
@@ -6165,7 +6170,7 @@ Conferido no banco em **22/09/2026**.
       (§4, "Quem recebe o quê"). Numa falha de rede, o erro do `fetch` trazia a URL com o id da instância e o
       token: ia para o `net._http_response` (as chamadas pelo cron) ou, no `notificar-grupo`, para a resposta
       que volta para a tela. Falta ver uma falha de rede de verdade passar limpa.
-- [ ] **A rodada das 10h20 de 16/12, depois da correção da queda** (15/12, armadilha 65). Conferir que não
+- [x] **A rodada das 10h20 de 16/12, depois da correção da queda** (15/12, armadilha 65). Conferir que não
       sai aviso de geração baixa para usina que voltou da falta de internet (`regua_contatos`, modelo
       `geracao_baixa`, criado em 16/12). Quando voltarem, as que estavam sem internet em 15/12 são o teste:
       JACIR (4143), SANDRA (4739), Patrick (4872), JORGE NAKAZA (4846, desde 14/12) e LUCINEI (4201).
@@ -6175,6 +6180,9 @@ Conferido no banco em **22/09/2026**.
       *"Faltam 3 itens obrigatórios"*; antes era *"Faltam 1 item"* e *"3 items"*. Nas duas funções, o que foi
       enviado é igual ao repositório, e o token errado leva 403. A cobrança das fotos não tem modo simulado: a
       primeira de verdade é a das 8h de 16/12.
+      **Conferido em 17/12:** nenhum aviso de geração baixa foi escrito em 16/12 nem em 17/12 (a rodada das 10h20 de
+      17/12 pulou 9). O JORGE NAKAZA (4846) voltou às 9h45 de 17/12 e não ganhou aviso; JACIR, SANDRA, Patrick e
+      LUCINEI seguem sem internet. A cobrança das fotos das 8h de 17/12 mandou 1 aviso.
 - [ ] **A data de instalação leva à Execução: ver a primeira semana** (no ar às 12h58 de 15/12, #99; §4, "A data de
       instalação leva a obra para a Execução"). Conferir:
       - pelas cópias que voltam dos grupos (`mensagens_recebidas`, `Sistema/Polaris`, *"sua obra entrou na etapa
@@ -6194,7 +6202,7 @@ Conferido no banco em **22/09/2026**.
 
       A 4950 instala em 17/12, e a véspera dela, às 9h de 16/12, é a primeira com o Wi-Fi. Até as 18h15 de 15/12,
       três das 8 responderam (§4): a 4944 vai criar a rede nova, a 5172 está com a rede conferida e a 5160 espera a
-      equipe conferir «Antonio 206» (o aviso foi ao grupo do pós-venda às 18h13). A primeira leitura em dúvida de
+      equipe conferir o nome mandado (o aviso foi ao grupo do pós-venda às 18h13). A primeira leitura em dúvida de
       verdade pela v5 (sem reprocessar) ainda não aconteceu: conferir se a confiança de 4 a 6 vai para a equipe e se
       a de 7 para cima continua saindo sozinha.
 
@@ -6209,7 +6217,7 @@ Conferido no banco em **22/09/2026**.
         conversar com o cliente;
       - a 5172 tem a rede que serve, e falta a senha;
       - a 4944 tem a rede de 5 GHz, e o cliente ia criar outra;
-      - a 5160 espera alguém conferir «Antonio 206»;
+      - a 5160 espera alguém conferir o nome que mandou;
       - a 4950, a 5044, a 5147 e a 5146 não responderam.
 
       As 8 receberam às 17h35 a pergunta de antes (só o nome) e não foram perguntadas de novo: a véspera pede a rede e
@@ -6238,6 +6246,18 @@ Conferido no banco em **22/09/2026**.
       - nenhuma mensagem foi escondida por engano: as quatro senhas soltas tinham o pedido da equipe ou o "Senha" logo
         antes;
       - ninguém marcou a conferência no card (`confirmado_em`) até então.
+
+      **Conferido às 11h de 17/12:**
+      - das 10 obras com Wi-Fi, 4 mandaram a senha, 1 tem a conferência da pós-venda marcada no card e 1 tem a resposta
+        do instalador;
+      - a resposta do instalador é a da 5049 (Celia), instalada em 15/12 sem a pergunta: *Não conectou* (16/12, 07h35),
+        com o motivo escrito à mão, um problema no app da Growatt. A cliente escreveu às 08h43 de 17/12, e às 11h a
+        escada avisou que ninguém tinha respondido;
+      - a 5160 instala hoje (17/12) sem a rede e a senha conferidas, e a lista das 8h a pôs em primeiro (*"não mandou a
+        rede nem a senha"*). O instalador ainda não respondeu o «Conectou?»;
+      - a 4944 instala amanhã (18/12) com uma rede que não serve na Growatt (tem um ponto) e sem a senha. A véspera saiu
+        às 9h, curta, e reabriu a pergunta;
+      - a 4950 passou para 08/01 a 13/01/2027.
 - [ ] **Mensagens mais curtas e o Wi-Fi no agendamento: aprovadas em 15/12, metade no ar** (pedido de 15/12:
       *"a maioria das vezes os clientes acabam nem lendo a mensagem ... mensagens mais diretas e mais simples e
       autodidáticas"*, e perguntar no agendamento pelo Wi-Fi, porque nome com caractere especial faz a obra ser
@@ -6335,6 +6355,15 @@ Conferido no banco em **22/09/2026**.
       - no primeiro voto, em `enquete_voto`, o `efeito`, a `confirmado_em` (a confirmação em cima da enquete, que já
         funcionou no teste do grupo do pós-venda) e a `avisado_em` (o aviso no grupo do pós-venda);
       - que a equipe conferiu no Google antes de entregar o brinde.
+
+      **A primeira de verdade, 17/12:** a do Humberto Keller (4970), pelo convite automático depois da nota 10. A
+      `enquete` tem o id da Z-API e a cópia (10h28), a fila respondeu `enviados: 1` sem `sem_enquete`, e o voto de 10h45
+      tem o `efeito` (brinde, voucher e `avaliou_origem = 'enquete'`), a confirmação e o aviso (§4). Falta só a equipe
+      conferir no Google antes de entregar o copo.
+- [ ] **A mensagem de etapa curta: ver a primeira de verdade** (no ar às 18h06 de 16/12, #112; §4, "A mensagem de etapa
+      é curta"). Até as 11h de 17/12 nenhuma obra tinha mudado de etapa desde a publicação, e nada tinha saído pelo painel
+      (`envios_grupo` vazio): a primeira ainda não aconteceu, e nenhuma aba velha mandou o texto de antes. Conferir a
+      cópia (`Sistema/Polaris`) da próxima: a notícia na primeira linha, com o primeiro nome.
 - [ ] **O «lido» da Z-API: analisar e desligar em 30/12** (ligado às 16h27 de 16/12; §4, "O aviso de «lido» da Z-API").
       A gravação para sozinha às 16h27 de 30/12, mas o webhook de status continua apontado para a `zapi-status` até
       alguém chamar `{acao: 'desligar'}`. Em grupo vem «lido», um por pessoa, com o LID de quem leu (16/12). Na análise:
@@ -6352,6 +6381,16 @@ Conferido no banco em **22/09/2026**.
       - que a régua das 17h fica quieta com tudo certo, e que o aviso das obras sem usina não sai de novo enquanto a
         lista não mudar.
 
+      **A primeira manhã, 17/12:**
+      - a lista das 8h saiu às 08h00 com 15 linhas e 908 caracteres, todos os nomes, sem "e mais" e com menção: 2
+        instalações sem o Wi-Fi conferido, 4 usinas sem internet (com quantos avisos cada uma teve) e uma linha com o
+        que vem na segunda (5 sem dado, 2 instáveis, 21 sem Google, 9 brindes, 13 sem pesquisa, 6 sem aniversário);
+      - a conferência das 7h30 saiu sem menção e com o 🆕 em cima (28 fichas com parcelas que não fecham). O espaço
+        está longe do alerta: 2,21 GB de arquivos (de 100) e 0,22 GB de banco (de 8);
+      - o aviso das obras sem usina não saiu (a lista de 4 não mudou), e a régua das 11h saiu sem menção (5 às 17h);
+      - os primeiros avisos de cliente esperando no formato novo saíram às 09h15 (dois), 10h00 e 11h00, de 6 a 7 linhas,
+        com menção. Um deles é de quem escreve no privado da Isabela desde 10/12 sem resposta.
+
       Ficaram para depois:
       - o aviso do Wi-Fi tem 8 linhas, e a última, o que fazer, se repete em todos;
       - os avisos do resumo do mês (*"Resumo do mês enviado"*, com o nome cortado) e da autoleitura (*"(hoje e o dia)"*,
@@ -6367,6 +6406,31 @@ Conferido no banco em **22/09/2026**.
 
       Os 14 pedidos das 10h45 de 16/12 saíram ainda no texto longo. A conferência de quem avaliou continua sendo à mão:
       o Google não avisa o sistema.
+
+- [ ] **Aviso aos clientes sobre a conta de 2027 (Fio B de 75% e ECR): esperando o Vitor** (17/12). O Vitor trouxe um
+      plano de disparo, com uma página para o cliente e um manual interno (artifacts privados), e pediu análise antes de
+      mandar. Nada foi mandado. O que se confirmou na web:
+      - o ECR é da Lei 15.269/2025 (art. 7º, que muda o art. 13 da Lei 10.438) e entra na conta pela REN 1.176/2026;
+      - o fator da GD em 2027 é 52,9%, aprovado com o orçamento da CDE em 16/12, e é revisto a cada 3 meses;
+      - a GD I fica fora em distribuidora com mercado de 700 GWh/ano ou mais;
+      - de janeiro a junho, a distribuidora pode só diminuir o desconto, com uma mensagem na conta;
+      - o crédito guardado não paga o encargo.
+
+      Pela tarifa da CPFL, cada kWh compensado perde R$ 0,20 (R$ 0,03 do degrau do Fio B e R$ 0,17 do ECR), e a economia
+      cai de 15% a 21%. Para quem zera a conta, ela sobe de 40% a 70%, e não os 20 a 30% do texto.
+
+      O que a análise recomendou:
+      - corrigir os números e as frases do texto e da página;
+      - publicar a página no site da Polaris;
+      - mandar às 90 obras GD II da trilha padrão em 06 e 07/01, às 9h30, metade em cada dia;
+      - falar à parte com ATA, Júnior, Tays, Fatima e Bruno, e deixar fora as 22 obras em andamento.
+
+      ⚠️ **`economia_por_kwh` por período, até 02/02:** com as regras de 2027, o valor cai de R$ 0,80 para uns R$ 0,66.
+      Um valor só para todos os meses encolheria o acumulado de todos de uma vez, ou deixaria o resumo de janeiro (05/02)
+      com uns 20% a mais de economia.
+
+      ⚠️ **Tarifa Hora Certa (11/12):** projeto novo de GD que entrar a partir de uns 05/04/2027 vai direto para a tarifa
+      por horário, sem tarifa plana (90 dias depois de a resolução sair no Diário Oficial).
 
 Próximos módulos: garantia e nota fiscal · tela de indicação com o funil novo ·
 comercial (o mapa do Ploomes está a caminho; ver acima).
