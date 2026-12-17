@@ -6529,8 +6529,16 @@ Conferido no banco em **22/09/2026**.
       ⚠️ **No celular dele, as animações não apareceram.** A causa mais provável é o ajuste de reduzir movimento do celular
       (no iPhone, Reduzir Movimento; no Android, Remover animações): com ele ligado, a página desligava todas as animações.
       Agora ela continua animando sem deslocar nada: os blocos aparecem, os números contam, o gráfico se desenha e o banco
-      passa do dia para a noite. O sol não sobe e as palavras não deslizam. Não está confirmado que era esse ajuste: falta
-      o Vitor abrir a página de novo no celular.
+      passa do dia para a noite. O sol não sobe e as palavras não deslizam. **Confirmado às 14h20:** no iPhone do Vitor as
+      animações apareceram. Como a mudança só vale para celular com o movimento reduzido, o iPhone dele está com esse ajuste
+      ligado, e é a versão mais suave que ele vê. Com o ajuste desligado, aparece a versão completa, com o sol subindo.
+
+      No grupo do pós-venda, para o Vitor encaminhar à equipe comercial testar, cada envio com um aviso de teste na frente:
+      - às 14h19, o link da página;
+      - às 14h21, a versão curta da mensagem completa, sem o nome (*"Olá! Um aviso antes de a mudança chegar na sua
+        conta."*). Ao cliente, ela vai com o nome.
+
+      As duas cópias voltaram do grupo iguais ao texto.
 
       O site serviu a página igual à `main` às 14h14, com a sintaxe validada no arquivo publicado. O teste do Chromium contra
       o site passou nos dois modos:
