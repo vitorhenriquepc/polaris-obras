@@ -6544,7 +6544,7 @@ Conferido no banco em **22/09/2026**.
       mais pro final falando para o cliente click para ver"*). Ficou logo antes do *"Qualquer dúvida"*, como convite, com o
       link na linha de baixo: *"👉 Clique no link e veja quanto muda na sua conta. É só ter a última conta de luz em mãos:"*.
       O resto do texto não mudou. A versão nova foi ao grupo do pós-venda às 14h22, com o aviso de teste na frente, e voltou
-      igual ao texto.
+      igual ao texto. Às 14h25 foi também com o nome (*"Olá, Vitor!"*), como o cliente recebe, e voltou igual.
 
       O site serviu a página igual à `main` às 14h14, com a sintaxe validada no arquivo publicado. O teste do Chromium contra
       o site passou nos dois modos:
