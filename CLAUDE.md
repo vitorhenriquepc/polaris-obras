@@ -6546,7 +6546,7 @@ Conferido no banco em **22/09/2026**.
       O resto do texto não mudou. A versão nova foi ao grupo do pós-venda às 14h22, com o aviso de teste na frente, e voltou
       igual ao texto. Às 14h25 foi também com o nome (*"Olá, Vitor!"*), como o cliente recebe, e voltou igual.
 
-      **O texto e a página foram aprovados às 14h30 de 17/12** (Vitor: *"Deixe o nome grifado e pode aprovar o texto e o site
+      **O texto e a página foram aprovados por volta das 14h26 de 17/12** (Vitor: *"Deixe o nome grifado e pode aprovar o texto e o site
       para disparar a mensagem depois"*). O nome vai em negrito; a empresa sem "chamar de" lê só *"Olá!"*. É este, com `{ola}`
       = `Olá, *Maria*!` ou `Olá!` (a regra está em `texto(nome)`, no rascunho da sessão, fora do repositório):
 
@@ -6573,7 +6573,7 @@ Conferido no banco em **22/09/2026**.
       *Equipe Polaris Energia Solar* ☀️
       ```
 
-      **As recomendações do disparo foram aprovadas às 14h40 de 17/12** (Vitor: *"pode seguir com as recomendações"*):
+      **As recomendações do disparo foram aprovadas por volta das 14h30 de 17/12** (Vitor: *"pode seguir com as recomendações"*):
       - **fora do aviso:** a Fatima (3067) e o Bruno (3655), porque não se sabe quando os sistemas foram ligados; o Renato
         Watanabe (4582) e o João Rillo (4220), que saíram das mensagens; e o Júnior, por decisão do Vitor;
       - **o horário:** metade na segunda 04/01 e metade na quarta 06/01, às 9h30, uma mensagem a cada 10 s (05/01 é o dia do
@@ -6583,21 +6583,105 @@ Conferido no banco em **22/09/2026**.
         (`migrations/2026-12-17_regua_indicacao_segura_semana_do_aviso.sql`). Foram 10, e não os 6 que eu tinha contado:
         entram os de 01/01 e 02/01, que a régua mandaria na segunda. Destes, 7 sairiam e 3 têm o bloqueio de marketing. A
         fila de 11/01 fica com 12, abaixo das 15 por dia;
-      - **o manual da equipe** (https://claude.ai/artifact/GQj99HzxWxkRVWTsT6JBze, do Vitor) foi atualizado às 14h50.
+      - **o manual da equipe** (https://claude.ai/artifact/GQj99HzxWxkRVWTsT6JBze, do Vitor) foi atualizado às 14h39.
         Antes dizia que a conta sobe 20% a 30% e mandava multiplicar o kWh *injetado* por R$ 0,17. Agora diz R$ 0,20 por kWh
         que volta da rede em crédito (R$ 0,17 do ECR e R$ 0,03 do Fio B), como a página. Também ganhou o aviso de janeiro
         com o texto aprovado, a tabela por perfil em R$ 40/80/120/160 e as respostas novas (usina ainda não ligada, como
         calcular). O "51% para 37%" saiu, no lugar de *"de cada R$ 100, ficam uns R$ 80 a R$ 85"*;
-      - **os três textos diferentes**, no modelo aprovado, foram ao grupo do pós-venda às 14h34 para o Vitor aprovar,
-        depois de um aviso de teste. As cópias voltaram iguais e ficam em `grupo_posvenda_mensagens`:
+      - **os três textos diferentes**, no modelo aprovado, foram ao grupo do pós-venda às 14h34, depois de um aviso de
+        teste, e o Vitor os aprovou às 14h41 (*"pode aprovar os três textos"*). As cópias voltaram iguais e ficam em
+        `grupo_posvenda_mensagens`:
         - Tays: o crédito do rancho vai para o açougue, então pede as duas contas e não manda à calculadora;
         - ATA (o Renato): só o sistema de julho/2026 muda; o de 2021 da academia e o da casa ficam na regra antiga, até
           2045. Pede a conta da academia;
         - obras em andamento: a usina ainda vai ser ligada.
 
+      Os três, com `{ola}` como no texto padrão:
+
+      Tays:
+
+      ```text
+      ⚡ *A conta de luz de vocês muda a partir de janeiro*
+
+      {ola} Um aviso antes de a mudança chegar nas contas do açougue e do rancho.
+
+      Desde 1º de janeiro, valem duas mudanças da lei:
+      1️⃣ o *Fio B*, a taxa de uso da rede, passou de 60% para *75%*;
+      2️⃣ entrou um encargo novo, o *ECR*, que diminui o crédito da energia que volta da rede.
+
+      🔁 No caso de vocês, pesa mais na energia do rancho que vai em crédito para o açougue, porque ela passa toda pela rede.
+
+      📅 A conta lida em janeiro já vem mais alta, e a de fevereiro, com o mês inteiro na regra nova.
+
+      ⚠️ Não é decisão da CPFL nem da Polaris. Vale para quem tem energia solar instalada de 2023 para cá.
+
+      ✅ O que mais ajuda, sem custo: *usar a energia no horário do sol*. Ela vale quase o dobro da que vai para a rede.
+
+      👉 Com o crédito do rancho, a calculadora da página não pega o caso de vocês. *Mande aqui a última conta do açougue e a do rancho* que a gente calcula com vocês quanto muda.
+
+      📖 Explicamos as mudanças aqui: https://obras.polarisenergiasolar.com/conta-2027.html
+
+      Qualquer dúvida, é só responder aqui.
+
+      *Equipe Polaris Energia Solar* ☀️
+      ```
+
+      ATA:
+
+      ```text
+      ⚡ *A conta de luz da academia muda a partir de janeiro*
+
+      {ola} Um aviso antes de a mudança chegar na conta.
+
+      Desde 1º de janeiro, valem duas mudanças da lei:
+      1️⃣ o *Fio B*, a taxa de uso da rede, passou de 60% para *75%*;
+      2️⃣ entrou um encargo novo, o *ECR*, que diminui o crédito da energia que volta da rede.
+
+      🏋️ No seu caso, muda só a parte do sistema que instalamos em julho de 2026. O sistema de 2021 da academia e o da sua casa continuam na regra antiga, garantida até 2045.
+
+      📅 A conta lida em janeiro já vem mais alta, e a de fevereiro, com o mês inteiro na regra nova.
+
+      ⚠️ Não é decisão da CPFL nem da Polaris.
+
+      ✅ O que mais ajuda, sem custo: *usar a energia no horário do sol*. Ela vale quase o dobro da que vai para a rede.
+
+      👉 Com sistemas em regras diferentes, a calculadora da página não pega o seu caso. *Mande aqui a última conta da academia* que a gente calcula com você quanto muda.
+
+      📖 Explicamos as mudanças aqui: https://obras.polarisenergiasolar.com/conta-2027.html
+
+      Qualquer dúvida, é só responder aqui.
+
+      *Equipe Polaris Energia Solar* ☀️
+      ```
+
+      Obras em andamento:
+
+      ```text
+      ⚡ *A energia solar muda a partir de janeiro*
+
+      {ola} Um aviso sobre a sua usina, que ainda vai ser ligada.
+
+      Desde 1º de janeiro, valem duas mudanças da lei:
+      1️⃣ o *Fio B*, a taxa de uso da rede, passou de 60% para *75%*;
+      2️⃣ entrou um encargo novo, o *ECR*, que diminui o crédito da energia que volta da rede.
+
+      🔌 Elas valem também para o seu sistema, desde o primeiro dia ligado. A economia continua, só que menor na energia que passa pela rede.
+
+      ⚠️ Não é decisão da CPFL nem da Polaris. Vale para todo sistema de energia solar pedido de 2023 para cá.
+
+      ✅ O que mais ajuda, sem custo: *usar a energia no horário do sol*. Ela vale quase o dobro da que vai para a rede.
+
+      👉 *Clique no link e entenda o que muda:*
+      https://obras.polarisenergiasolar.com/conta-2027.html
+
+      Qualquer dúvida, é só responder aqui.
+
+      *Equipe Polaris Energia Solar* ☀️
+      ```
+
       **Falta:**
-      - o ok do Vitor nos três textos;
-      - saber se as propostas das obras em andamento já contavam com o ECR;
+      - saber se as propostas das obras em andamento já contavam com o ECR. Se não contavam, a recomendação é pôr no
+        texto delas uma linha dizendo que a economia vai ficar um pouco abaixo da proposta;
       - montar o envio (uma tabela com o texto de cada grupo e uma função que só simula até o "pode disparar");
       - a simulação de 30/12, com a lista e os textos, e o "pode disparar" do Vitor;
       - na manhã de 04/01, conferir se saiu liminar contra o ECR.
