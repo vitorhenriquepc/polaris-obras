@@ -6540,6 +6540,12 @@ Conferido no banco em **22/09/2026**.
 
       As duas cópias voltaram do grupo iguais ao texto.
 
+      **Às 14h22 a calculadora foi para o fim da mensagem** (Vitor: *"essa parte da mensagem da calculadora deveria estar
+      mais pro final falando para o cliente click para ver"*). Ficou logo antes do *"Qualquer dúvida"*, como convite, com o
+      link na linha de baixo: *"👉 Clique no link e veja quanto muda na sua conta. É só ter a última conta de luz em mãos:"*.
+      O resto do texto não mudou. A versão nova foi ao grupo do pós-venda às 14h22, com o aviso de teste na frente, e voltou
+      igual ao texto.
+
       O site serviu a página igual à `main` às 14h14, com a sintaxe validada no arquivo publicado. O teste do Chromium contra
       o site passou nos dois modos:
       - as fontes carregam, e nada passa da largura, nem os rótulos dos desenhos;
