@@ -6573,18 +6573,34 @@ Conferido no banco em **22/09/2026**.
       *Equipe Polaris Energia Solar* ☀️
       ```
 
-      **Falta, antes do disparo** (levado ao Vitor às 14h30, com a recomendação de cada um):
-      - a lista final, na simulação de 30/12. A recomendação é deixar de fora a Fatima (3067) e o Bruno (3655), porque não se
-        sabe quando os sistemas deles foram ligados, e o Renato Watanabe (4582) e o João Rillo (4220), que saíram das
-        mensagens. O Júnior já está fora, por decisão do Vitor;
-      - os textos da Tays, da ATA e das obras em andamento, refeitos no modelo aprovado. Para as obras em andamento, falta
-        saber se as propostas já contavam com o ECR;
-      - o horário. A proposta é mandar metade na segunda 04/01 e metade na quarta 06/01, às 9h30, uma mensagem a cada 10 s,
-        porque 05/01 é o dia do resumo do mês;
-      - a régua da semana: a proposta é segurar até 11/01 os 6 pedidos de indicação que cairiam em 06 e 07/01 (4 de 45 dias
-        e 2 de 90). Os 6 pedidos da foto da conta seguem;
-      - o manual interno da equipe, que ainda tem os números antigos;
-      - o "pode disparar" do Vitor, depois da simulação. Na manhã do disparo, conferir se saiu liminar contra o ECR.
+      **As recomendações do disparo foram aprovadas às 14h40 de 17/12** (Vitor: *"pode seguir com as recomendações"*):
+      - **fora do aviso:** a Fatima (3067) e o Bruno (3655), porque não se sabe quando os sistemas foram ligados; o Renato
+        Watanabe (4582) e o João Rillo (4220), que saíram das mensagens; e o Júnior, por decisão do Vitor;
+      - **o horário:** metade na segunda 04/01 e metade na quarta 06/01, às 9h30, uma mensagem a cada 10 s (05/01 é o dia do
+        resumo do mês). Quem tem mensagem da régua no dia vai na outra metade: a régua de 04/01 tem 9 pedidos da foto da conta,
+        os de 01/01 (feriado) a 03/01 somados aos do dia;
+      - **a régua da semana:** os pedidos de indicação que sairiam de 04/01 a 08/01 ficaram para 11/01
+        (`migrations/2026-12-17_regua_indicacao_segura_semana_do_aviso.sql`). Foram 10, e não os 6 que eu tinha contado:
+        entram os de 01/01 e 02/01, que a régua mandaria na segunda. Destes, 7 sairiam e 3 têm o bloqueio de marketing. A
+        fila de 11/01 fica com 12, abaixo das 15 por dia;
+      - **o manual da equipe** (https://claude.ai/artifact/GQj99HzxWxkRVWTsT6JBze, do Vitor) foi atualizado às 14h50.
+        Antes dizia que a conta sobe 20% a 30% e mandava multiplicar o kWh *injetado* por R$ 0,17. Agora diz R$ 0,20 por kWh
+        que volta da rede em crédito (R$ 0,17 do ECR e R$ 0,03 do Fio B), como a página. Também ganhou o aviso de janeiro
+        com o texto aprovado, a tabela por perfil em R$ 40/80/120/160 e as respostas novas (usina ainda não ligada, como
+        calcular). O "51% para 37%" saiu, no lugar de *"de cada R$ 100, ficam uns R$ 80 a R$ 85"*;
+      - **os três textos diferentes**, no modelo aprovado, foram ao grupo do pós-venda às 14h34 para o Vitor aprovar,
+        depois de um aviso de teste. As cópias voltaram iguais e ficam em `grupo_posvenda_mensagens`:
+        - Tays: o crédito do rancho vai para o açougue, então pede as duas contas e não manda à calculadora;
+        - ATA (o Renato): só o sistema de julho/2026 muda; o de 2021 da academia e o da casa ficam na regra antiga, até
+          2045. Pede a conta da academia;
+        - obras em andamento: a usina ainda vai ser ligada.
+
+      **Falta:**
+      - o ok do Vitor nos três textos;
+      - saber se as propostas das obras em andamento já contavam com o ECR;
+      - montar o envio (uma tabela com o texto de cada grupo e uma função que só simula até o "pode disparar");
+      - a simulação de 30/12, com a lista e os textos, e o "pode disparar" do Vitor;
+      - na manhã de 04/01, conferir se saiu liminar contra o ECR.
 
       O site serviu a página igual à `main` às 14h14, com a sintaxe validada no arquivo publicado. O teste do Chromium contra
       o site passou nos dois modos:
