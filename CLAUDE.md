@@ -6491,7 +6491,8 @@ Conferido no banco em **22/09/2026**.
 
       Está escrito para 04/01 (*"Desde 1º de janeiro, valem duas mudanças"*). A página já dizia o mesmo, frase por frase, e não
       mudou. Os textos da Tays, da ATA, das obras em andamento e das empresas sem nome passam para o modelo novo depois que o
-      Vitor aprovar este.
+      Vitor aprovar este. Às 13h19 de 17/12 o texto novo foi ao grupo do pós-venda com o nome do Vitor, logo depois de um aviso
+      de teste (Vitor: *"manda no grupo do pós-venda"*). As duas voltaram do grupo, e a cópia é igual ao texto, letra por letra.
 
 Próximos módulos: garantia e nota fiscal · tela de indicação com o funil novo ·
 comercial (o mapa do Ploomes está a caminho; ver acima).
