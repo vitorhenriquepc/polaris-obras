@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { semSegredo } from './sem_segredo.ts';
+import { mandarEnquete } from './enquete.ts';
 
 const NOME_BRINDE: Record<string, string> = {
   copo: 'copo térmico',
@@ -15,6 +16,14 @@ const NOME_BRINDE: Record<string, string> = {
 // de" ou o primeiro nome, só em residencial e rural); empresa lê "⭐ Pode avaliar a Polaris no Google?".
 // Antes: "💚 *Welton, 30 segundos e você ajuda uma família daqui.*", um parágrafo sobre confiança, o
 // link, o brinde e o link da página do brinde.
+//
+// 16/12 (v5, à noite; Vitor: "a parte do brinde poderíamos fazer por enquete fone ou copo. E sempre perguntar pro
+// cliente se ele já avaliou no Google para liberar o brinde"): o texto e a enquete vêm do banco
+// (nps_convite_google_texto). Com config.enquete_brinde_ativa = 1, o pedido diz "vote na enquete aqui embaixo" e, logo
+// depois, vai a enquete da situação do cliente (enquete_brinde_spec: "já avaliei · fone", "já avaliei · copo" ou "ainda
+// não avaliei"), com o id guardado (enquete.ts). O pedido que veio do botão "⭐ Cobrar no grupo" da ficha
+// (nps.google_agendado_por) fica com a origem 'cobranca'. Se o banco não responder, sai o texto daqui, sem enquete (o
+// de antes, que é também o da enquete desligada). O textoConvite abaixo ficou só para isso.
 function textoConvite(nome: string | null, link: string, brinde: string | null, entregue: boolean): string {
   const linha = entregue ? 'Depois de avaliar, avise aqui no grupo. 🙏'
     : brinde ? `Depois de avaliar, avise aqui no grupo que a gente separa seu ${brinde}. 🎁`
@@ -46,7 +55,7 @@ Deno.serve(async (req) => {
     const linkGoogle = C.google_review_url || 'https://g.page/r/CUf-E27VPrELEBM/review';
 
     const { data: fila } = await admin.from('nps')
-      .select('id, obra_id, brinde, entregue_em, obras!inner(whatsapp_grupo_id)')
+      .select('id, obra_id, brinde, entregue_em, google_agendado_por, obras!inner(whatsapp_grupo_id)')
       .not('google_agendado_para', 'is', null)
       .lte('google_agendado_para', new Date().toISOString())
       .is('avaliou_google_em', null)
@@ -55,6 +64,7 @@ Deno.serve(async (req) => {
     if (!fila || !fila.length) return json({ ok: true, enviados: 0 });
 
     let enviados = 0;
+    const enquetes: unknown[] = [];
     for (const n of fila as any[]) {
       const o = n.obras;
       // marca ANTES de enviar: se falhar no meio, nao repete
@@ -64,19 +74,38 @@ Deno.serve(async (req) => {
       }).eq('id', n.id);
 
       if (!o?.whatsapp_grupo_id) continue;
-      // sem o nome (empresa, ou a leitura falhou), o texto sai sem nome: nunca "Olá, IGREJA"
-      const { data: chamar } = await admin.rpc('obra_chamar', { p_obra: n.obra_id });
-      const nome = typeof chamar === 'string' && chamar.trim() ? chamar.trim() : null;
-      const msg = textoConvite(nome, linkGoogle, NOME_BRINDE[n.brinde] || null, !!n.entregue_em);
+      // v5: o texto e a enquete do banco; sem resposta dele, o texto daqui, sem enquete
+      let msg: string | null = null;
+      let spec: any = null;
+      const { data: cv, error: eCv } = await admin.rpc('nps_convite_google_texto', { p_obra: n.obra_id });
+      if (!eCv && cv && typeof cv.texto === 'string' && cv.texto.trim()) {
+        msg = cv.texto;
+        if (cv.enquete && Array.isArray(cv.enquete.opcoes) && cv.enquete.opcoes.length) spec = cv.enquete;
+      } else {
+        // sem o nome (empresa, ou a leitura falhou), o texto sai sem nome: nunca "Olá, IGREJA"
+        const { data: chamar } = await admin.rpc('obra_chamar', { p_obra: n.obra_id });
+        const nome = typeof chamar === 'string' && chamar.trim() ? chamar.trim() : null;
+        msg = textoConvite(nome, linkGoogle, NOME_BRINDE[n.brinde] || null, !!n.entregue_em);
+      }
 
       const r = await fetch(`https://api.z-api.io/instances/${ZI}/token/${ZT}/send-text`, {
         method: 'POST', headers: { 'Content-Type': 'application/json', 'Client-Token': ZC },
         body: JSON.stringify({ phone: o.whatsapp_grupo_id, message: msg })
       });
-      if (r.ok) enviados++;
+      if (r.ok) {
+        enviados++;
+        // a enquete, embaixo do pedido (enquete.ts): só se o pedido saiu
+        if (spec) {
+          const e = await mandarEnquete({
+            admin, z: { ZI, ZT, ZC }, obraId: n.obra_id, grupo: o.whatsapp_grupo_id, spec,
+            origem: n.google_agendado_por ? 'cobranca' : 'convite',
+          });
+          enquetes.push({ obra_id: n.obra_id, ...e });
+        }
+      }
       await new Promise((res) => setTimeout(res, 1000));
     }
-    return json({ ok: true, enviados, total: fila.length });
+    return json({ ok: true, enviados, total: fila.length, enquetes });
   } catch (e) {
     return json({ erro: String(e) }, 500);
   }
