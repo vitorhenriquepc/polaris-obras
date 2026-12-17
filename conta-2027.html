@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sua conta de luz em 2027</title>
+<meta name="description" content="Por que a conta de luz de quem tem energia solar fica mais cara a partir de janeiro de 2027, quanto muda e como pagar menos.">
+<meta property="og:title" content="Sua conta de luz em 2027 · Polaris Energia Solar">
+<meta property="og:description" content="O que muda na conta de quem tem energia solar a partir de janeiro, quanto é e como pagar menos.">
+<meta property="og:image" content="https://obras.polarisenergiasolar.com/logo.png">
+<meta property="og:type" content="website">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* identidade Polaris · página escura única · celular primeiro, uma ideia por bloco */
+:root{--navy:#011D2E;--deep:#010E17;--surf:#072A3D;--surf2:#0A3348;--line:#154460;
+--green:#4FC46B;--gold:#F5A623;--neon:#3DF55C;--red:#E5484D;--blue:#7FB4D6;
+--white:#EDF3F7;--mut:#8FA9BC;--ff:'Manrope',system-ui,sans-serif;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--deep);color:var(--white);font-family:var(--ff);
+font-size:18px;line-height:1.62;-webkit-font-smoothing:antialiased}
+.wrap{max-width:660px;margin:0 auto;padding:0 20px}
+h1,h2{line-height:1.18;margin:0;text-wrap:balance;letter-spacing:-.025em;font-weight:800}
+p{margin:0}
+.sec{padding:46px 0 0}
+.sec>h2{font-size:clamp(24px,6vw,31px)}
+.sec>.sub{color:var(--mut);margin:12px 0 0;font-size:17.5px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.hero{background:radial-gradient(130% 90% at 82% -10%,rgba(245,166,35,.18),transparent 58%),
+linear-gradient(172deg,var(--navy),var(--deep));border-bottom:1px solid var(--line);padding:32px 0 44px}
+.hero img{height:32px;width:auto;display:block;margin-bottom:34px}
+.hero h1{font-size:clamp(31px,8.6vw,46px)}
+.hero h1 em{font-style:normal;color:var(--gold)}
+.hero p{color:#C3D6E2;font-size:19px;margin-top:18px}
+.hero .tempo{margin-top:24px;font-size:15px;color:var(--mut);font-weight:600}
+
+.banco{margin:22px 0 0;background:var(--surf);border:1px solid var(--line);border-radius:17px;padding:24px 22px}
+.banco .pt{display:grid;grid-template-columns:38px 1fr;gap:16px;padding:14px 0;border-bottom:1px solid var(--line)}
+.banco .pt:first-of-type{padding-top:0}
+.banco .pt:last-of-type{border-bottom:0;padding-bottom:0}
+.banco .ic{font-size:26px;line-height:1.1}
+.banco .tx{font-size:17.5px;line-height:1.55}
+.banco .tx b{color:var(--gold)}
+.ideia{margin:16px 0 0;background:rgba(245,166,35,.1);border:1px solid rgba(245,166,35,.45);
+border-radius:15px;padding:20px 22px;font-size:18px;line-height:1.55}
+.ideia b{color:var(--gold)}
+.ideia ol{margin:10px 0 0;padding-left:22px}
+.ideia li{margin:6px 0 0}
+
+.nomes{margin:18px 0 0;padding:18px 20px;border-left:3px solid var(--line);background:rgba(255,255,255,.03);
+border-radius:0 12px 12px 0;font-size:16px;color:#BFD2DE;line-height:1.55}
+.nomes b{color:var(--white)}
+
+.reais{margin:20px 0 0;background:var(--surf);border:1px solid rgba(245,166,35,.42);border-radius:17px;padding:22px}
+.reais .frase{font-size:19px;line-height:1.5}
+.reais .frase b{color:var(--gold)}
+.reais .grade{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:18px 0 0}
+.reais .c{background:#041a26;border:1px solid var(--line);border-radius:11px;padding:12px 6px;text-align:center}
+.reais .c span{display:block;font-size:13px;color:var(--mut);font-weight:600}
+.reais .c b{display:block;font-size:19px;margin-top:4px;color:#FF9095;font-variant-numeric:tabular-nums}
+.reais .obs{margin:14px 0 0;font-size:14.5px;color:var(--mut);line-height:1.5}
+@media(max-width:420px){.reais .grade{grid-template-columns:repeat(2,1fr)}}
+
+.cal{margin:20px 0 0;display:grid;gap:12px}
+.cl{display:grid;grid-template-columns:34px 1fr;gap:16px;align-items:start;
+background:var(--surf);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.cl.on{border-color:rgba(245,166,35,.5);background:rgba(245,166,35,.09)}
+.cl.full{border-color:rgba(229,72,77,.45);background:rgba(229,72,77,.08)}
+.cl .n{width:34px;height:34px;border-radius:50%;background:var(--surf2);color:var(--mut);
+display:grid;place-items:center;font-size:15px;font-weight:800}
+.cl.on .n{background:var(--gold);color:var(--navy)} .cl.full .n{background:var(--red);color:#fff}
+.cl .w b{display:block;font-size:17.5px;margin-bottom:3px}
+.cl .w span{color:#BFD2DE;font-size:16.5px;line-height:1.5;display:block}
+
+.calc{margin:20px 0 0;background:var(--surf);border:1px solid rgba(245,166,35,.42);border-radius:17px;overflow:hidden}
+.calc .hd{padding:22px 22px 19px;border-bottom:1px solid var(--line);background:rgba(245,166,35,.07)}
+.calc .hd b{display:block;font-size:17px;margin-bottom:7px}
+.calc .hd p{margin:0;color:#BFD2DE;font-size:16px;line-height:1.5}
+.calc .body{padding:22px}
+.fields{display:grid;gap:16px}
+@media(min-width:560px){.fields{grid-template-columns:1fr 1fr}.fw{grid-column:1 / -1}}
+.fld label{display:block;font-size:16px;font-weight:700;margin-bottom:7px}
+.fld .hint{display:block;font-weight:400;color:var(--mut);font-size:14px;margin-top:3px;line-height:1.4}
+.fld input,.fld select{width:100%;background:#041a26;border:1px solid var(--line);border-radius:10px;
+padding:14px;color:#EDF3F7;font-family:var(--ff);font-size:18px;font-weight:600;-webkit-appearance:none;appearance:none}
+.fld select{background-image:linear-gradient(45deg,transparent 50%,var(--mut) 50%),linear-gradient(135deg,var(--mut) 50%,transparent 50%);
+background-position:calc(100% - 20px) 23px,calc(100% - 14px) 23px;background-size:6px 6px,6px 6px;background-repeat:no-repeat;padding-right:40px}
+.fld input:focus,.fld select:focus{outline:2px solid var(--gold);outline-offset:1px;border-color:var(--gold)}
+.fld input::placeholder{color:#4C6C7E;font-weight:400}
+.calc .go{width:100%;margin-top:20px;background:var(--gold);color:#011D2E;border:0;border-radius:11px;
+padding:17px;font-family:var(--ff);font-size:18px;font-weight:800;cursor:pointer}
+.calc .go:hover{background:#FFBB44}
+.calc .go:focus-visible{outline:3px solid var(--neon);outline-offset:2px}
+.res{margin-top:22px;padding-top:22px;border-top:1px solid var(--line)}
+.res[hidden],.err[hidden],.rw[hidden]{display:none}
+.res .big{text-align:center;padding:4px 0 16px}
+.res .big .lb{font-size:13px;font-weight:800;letter-spacing:.11em;text-transform:uppercase;color:var(--mut)}
+.res .big .vv{font-size:clamp(36px,10vw,48px);font-weight:800;letter-spacing:-.035em;color:#FF9095;margin-top:9px;line-height:1}
+.res .big .sm{font-size:16px;color:#BFD2DE;margin-top:10px}
+.rw{display:flex;justify-content:space-between;gap:14px;padding:13px 2px;border-bottom:1px solid var(--line);font-size:16.5px}
+.rw:last-of-type{border-bottom:0}
+.rw span:first-child{color:#BFD2DE}
+.rw b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.rw b.ok{color:var(--neon)}
+.tip{margin-top:18px;background:rgba(61,245,92,.1);border:1px solid rgba(61,245,92,.4);
+border-radius:12px;padding:17px 19px;font-size:16.5px;line-height:1.5}
+.tip b{color:var(--neon);display:block;margin-bottom:4px}
+.warn{margin-top:15px;font-size:14px;color:var(--mut);line-height:1.5}
+.err{margin-top:15px;background:rgba(229,72,77,.12);border:1px solid rgba(229,72,77,.4);
+border-radius:11px;padding:15px 17px;font-size:16px;color:#FFC4C6}
+
+.dobro{margin:22px 0 0;background:linear-gradient(162deg,rgba(61,245,92,.16),rgba(61,245,92,.04));
+border:1px solid rgba(61,245,92,.45);border-radius:18px;padding:30px 22px;text-align:center}
+.dobro .lb{font-size:12.5px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--neon);margin-bottom:13px}
+.dobro .big{font-size:clamp(26px,7vw,36px);font-weight:800;letter-spacing:-.03em;line-height:1.18;color:var(--neon);text-wrap:balance}
+.dobro .sm{margin-top:16px;font-size:17.5px;color:#CFDDE8;line-height:1.55}
+.graf{margin:20px 0 0;background:var(--surf);border:1px solid var(--line);border-radius:17px;padding:22px 20px 16px}
+.graf svg{width:100%;height:150px;display:block}
+.leg{display:flex;gap:22px;flex-wrap:wrap;font-size:14px;font-weight:700;color:#BFD2DE;margin-bottom:14px}
+.leg i{display:inline-block;width:20px;height:3px;border-radius:2px;margin-right:8px;vertical-align:middle}
+.hrs{display:flex;justify-content:space-between;font-size:13.5px;color:var(--mut);padding:9px 2px 0;font-weight:600}
+
+.dicas{list-style:none;padding:0;margin:20px 0 0;display:grid;gap:12px}
+.dicas li{background:var(--surf);border:1px solid var(--line);border-radius:14px;padding:18px 20px;
+display:grid;grid-template-columns:30px 1fr;gap:15px;align-items:start}
+.dicas .ic{font-size:22px;line-height:1.05}
+.dicas b{display:block;margin-bottom:3px;font-size:17.5px}
+.dicas .d{color:#BFD2DE;font-size:16.5px;line-height:1.5}
+
+.fora{margin:20px 0 0;background:rgba(79,196,107,.1);border:1px solid rgba(79,196,107,.45);border-radius:15px;padding:23px}
+.fora b{display:block;font-size:19px;color:var(--green);margin-bottom:9px}
+.fora p{color:#CFDDE8;font-size:17px;line-height:1.55}
+.fora p+p{margin-top:10px}
+
+details{background:var(--surf);border:1px solid var(--line);border-radius:14px;margin-bottom:11px;overflow:hidden}
+details[open]{border-color:rgba(245,166,35,.45);background:var(--surf2)}
+summary{cursor:pointer;padding:18px 20px;font-weight:700;font-size:17.5px;list-style:none;
+display:flex;gap:13px;align-items:baseline}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"+";color:var(--gold);font-weight:800;font-size:21px;line-height:1;flex:0 0 auto}
+details[open] summary::before{content:"–"}
+summary:hover{color:var(--gold)}
+summary:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+.ans{padding:0 20px 20px 46px;color:#BFD2DE;font-size:17px;line-height:1.55}
+.ans p{margin:0 0 10px}.ans p:last-child{margin:0}
+.ans strong{color:var(--white)}
+
+.cta{margin:46px 0 0;background:radial-gradient(120% 100% at 50% 0%,rgba(61,245,92,.14),transparent 62%),
+linear-gradient(168deg,var(--navy),var(--surf));border:1px solid var(--line);
+border-radius:19px;padding:34px 24px;text-align:center}
+.cta h2{font-size:clamp(23px,6vw,29px);margin-bottom:12px}
+.cta p{margin:0 0 22px;color:#BFD2DE;font-size:17.5px}
+.cta .btn{display:inline-block;background:var(--neon);color:#04140A;font-weight:800;font-size:18px;
+text-decoration:none;padding:17px 34px;border-radius:12px}
+.cta .btn:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.cta .alt{margin:17px 0 0;font-size:15px;color:var(--mut)}
+.rodape{margin:42px 0 0;padding:26px 0 54px;border-top:1px solid var(--line);text-align:center;
+color:var(--mut);font-size:14px;line-height:1.65}
+.rodape img{height:24px;width:auto;opacity:.72;margin-bottom:15px}
+.rodape .legal{margin-top:14px;font-size:12.5px;opacity:.72;max-width:58ch;margin-inline:auto}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <img src="logo.png" alt="Polaris Energia Solar">
+    <h1>Sua conta de luz vai ficar mais cara a partir de <em>janeiro</em></h1>
+    <p>São duas mudanças previstas em lei, para quem tem energia solar instalada de 2023 para cá. A sua usina segue gerando igual: o que muda é o valor da energia que passa pela rede.</p>
+    <p class="tempo">⏱ Leitura de 3 minutos</p>
+  </div>
+</header>
+
+<div class="wrap">
+<section class="sec">
+  <h2>Primeiro, o jeito mais fácil de entender</h2>
+  <p class="sub">Pense na rede elétrica como um <strong>banco de energia</strong>.</p>
+  <div class="banco">
+    <div class="pt"><span class="ic">☀️</span><span class="tx">De dia, seu sistema produz mais do que a casa gasta. <b>A sobra fica guardada no banco.</b></span></div>
+    <div class="pt"><span class="ic">🌙</span><span class="tx">De noite, quando o sol vai embora, <b>você busca essa energia de volta</b>, em forma de crédito na conta.</span></div>
+    <div class="pt"><span class="ic">💰</span><span class="tx">Para guardar a sua energia, o banco já fica com uma parte. É o <b>Fio B</b>, que já vem na sua conta desde 2023.</span></div>
+  </div>
+  <div class="ideia"><b>O que muda em 2027:</b> o banco passa a ficar com uma parte maior da energia que volta. São duas mudanças, as duas em lei:
+    <ol>
+      <li>o <b>Fio B</b> sobe de 60% para 75%. Esse degrau estava marcado desde 2022;</li>
+      <li>entra um encargo novo, o <b>ECR</b>, que corta cerca de metade do desconto que ainda sobrava.</li>
+    </ol>
+  </div>
+  <div class="nomes"><b>Fio B</b> e <b>ECR</b> são duas coisas diferentes. O Fio B é a parte da rede que você já paga e que sobe um pouco a cada ano. O ECR é novo: ele diminui alguns descontos que a conta de luz de todo mundo paga, e o da energia solar é um deles. Você não precisa decorar nenhum dos dois.</div>
+</section>
+</div>
+
+<div class="wrap">
+<section class="sec">
+  <h2>Quanto é, em reais</h2>
+  <div class="reais">
+    <p class="frase">Na tarifa da CPFL Paulista, a conta sobe cerca de <b>R$ 20 por mês a cada 100 kWh</b> que voltam da rede em crédito.</p>
+    <div class="grade" aria-label="Quanto a conta sobe por mês">
+      <div class="c"><span>200 kWh</span><b>+R$ 40</b></div>
+      <div class="c"><span>400 kWh</span><b>+R$ 80</b></div>
+      <div class="c"><span>600 kWh</span><b>+R$ 120</b></div>
+      <div class="c"><span>800 kWh</span><b>+R$ 160</b></div>
+    </div>
+    <p class="obs">A energia que você usa na hora em que o sol está gerando não muda. Por isso a economia continua: de cada R$ 100 que a usina economizava, ficam uns R$ 80 a R$ 85.</p>
+  </div>
+</section>
+</div>
+
+<div class="wrap">
+<section class="sec">
+  <h2>Quando você vai perceber</h2>
+  <p class="sub">A mudança começa em 1º de janeiro e conta por dia. Ela aparece aos poucos, conforme a data da leitura, que está escrita na sua conta.</p>
+  <div class="cal">
+    <div class="cl"><span class="n">1</span><span class="w"><b>Conta lida em dezembro</b><span>Vem normal. Nada muda nela.</span></span></div>
+    <div class="cl on"><span class="n">2</span><span class="w"><b>Conta lida em janeiro</b><span>Já vem mais alta. Quanto mais tarde a leitura, mais dias de 2027 entram nela.</span></span></div>
+    <div class="cl full"><span class="n">3</span><span class="w"><b>Conta lida em fevereiro</b><span>É o primeiro mês inteiro na regra nova.</span></span></div>
+  </div>
+  <div class="nomes" style="margin-top:16px">Não é erro de medição nem cobrança indevida. <b>É a regra nova funcionando.</b> De janeiro a junho, a distribuidora pode descontar o encargo direto do seu crédito, sem uma linha nova na conta, mas tem de escrever um aviso sobre ele na fatura.</div>
+</section>
+</div>
+
+<div class="wrap">
+<section class="sec">
+  <h2>Quanto vai ser na sua conta</h2>
+  <p class="sub">Pegue sua última conta de luz. Você vai precisar de dois números dela.</p>
+  <div class="calc">
+    <div class="hd">
+      <b>Onde achar os números</b>
+      <p>Na sua conta tem um quadrinho com duas linhas: <strong>“Energia Ativa”</strong> e <strong>“Energia Injetada”</strong>. O número que interessa é o último de cada linha.</p>
+    </div>
+    <div class="body">
+      <div class="fields">
+        <div class="fld">
+          <label for="c_rede">Energia Ativa<span class="hint">A energia que você puxou da rede</span></label>
+          <input type="number" id="c_rede" inputmode="numeric" min="0" step="1" placeholder="ex: 427">
+        </div>
+        <div class="fld">
+          <label for="c_inj">Energia Injetada<span class="hint">A energia que seu sistema mandou para a rede</span></label>
+          <input type="number" id="c_inj" inputmode="numeric" min="0" step="1" placeholder="ex: 653">
+        </div>
+        <div class="fld">
+          <label for="c_lig">Sua ligação<span class="hint">Está escrito na conta. Na dúvida, deixe bifásico</span></label>
+          <select id="c_lig">
+            <option value="50">Bifásico</option>
+            <option value="30">Monofásico</option>
+            <option value="100">Trifásico</option>
+          </select>
+        </div>
+        <div class="fld">
+          <label for="c_perfil">Onde fica o sistema<span class="hint">Serve para a gente te dar a dica certa</span></label>
+          <select id="c_perfil">
+            <option value="res">Minha casa</option>
+            <option value="dia">Comércio que abre de dia</option>
+            <option value="noite">Bar, restaurante ou academia à noite</option>
+            <option value="igreja">Igreja ou templo</option>
+            <option value="rural">Sítio, chácara ou fazenda</option>
+          </select>
+        </div>
+        <div class="fld fw">
+          <label for="c_ger">Quanto seu sistema gerou no mês <span style="color:var(--mut);font-weight:600">(opcional)</span><span class="hint">Esse número fica no aplicativo do seu sistema. Se não souber, pode pular: a conta funciona sem ele.</span></label>
+          <input type="number" id="c_ger" inputmode="numeric" min="0" step="1" placeholder="ex: 849">
+        </div>
+      </div>
+      <button class="go" id="c_go" type="button">Ver quanto vou pagar a mais</button>
+      <div class="err" id="c_err" hidden></div>
+      <div class="res" id="c_res" hidden>
+        <div class="big">
+          <div class="lb">Você vai pagar a mais, por mês</div>
+          <div class="vv" id="r_tot">R$ 0,00</div>
+          <div class="sm" id="r_ano">—</div>
+        </div>
+        <div class="rw"><span>Energia que foi e voltou pela rede</span><b id="r_comp">—</b></div>
+        <div class="rw" id="rw_auto" hidden><span>Quanto a energia usada de dia vale a mais</span><b class="ok" id="r_auto">—</b></div>
+        <div class="tip" id="r_tip"></div>
+        <p class="warn">É uma estimativa com a tarifa da CPFL Paulista. O valor real varia um pouco de mês a mês. Quem pediu a ligação do sistema até 07/01/2023 fica fora dessas mudanças.</p>
+      </div>
+    </div>
+  </div>
+</section>
+</div>
+
+<div class="wrap">
+<section class="sec">
+  <h2>Agora a parte boa</h2>
+  <p class="sub">Tem um jeito de pagar menos que não custa nada. E ele ficou mais vantajoso agora.</p>
+  <div class="dobro">
+    <div class="lb">Guarde esta frase</div>
+    <div class="big">A energia que você usa na hora em que o sol está gerando vale quase o dobro</div>
+    <p class="sm">Porque ela sai do telhado direto para a tomada. <strong>Não passa pela rede, e as mudanças não pegam nela.</strong></p>
+  </div>
+  <div class="graf">
+    <div class="leg"><span><i style="background:#F5A623"></i>Seu sistema produz</span><span><i style="background:#7FB4D6"></i>Sua casa gasta</span></div>
+    <svg viewBox="0 0 1000 220" preserveAspectRatio="none" role="img" aria-label="Gráfico: o sistema produz de dia e a casa gasta mais à noite">
+      <line x1="0" y1="200" x2="1000" y2="200" stroke="#154460" stroke-width="2"></line>
+      <path d="M240,196 C310,194 370,132 420,90 C452,62 472,36 500,36 C528,36 550,64 580,94 C628,142 680,194 750,196" fill="none" stroke="#F5A623" stroke-width="5" stroke-linecap="round"></path>
+      <path d="M0,168 C70,165 170,161 240,157 C280,155 300,139 330,137 C400,133 450,146 510,147 C580,148 650,141 700,135 C733,132 758,70 788,65 C820,60 845,82 865,89 C918,107 962,156 1000,166" fill="none" stroke="#7FB4D6" stroke-width="5" stroke-linecap="round"></path>
+    </svg>
+    <div class="hrs"><span>meia-noite</span><span>meio-dia</span><span>meia-noite</span></div>
+  </div>
+  <div class="nomes" style="margin-top:16px">Repare que as duas linhas não se encontram: <b>seu sistema produz de dia e sua casa gasta mais à noite.</b> Tudo o que você conseguir passar para o horário do sol fica fora das mudanças.</div>
+</section>
+</div>
+
+<div class="wrap">
+<section class="sec">
+  <h2>Cinco coisas simples de fazer</h2>
+  <p class="sub">O sol é mais forte entre 9h e 16h. Tudo o que puder funcionar nessa faixa já ajuda.</p>
+  <ul class="dicas">
+    <li><span class="ic">🧺</span><span><b>Ligue a máquina de lavar no meio do dia</b><span class="d">Em vez de deixar para a noite.</span></span></li>
+    <li><span class="ic">🏊</span><span><b>Coloque um timer na bomba da piscina</b><span class="d">Das 10h às 16h. Só isso já faz diferença no fim do mês.</span></span></li>
+    <li><span class="ic">🚿</span><span><b>Programe o aquecedor de água para a tarde</b><span class="d">A água esquenta de dia e fica pronta para a noite.</span></span></li>
+    <li><span class="ic">❄️</span><span><b>Ligue o ar-condicionado antes das 18h</b><span class="d">A casa já fica fresca quando o sol vai embora.</span></span></li>
+    <li><span class="ic">🔌</span><span><b>Carregue o carro elétrico durante o dia</b><span class="d">Se você tem um, essa é a maior economia da lista.</span></span></li>
+  </ul>
+</section>
+</div>
+
+<div class="wrap">
+<section class="sec">
+  <h2>Você pode estar fora disso</h2>
+  <div class="fora">
+    <b>Pediu a ligação até 7 de janeiro de 2023?</b>
+    <p>Quem pediu a ligação do sistema até <strong>7 de janeiro de 2023</strong> continua na regra antiga até <strong>2045</strong> e, na CPFL Paulista, também não paga o encargo novo.</p>
+    <p>O que vale é a data do pedido de ligação, não a da instalação. Na dúvida, chame a gente que a gente confere para você.</p>
+  </div>
+</section>
+</div>
+
+<div class="wrap">
+<section class="sec">
+  <h2>Dúvidas que todo mundo tem</h2>
+
+  <details open><summary>Minha conta vai dobrar?</summary>
+  <div class="ans"><p><strong>Não dobra, mas pode subir bastante em porcentagem.</strong> Quem já pagava quase só o mínimo tinha uma conta pequena: R$ 80 a mais numa conta de R$ 140 são mais de 50%.</p>
+  <p>Em reais, na CPFL Paulista, são uns R$ 20 a mais por mês a cada 100 kWh que voltam da rede em crédito. Use a calculadora aqui em cima para ver o seu caso.</p></div></details>
+
+  <details><summary>Vocês estão cobrando isso de mim?</summary>
+  <div class="ans"><p><strong>Não.</strong> Nem nós nem a distribuidora. São duas mudanças previstas em lei e regulamentadas pela ANEEL, que valem para quem tem energia solar instalada de 2023 para cá, no Brasil inteiro.</p>
+  <p>A gente está te avisando antes para você não levar susto quando a conta chegar.</p></div></details>
+
+  <details><summary>Então não valeu a pena ter solar?</summary>
+  <div class="ans"><p><strong>Valeu e continua valendo.</strong> Um exemplo com a tarifa da CPFL Paulista: uma casa que pagaria R$ 601 por mês sem energia solar e hoje paga R$ 137 passa a pagar uns R$ 213.</p>
+  <p>A economia cai de R$ 464 para uns R$ 388 por mês. A casa continua pagando muito menos do que pagaria sem a usina.</p></div></details>
+
+  <details><summary>Preciso fazer alguma coisa?</summary>
+  <div class="ans"><p>Não precisa mexer em nada no sistema. O ajuste acontece sozinho na conta.</p>
+  <p>O que vale a pena é usar mais energia durante o dia, como mostramos aqui em cima. É de graça e ajuda todo mês.</p></div></details>
+
+  <details><summary>Não achei nenhuma taxa nova escrita na conta</summary>
+  <div class="ans"><p>De janeiro a junho de 2027, a distribuidora pode descontar o encargo direto do seu crédito, sem uma linha separada, mas tem de escrever um aviso sobre ele na conta. Depois disso, ele aparece em linha própria.</p>
+  <p>O que você vai notar é que <strong>o crédito da energia que voltou da rede ficou menor</strong>.</p></div></details>
+
+  <details><summary>E o crédito que eu tenho guardado?</summary>
+  <div class="ans"><p>Continua valendo para abater a energia que você usa. Só não serve para pagar o encargo novo.</p></div></details>
+
+  <details><summary>Vai mudar de novo?</summary>
+  <div class="ans"><p>O percentual do encargo é revisto pela ANEEL a cada 3 meses, e o Fio B sobe para 90% em 2028. A gente acompanha e avisa quando mudar.</p></div></details>
+
+  <details><summary>E se eu quiser guardar a energia em vez de mandar para a rede?</summary>
+  <div class="ans"><p>Dá para fazer isso com bateria, que guarda a sobra do dia para usar à noite. Ainda custa caro e só compensa em alguns casos.</p>
+  <p>Se tiver curiosidade, a gente faz a conta com você, sem compromisso.</p></div></details>
+
+  <details><summary>Ouvi falar de outra mudança, a "Tarifa Hora Certa"</summary>
+  <div class="ans"><p>Essa é outra coisa e está mais longe: começa em <strong>abril de 2028</strong>, para quem puxa da rede 1.800 kWh ou mais por mês (contando antes dos créditos), e depois chega a consumos menores.</p>
+  <p>A maioria das casas não chega nisso. Quando chegar perto, a gente avisa de novo.</p></div></details>
+</section>
+</div>
+
+<div class="wrap">
+<section class="cta">
+  <h2>Ficou com dúvida?</h2>
+  <p>Manda uma foto da sua conta de luz para a gente no WhatsApp. A gente olha com você e explica o seu caso, sem compromisso.</p>
+  <a class="btn" href="https://wa.me/5518930852573?text=Oi%2C%20vi%20a%20p%C3%A1gina%20sobre%20a%20mudan%C3%A7a%20na%20conta%20de%20luz%20e%20queria%20entender%20como%20fica%20no%20meu%20caso." target="_blank" rel="noopener">Chamar no WhatsApp</a>
+  <p class="alt">(18) 93085-2573 &middot; ou responda a mensagem que você recebeu.</p>
+</section>
+
+<footer class="rodape">
+  <img src="logo.png" alt="Polaris Energia Solar">
+  <div>Polaris Energia Solar · Araçatuba, SP<br>R. Carlos Gomes, 239 · Sala 601 · Centro</div>
+  <div class="legal">Valores calculados com a tarifa da CPFL Paulista de dezembro de 2026, residencial, com tributos. O percentual do encargo é revisto pela ANEEL a cada 3 meses. Base legal: Lei 14.300/2022 (Fio B), Lei 15.269/2025 (ECR) e Resolução Normativa ANEEL 1.176/2026.</div>
+</footer>
+</div>
+
+<script>
+(function(){
+  var TUSD=0.44925, TUSD2=0.32894, F=(TUSD-TUSD2)/0.60, FT=0.35211503/0.32894,
+      TE2=0.37885942, CHEIA=0.58646371+0.37885246, ECR=0.529;
+  var ben26=TUSD-F*0.60, ben27=TUSD-F*0.75, ecrKwh=ben27*ECR, ben27l=ben27-ecrKwh;
+  var brl=function(v){return 'R$ '+v.toFixed(2).replace('.',',').replace(/\B(?=(\d{3})+(?!\d))/g,'.');};
+  var g=function(i){return document.getElementById(i);};
+  var TIPS={
+    res:['Comece pela máquina de lavar e pela bomba da piscina','São os dois aparelhos mais fáceis de mudar de horário numa casa. Programe para rodar entre 10h e 16h.'],
+    dia:['Você já está do lado certo','Um comércio que abre de dia gasta justamente quando o sistema está produzindo. Continue assim.'],
+    noite:['No seu caso, mudar o horário ajuda pouco','Seu movimento é à noite, quando o sol já se foi. Passe para o dia o que der (limpeza, bombas, recarga). Se quiser, a gente olha a sua conta com você.'],
+    igreja:['Ligue o ar-condicionado antes do culto','Resfriar o espaço no fim da tarde usa a energia do próprio telhado.'],
+    rural:['Irrigue e bombeie água durante o dia','Se você usa bomba, rodar entre 9h e 16h é a maior economia possível no seu caso.']
+  };
+  function calc(){
+    var rede=parseFloat(g('c_rede').value), inj=parseFloat(g('c_inj').value),
+        disp=parseFloat(g('c_lig').value), ger=parseFloat(g('c_ger').value),
+        perfil=g('c_perfil').value, err=g('c_err'), res=g('c_res');
+    if(!(rede>0)||!(inj>0)){
+      err.textContent='Preencha os dois primeiros campos com os números que estão na sua conta.';
+      err.hidden=false; res.hidden=true; return;
+    }
+    if(ger && ger<inj){
+      err.textContent='O que o sistema gerou não pode ser menor do que o que ele mandou para a rede. Confira os números.';
+      err.hidden=false; res.hidden=true; return;
+    }
+    err.hidden=true;
+    var comp=Math.min(inj, Math.max(0, rede-disp));
+    var tot=comp*(ben26-ben27l)*FT;
+    g('r_tot').textContent=brl(tot);
+    g('r_ano').textContent='Dá '+brl(tot*12)+' ao longo de um ano.';
+    g('r_comp').textContent=Math.round(comp)+' kWh';
+    var rwA=g('rw_auto');
+    if(ger>0 && ger>inj){
+      var auto=ger-inj, val27=ben27l*FT+TE2;
+      g('r_auto').textContent=brl(auto*(CHEIA-val27))+' / mês';
+      rwA.hidden=false;
+    } else { rwA.hidden=true; }
+    var t=TIPS[perfil]||TIPS.res;
+    g('r_tip').innerHTML='<b>'+t[0]+'</b>'+t[1];
+    res.hidden=false;
+    res.scrollIntoView({behavior:'smooth',block:'nearest'});
+  }
+  g('c_go').addEventListener('click',calc);
+  ['c_rede','c_inj'].forEach(function(i){
+    g(i).addEventListener('keydown',function(e){if(e.key==='Enter')calc();});
+  });
+  ['c_lig','c_perfil','c_ger'].forEach(function(i){
+    g(i).addEventListener('change',function(){if(!g('c_res').hidden)calc();});
+  });
+})();
+</script>
+</body>
+</html>
