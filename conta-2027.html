@@ -2,254 +2,511 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sua conta de luz em 2027</title>
-<meta name="description" content="Por que a conta de luz de quem tem energia solar fica mais cara a partir de janeiro de 2027, quanto muda e como pagar menos.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sua conta de luz em 2027 · Polaris Energia Solar</title>
+<meta name="description" content="O que muda na conta de luz de quem tem energia solar a partir de janeiro de 2027, quanto é e como pagar menos.">
 <meta property="og:title" content="Sua conta de luz em 2027 · Polaris Energia Solar">
 <meta property="og:description" content="O que muda na conta de quem tem energia solar a partir de janeiro, quanto é e como pagar menos.">
 <meta property="og:image" content="https://obras.polarisenergiasolar.com/logo.png">
 <meta property="og:type" content="website">
+<meta name="theme-color" content="#021624">
+<meta name="color-scheme" content="light">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<script>document.documentElement.classList.add('js')</script>
 <style>
-/* identidade Polaris · página escura única · celular primeiro, uma ideia por bloco */
-:root{--navy:#011D2E;--deep:#010E17;--surf:#072A3D;--surf2:#0A3348;--line:#154460;
---green:#4FC46B;--gold:#F5A623;--neon:#3DF55C;--red:#E5484D;--blue:#7FB4D6;
---white:#EDF3F7;--mut:#8FA9BC;--ff:'Manrope',system-ui,sans-serif;color-scheme:dark}
+/* Polaris · a conta de luz em 2027. Uma página só, celular primeiro.
+   Títulos em Instrument Serif, texto e números em Instrument Sans. Cores do logo: azul-marinho, verde e amarelo. */
+:root{--navy:#062B44;--night:#021624;--ink:#0B2233;--ink-2:#405766;--ink-3:#66798A;
+--paper:#FBF8F2;--card:#FFFFFF;--line:rgba(6,43,68,.11);--line-2:rgba(6,43,68,.2);
+--sun:#FDC80A;--sun-2:#FFE27A;--amber:#B97C00;--amber-ink:#8A5C00;
+--leaf:#5AA046;--leaf-ink:#2F7A2B;--leaf-soft:#E8F3E2;--sky:#2A6FA8;--coral:#B9452F;
+--ff:'Instrument Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+--fs:'Instrument Serif',Georgia,'Times New Roman',serif;
+--ease:cubic-bezier(.2,.7,.1,1);color-scheme:light}
 *{box-sizing:border-box}
-body{margin:0;background:var(--deep);color:var(--white);font-family:var(--ff);
-font-size:18px;line-height:1.62;-webkit-font-smoothing:antialiased}
-.wrap{max-width:660px;margin:0 auto;padding:0 20px}
-h1,h2{line-height:1.18;margin:0;text-wrap:balance;letter-spacing:-.025em;font-weight:800}
-p{margin:0}
-.sec{padding:46px 0 0}
-.sec>h2{font-size:clamp(24px,6vw,31px)}
-.sec>.sub{color:var(--mut);margin:12px 0 0;font-size:17.5px}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--ff);font-size:17.5px;line-height:1.6;
+-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+img{display:block;max-width:100%}
+h1,h2,h3,p{margin:0}
+h1,h2,h3{font-weight:400}
+.wrap{max-width:720px;margin:0 auto;padding:0 22px}
+.eyebrow{font-size:12.5px;font-weight:600;letter-spacing:.16em;text-transform:uppercase}
+strong,b{font-weight:600}
 
-.hero{background:radial-gradient(130% 90% at 82% -10%,rgba(245,166,35,.18),transparent 58%),
-linear-gradient(172deg,var(--navy),var(--deep));border-bottom:1px solid var(--line);padding:32px 0 44px}
-.hero img{height:32px;width:auto;display:block;margin-bottom:34px}
-.hero h1{font-size:clamp(31px,8.6vw,46px)}
-.hero h1 em{font-style:normal;color:var(--gold)}
-.hero p{color:#C3D6E2;font-size:19px;margin-top:18px}
-.hero .tempo{margin-top:24px;font-size:15px;color:var(--mut);font-weight:600}
+/* barra de leitura */
+.progresso{position:fixed;left:0;top:0;width:100%;height:3px;z-index:60;transform-origin:0 50%;transform:scaleX(0);
+background:linear-gradient(90deg,var(--sun),var(--leaf));pointer-events:none}
 
-.banco{margin:22px 0 0;background:var(--surf);border:1px solid var(--line);border-radius:17px;padding:24px 22px}
-.banco .pt{display:grid;grid-template-columns:38px 1fr;gap:16px;padding:14px 0;border-bottom:1px solid var(--line)}
-.banco .pt:first-of-type{padding-top:0}
-.banco .pt:last-of-type{border-bottom:0;padding-bottom:0}
-.banco .ic{font-size:26px;line-height:1.1}
-.banco .tx{font-size:17.5px;line-height:1.55}
-.banco .tx b{color:var(--gold)}
-.ideia{margin:16px 0 0;background:rgba(245,166,35,.1);border:1px solid rgba(245,166,35,.45);
-border-radius:15px;padding:20px 22px;font-size:18px;line-height:1.55}
-.ideia b{color:var(--gold)}
-.ideia ol{margin:10px 0 0;padding-left:22px}
-.ideia li{margin:6px 0 0}
+/* ---------- abertura: a noite virando dia ---------- */
+.hero{position:relative;min-height:100vh;min-height:100svh;display:flex;flex-direction:column;color:#EEF4F8;overflow:hidden;isolation:isolate;
+background:linear-gradient(180deg,#020F1A 0%,#04223A 44%,#0C3F63 74%,#2C6283 100%)}
+.estrelas{position:absolute;inset:0;z-index:-1;background-image:radial-gradient(0.9px 0.9px at 33.4% 11.9%,#fff 50%,transparent 51%),radial-gradient(1.3px 1.3px at 9.8% 34.6%,#fff 50%,transparent 51%),radial-gradient(1.1px 1.1px at 57.8% 56.7%,#fff 50%,transparent 51%),radial-gradient(0.9px 0.9px at 6.5% 28.6%,#fff 50%,transparent 51%),radial-gradient(0.9px 0.9px at 25.6% 35.5%,#fff 50%,transparent 51%),radial-gradient(1.1px 1.1px at 80.7% 10.3%,#fff 50%,transparent 51%),radial-gradient(0.9px 0.9px at 62.3% 37.4%,#fff 50%,transparent 51%),radial-gradient(1.1px 1.1px at 57.2% 26.4%,#fff 50%,transparent 51%),radial-gradient(1.3px 1.3px at 7.4% 53.6%,#fff 50%,transparent 51%),radial-gradient(1.3px 1.3px at 42.4% 34.9%,#fff 50%,transparent 51%),radial-gradient(0.9px 0.9px at 55.7% 43.2%,#fff 50%,transparent 51%),radial-gradient(1.3px 1.3px at 57.7% 40.7%,#fff 50%,transparent 51%),radial-gradient(0.9px 0.9px at 12.2% 45.0%,#fff 50%,transparent 51%),radial-gradient(1.6px 1.6px at 61.2% 32.3%,#fff 50%,transparent 51%),radial-gradient(1.6px 1.6px at 76.1% 30.5%,#fff 50%,transparent 51%),radial-gradient(1.1px 1.1px at 37.0% 17.7%,#fff 50%,transparent 51%),radial-gradient(1.3px 1.3px at 68.7% 17.4%,#fff 50%,transparent 51%),radial-gradient(1.6px 1.6px at 52.4% 54.6%,#fff 50%,transparent 51%),radial-gradient(0.9px 0.9px at 30.1% 60.8%,#fff 50%,transparent 51%),radial-gradient(1.3px 1.3px at 51.1% 12.7%,#fff 50%,transparent 51%),radial-gradient(0.9px 0.9px at 17.3% 31.8%,#fff 50%,transparent 51%),radial-gradient(1.3px 1.3px at 93.4% 7.6%,#fff 50%,transparent 51%),radial-gradient(1.6px 1.6px at 35.0% 23.7%,#fff 50%,transparent 51%),radial-gradient(0.9px 0.9px at 57.5% 29.9%,#fff 50%,transparent 51%),radial-gradient(0.9px 0.9px at 91.8% 31.0%,#fff 50%,transparent 51%),radial-gradient(1.6px 1.6px at 8.7% 44.4%,#fff 50%,transparent 51%),radial-gradient(1.3px 1.3px at 29.8% 25.8%,#fff 50%,transparent 51%),radial-gradient(1.1px 1.1px at 5.1% 30.2%,#fff 50%,transparent 51%),radial-gradient(1.1px 1.1px at 60.4% 32.1%,#fff 50%,transparent 51%),radial-gradient(1.1px 1.1px at 75.2% 10.6%,#fff 50%,transparent 51%),radial-gradient(1.6px 1.6px at 40.4% 57.1%,#fff 50%,transparent 51%),radial-gradient(1.3px 1.3px at 10.6% 29.5%,#fff 50%,transparent 51%),radial-gradient(1.3px 1.3px at 86.0% 51.3%,#fff 50%,transparent 51%),radial-gradient(1.6px 1.6px at 69.4% 61.2%,#fff 50%,transparent 51%);opacity:.8}
+.aurora{position:absolute;left:-30%;right:-30%;bottom:0;height:75%;z-index:-1;pointer-events:none;
+background:radial-gradient(55% 55% at 50% 100%,rgba(253,200,10,.42),rgba(245,163,11,.14) 45%,transparent 72%)}
+.hero>.wrap{width:100%}
+.hero .topo{padding-top:max(24px,env(safe-area-inset-top))}
+.hero .logo{height:30px;width:auto}
+.hero .conteudo{padding-top:40px}
+.hero .eyebrow{color:var(--sun-2);display:inline-flex;align-items:center;gap:10px}
+.hero .eyebrow::before{content:"";width:28px;height:1px;background:currentColor;opacity:.75}
+.titulo{font-family:var(--fs);font-size:clamp(46px,13vw,86px);line-height:.98;letter-spacing:-.012em;margin-top:18px;text-wrap:balance}
+.titulo em{font-style:italic;color:var(--sun);padding-right:.06em}
+.titulo .w{display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.1em;margin-bottom:-.1em}
+.titulo .w>*{display:inline-block}
+.hero .lead{margin-top:20px;font-size:18px;line-height:1.55;color:#C6D6E2;max-width:36ch;text-wrap:pretty}
+.acoes{display:flex;flex-wrap:wrap;align-items:center;gap:14px 20px;margin-top:28px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;font:600 17px/1 var(--ff);text-decoration:none;border-radius:999px;
+padding:17px 24px;transition:transform .25s var(--ease),box-shadow .25s var(--ease),background-color .25s}
+.btn:active{transform:scale(.98)}
+.btn:focus-visible{outline:3px solid var(--sun-2);outline-offset:3px}
+.btn-sol{background:var(--sun);color:#1D1500;box-shadow:0 12px 32px -12px rgba(253,200,10,.75)}
+.link-claro{color:#D8E4EC;font-weight:600;font-size:16px;text-decoration:none;display:inline-flex;align-items:center;gap:8px}
+.link-claro svg{transition:transform .3s var(--ease)}
+.link-claro:hover svg{transform:translateY(3px)}
+.link-claro:focus-visible{outline:2px solid var(--sun-2);outline-offset:4px;border-radius:4px}
+.palco{position:relative;flex:1;min-height:250px;margin-top:8px}
+.sol{position:absolute;left:50%;bottom:22px;width:230px;height:230px;margin-left:-115px;border-radius:50%;
+background:radial-gradient(circle,#FFF7D1 0%,#FFE27A 32%,#FDC80A 60%,#F5A30B 100%);
+box-shadow:0 0 70px 26px rgba(253,200,10,.38),0 0 200px 90px rgba(245,163,11,.2)}
+.sol::after{content:"";position:absolute;inset:-34px;border-radius:50%;background:radial-gradient(circle,rgba(255,226,122,.35),transparent 68%)}
+.horizonte{position:absolute;left:0;bottom:-1px;width:100%;height:150px;display:block}
+.fila polygon{fill:url(#gPainel);stroke:#4F86AD;stroke-width:.7}
+.fila .borda{stroke:#FFE9A0;stroke-width:1.1;opacity:.8}
+.fila .poste{stroke:#06263D;stroke-width:1.8}
 
-.nomes{margin:18px 0 0;padding:18px 20px;border-left:3px solid var(--line);background:rgba(255,255,255,.03);
-border-radius:0 12px 12px 0;font-size:16px;color:#BFD2DE;line-height:1.55}
-.nomes b{color:var(--white)}
+/* animações da abertura */
+.js .sol{animation:nascer 3s var(--ease) .1s both}
+.js .sol::after{animation:pulsar 4.5s ease-in-out 3s infinite alternate}
+.js .aurora{animation:surgir 3.4s ease-out both}
+.js .estrelas{animation:apagar 3.6s ease .5s both}
+.js .titulo .w>*{animation:subir 1.05s var(--ease) both;animation-delay:calc(.25s + var(--i)*.07s)}
+.js .hero .lead,.js .hero .acoes,.js .hero .eyebrow{animation:aparecer 1s var(--ease) both}
+.js .hero .eyebrow{animation-delay:.1s}.js .hero .lead{animation-delay:.95s}.js .hero .acoes{animation-delay:1.15s}
+.js .varredura{animation:varrer 5.5s ease-in-out 2.6s infinite}
+@keyframes nascer{from{transform:translateY(62%) scale(.9);opacity:.5}to{transform:none;opacity:1}}
+@keyframes pulsar{from{opacity:.55;transform:scale(.96)}to{opacity:1;transform:scale(1.06)}}
+@keyframes surgir{from{opacity:0}to{opacity:1}}
+@keyframes apagar{from{opacity:.95}to{opacity:.35}}
+@keyframes subir{from{transform:translateY(108%)}to{transform:none}}
+@keyframes aparecer{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@keyframes varrer{0%{transform:translateX(-120px)}55%,100%{transform:translateX(520px)}}
 
-.reais{margin:20px 0 0;background:var(--surf);border:1px solid rgba(245,166,35,.42);border-radius:17px;padding:22px}
-.reais .frase{font-size:19px;line-height:1.5}
-.reais .frase b{color:var(--gold)}
-.reais .grade{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:18px 0 0}
-.reais .c{background:#041a26;border:1px solid var(--line);border-radius:11px;padding:12px 6px;text-align:center}
-.reais .c span{display:block;font-size:13px;color:var(--mut);font-weight:600}
-.reais .c b{display:block;font-size:19px;margin-top:4px;color:#FF9095;font-variant-numeric:tabular-nums}
-.reais .obs{margin:14px 0 0;font-size:14.5px;color:var(--mut);line-height:1.5}
-@media(max-width:420px){.reais .grade{grid-template-columns:repeat(2,1fr)}}
+/* ---------- seções ---------- */
+.sec{padding-top:88px}
+.cab .eyebrow{color:var(--ink-3);display:flex;align-items:center;gap:12px}
+.cab .eyebrow b{color:var(--amber-ink);font-weight:700}
+.cab .eyebrow::after{content:"";flex:1;height:1px;background:var(--line-2);max-width:90px}
+.cab h2{font-family:var(--fs);font-size:clamp(38px,10vw,58px);line-height:1.02;letter-spacing:-.01em;margin-top:14px;text-wrap:balance}
+.cab h2 em{font-style:italic;color:var(--amber-ink)}
+.sub{margin-top:16px;color:var(--ink-2);font-size:18px;text-wrap:pretty}
+.card{background:var(--card);border:1px solid var(--line);border-radius:24px;
+box-shadow:0 1px 0 rgba(6,43,68,.03),0 22px 44px -28px rgba(6,43,68,.3)}
+.nota{margin-top:20px;font-size:15.5px;line-height:1.6;color:var(--ink-2);padding-left:16px;border-left:2px solid var(--line-2);text-wrap:pretty}
+.nota b{color:var(--ink)}
+h3.ponte{font-family:var(--fs);font-size:30px;line-height:1.1;margin-top:40px;text-wrap:balance}
+h3.ponte em{font-style:italic;color:var(--amber-ink)}
 
-.cal{margin:20px 0 0;display:grid;gap:12px}
-.cl{display:grid;grid-template-columns:34px 1fr;gap:16px;align-items:start;
-background:var(--surf);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
-.cl.on{border-color:rgba(245,166,35,.5);background:rgba(245,166,35,.09)}
-.cl.full{border-color:rgba(229,72,77,.45);background:rgba(229,72,77,.08)}
-.cl .n{width:34px;height:34px;border-radius:50%;background:var(--surf2);color:var(--mut);
-display:grid;place-items:center;font-size:15px;font-weight:800}
-.cl.on .n{background:var(--gold);color:var(--navy)} .cl.full .n{background:var(--red);color:#fff}
-.cl .w b{display:block;font-size:17.5px;margin-bottom:3px}
-.cl .w span{color:#BFD2DE;font-size:16.5px;line-height:1.5;display:block}
+/* entrada ao rolar */
+.js .rv{opacity:0;transform:translateY(26px);transition:opacity .9s var(--ease),transform .9s var(--ease);transition-delay:var(--d,0s)}
+.js .rv.in{opacity:1;transform:none}
 
-.calc{margin:20px 0 0;background:var(--surf);border:1px solid rgba(245,166,35,.42);border-radius:17px;overflow:hidden}
-.calc .hd{padding:22px 22px 19px;border-bottom:1px solid var(--line);background:rgba(245,166,35,.07)}
-.calc .hd b{display:block;font-size:17px;margin-bottom:7px}
-.calc .hd p{margin:0;color:#BFD2DE;font-size:16px;line-height:1.5}
-.calc .body{padding:22px}
-.fields{display:grid;gap:16px}
-@media(min-width:560px){.fields{grid-template-columns:1fr 1fr}.fw{grid-column:1 / -1}}
-.fld label{display:block;font-size:16px;font-weight:700;margin-bottom:7px}
-.fld .hint{display:block;font-weight:400;color:var(--mut);font-size:14px;margin-top:3px;line-height:1.4}
-.fld input,.fld select{width:100%;background:#041a26;border:1px solid var(--line);border-radius:10px;
-padding:14px;color:#EDF3F7;font-family:var(--ff);font-size:18px;font-weight:600;-webkit-appearance:none;appearance:none}
-.fld select{background-image:linear-gradient(45deg,transparent 50%,var(--mut) 50%),linear-gradient(135deg,var(--mut) 50%,transparent 50%);
-background-position:calc(100% - 20px) 23px,calc(100% - 14px) 23px;background-size:6px 6px,6px 6px;background-repeat:no-repeat;padding-right:40px}
-.fld input:focus,.fld select:focus{outline:2px solid var(--gold);outline-offset:1px;border-color:var(--gold)}
-.fld input::placeholder{color:#4C6C7E;font-weight:400}
-.calc .go{width:100%;margin-top:20px;background:var(--gold);color:#011D2E;border:0;border-radius:11px;
-padding:17px;font-family:var(--ff);font-size:18px;font-weight:800;cursor:pointer}
-.calc .go:hover{background:#FFBB44}
-.calc .go:focus-visible{outline:3px solid var(--neon);outline-offset:2px}
-.res{margin-top:22px;padding-top:22px;border-top:1px solid var(--line)}
+/* 01 · o banco de energia */
+.banco{margin:28px 0 0;overflow:hidden}
+.banco svg{display:block;width:100%;height:auto}
+.banco svg text{font-family:var(--ff)}
+.banco .c-noite,.banco .lua,.banco .estrelinhas,.banco .selo{opacity:0}
+.banco .c-noite,.banco .c-dia,.banco .lua,.banco .astro-sol,.banco .estrelinhas,.banco .selo{transition:opacity 1.2s var(--ease)}
+.banco.noite .c-noite,.banco.noite .lua,.banco.noite .estrelinhas,.banco.noite .selo{opacity:1}
+.banco.noite .astro-sol{opacity:0}
+.banco .chao{fill:#EFE7D6;transition:fill 1.2s}.banco.noite .chao{fill:#17384F}
+.banco .janela{fill:#E4EEF6;transition:fill 1s}.banco.noite .janela{fill:#FDC80A}
+.banco .fluxo{animation:fluir 1.3s linear infinite}
+.banco.noite .fluxo{animation-direction:reverse}
+@keyframes fluir{to{stroke-dashoffset:-32}}
+.fases{list-style:none;margin:0;padding:18px 20px 20px;display:grid;gap:12px;border-top:1px solid var(--line)}
+.fases li{display:grid;grid-template-columns:30px 1fr;gap:12px;align-items:start;font-size:16.5px;line-height:1.5;color:var(--ink-2);transition:opacity .6s}
+.fases li b{color:var(--ink)}
+.fases .ic{width:30px;height:30px;border-radius:50%;display:grid;place-items:center}
+.fases .f-dia .ic{background:#FFF3C4;color:var(--amber)}
+.fases .f-noite .ic{background:#DCE7F1;color:var(--navy)}
+.js .banco:not(.noite) .f-noite,.js .banco.noite .f-dia{opacity:.5}
+.dois{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px}
+.mud{padding:20px 18px 18px;position:relative;overflow:hidden}
+.mud-tag{font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3)}
+.mud-nome{font-size:15px;font-weight:600;margin-top:10px;color:var(--ink-2)}
+.mud-num{font-size:clamp(30px,8.4vw,40px);font-weight:700;letter-spacing:-.025em;line-height:1.05;margin-top:2px;display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+.mud-num .de{color:var(--ink-3);font-weight:600;font-size:.62em;text-decoration:line-through;text-decoration-thickness:2px;text-decoration-color:rgba(185,69,47,.6)}
+.mud-num .para{color:var(--coral)}
+.mud-num .novo{color:var(--coral)}
+.mud-txt{font-size:15px;line-height:1.5;color:var(--ink-2);margin-top:10px}
+.mud::before{content:"";position:absolute;left:0;top:0;height:3px;width:100%;background:linear-gradient(90deg,var(--sun),var(--coral));transform-origin:0 50%}
+.js .mud::before{transform:scaleX(0);transition:transform 1.2s var(--ease) .3s}
+.js .in .mud::before{transform:scaleX(1)}
+
+/* 02 · em reais */
+.kwh{margin-top:28px;padding:22px 20px}
+.kwh-rot{font-size:15.5px;font-weight:600;color:var(--ink-2)}
+.kwh-par{display:flex;align-items:center;gap:12px;margin-top:14px}
+.kwh-par>div{flex:1}
+.kwh-par .ano{display:block;font-size:12.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3)}
+.kwh-par .val{display:block;white-space:nowrap;font-size:clamp(30px,8.4vw,44px);font-weight:700;letter-spacing:-.03em;line-height:1.1;margin-top:4px}
+.kwh-par .antes .val{color:var(--ink-3)}
+.kwh-par .depois .val{color:var(--coral)}
+.kwh-par .seta{flex:0 0 auto;color:var(--ink-3)}
+.kwh-obs{font-size:13.5px;color:var(--ink-3);margin-top:12px}
+.frase{margin-top:26px;font-size:21px;line-height:1.45;text-wrap:pretty}
+.frase b{background:linear-gradient(transparent 62%,rgba(253,200,10,.55) 62%);font-weight:700}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:20px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 8px 14px;text-align:center}
+.kpi .k-kwh{display:block;font-size:13px;font-weight:600;color:var(--ink-3)}
+.kpi .k-val{display:block;font-size:24px;font-weight:700;letter-spacing:-.02em;color:var(--coral);margin-top:6px}
+.kpi .k-mes{display:block;font-size:12px;color:var(--ink-3);margin-top:2px}
+@media(max-width:430px){.kpis{grid-template-columns:repeat(2,1fr)}.kpi .k-val{font-size:28px}}
+
+/* 03 · quando */
+.tempo{list-style:none;margin:30px 0 0;padding:0;position:relative}
+.tempo::before,.tempo::after{content:"";position:absolute;left:27px;top:30px;bottom:30px;width:2px}
+.tempo::before{background:var(--line-2)}
+.tempo::after{background:linear-gradient(var(--leaf),var(--sun) 50%,var(--coral));transform-origin:50% 0}
+.js .tempo::after{transform:scaleY(0);transition:transform 1.8s var(--ease) .2s}
+.js .tempo.in::after{transform:none}
+.lt{position:relative;display:grid;grid-template-columns:56px 1fr;gap:18px;align-items:start;padding:12px 0}
+.lt-mes{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;letter-spacing:.1em;
+background:var(--card);border:1px solid var(--line-2);color:var(--ink-2);position:relative;z-index:1}
+.lt-jan .lt-mes{background:var(--sun);border-color:transparent;color:#1D1500}
+.lt-fev .lt-mes{background:var(--coral);border-color:transparent;color:#fff}
+.lt b{display:block;font-size:18.5px;margin-top:5px}
+.lt .tx{display:block;color:var(--ink-2);font-size:16.5px;line-height:1.5;margin-top:2px}
+.lt .selo-lt{display:inline-block;margin-top:8px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;padding:4px 10px;border-radius:999px;background:var(--leaf-soft);color:var(--leaf-ink)}
+.lt-jan .selo-lt{background:#FFF1C2;color:var(--amber-ink)}
+.lt-fev .selo-lt{background:#F8E1DB;color:var(--coral)}
+
+/* 04 · calculadora */
+.calc{background:radial-gradient(120% 70% at 100% 0%,rgba(253,200,10,.16),transparent 55%),linear-gradient(165deg,#073150,#031A2B 70%);
+color:#EEF4F8;border-radius:30px;padding:36px 22px 26px;box-shadow:0 34px 70px -34px rgba(2,22,36,.7)}
+.calc .cab .eyebrow{color:#8FA9BC}.calc .cab .eyebrow b{color:var(--sun)}.calc .cab .eyebrow::after{background:rgba(255,255,255,.18)}
+.calc .cab h2 em{color:var(--sun)}
+.calc .sub{color:#B7CAD8}
+.mini{margin:26px 4px 0;background:#F7F3EA;color:var(--ink);border-radius:14px;padding:12px 16px 6px;font-size:14.5px;transform:rotate(-1.2deg);
+box-shadow:0 16px 34px -18px rgba(0,0,0,.6)}
+.mini-cab{display:flex;justify-content:space-between;font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:#6C7F8C;padding-bottom:6px;border-bottom:1px solid rgba(6,43,68,.12)}
+.mini-lin{display:flex;align-items:center;gap:10px;padding:9px 0}
+.mini-lin+.mini-lin{border-top:1px solid rgba(6,43,68,.08)}
+.mini-lin i{flex:1;height:1px;background:rgba(6,43,68,.14)}
+.mini-lin b{background:var(--sun);padding:2px 9px;border-radius:7px;font-weight:700}
+.calc-dica{margin-top:16px;font-size:15.5px;line-height:1.55;color:#C6D6E2}
+.calc-dica strong{color:#fff}
+.campos{display:grid;gap:16px;margin-top:24px}
+@media(min-width:560px){.campos{grid-template-columns:1fr 1fr}.largo{grid-column:1/-1}}
+.campo label{display:block;font-weight:600;font-size:16px}
+.campo .ajuda{display:block;font-weight:400;color:#9DB4C4;font-size:14px;margin-top:2px;line-height:1.4}
+.campo .op{color:#9DB4C4;font-weight:500}
+.campo input,.campo select{margin-top:9px;width:100%;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.18);border-radius:14px;
+padding:15px 16px;color:#fff;font:600 19px var(--ff);-webkit-appearance:none;appearance:none;transition:border-color .2s,background-color .2s,box-shadow .2s}
+.campo input::placeholder{color:#6F8899;font-weight:400}
+.campo input:focus,.campo select:focus{outline:none;border-color:var(--sun);background-color:rgba(255,255,255,.1);box-shadow:0 0 0 4px rgba(253,200,10,.2)}
+.campo select{background-image:linear-gradient(45deg,transparent 50%,#9DB4C4 50%),linear-gradient(135deg,#9DB4C4 50%,transparent 50%);
+background-position:calc(100% - 22px) 26px,calc(100% - 16px) 26px;background-size:6px 6px,6px 6px;background-repeat:no-repeat;padding-right:44px}
+.campo select option{color:#0B2233}
+.go{margin-top:22px;width:100%;border:0;border-radius:999px;padding:19px;background:var(--sun);color:#1D1500;font:700 17.5px var(--ff);cursor:pointer;
+box-shadow:0 16px 34px -14px rgba(253,200,10,.65);transition:transform .2s var(--ease),box-shadow .2s}
+.go:active{transform:scale(.985)}
+.go:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.res{margin-top:24px;padding-top:24px;border-top:1px solid rgba(255,255,255,.12)}
 .res[hidden],.err[hidden],.rw[hidden]{display:none}
-.res .big{text-align:center;padding:4px 0 16px}
-.res .big .lb{font-size:13px;font-weight:800;letter-spacing:.11em;text-transform:uppercase;color:var(--mut)}
-.res .big .vv{font-size:clamp(36px,10vw,48px);font-weight:800;letter-spacing:-.035em;color:#FF9095;margin-top:9px;line-height:1}
-.res .big .sm{font-size:16px;color:#BFD2DE;margin-top:10px}
-.rw{display:flex;justify-content:space-between;gap:14px;padding:13px 2px;border-bottom:1px solid var(--line);font-size:16.5px}
+.res.pop{animation:aparecer .7s var(--ease) both}
+.res .big{text-align:center;padding-bottom:16px}
+.res .lb{font-size:12.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#9DB4C4}
+.res .vv{white-space:nowrap;font-weight:700;font-size:clamp(46px,13.5vw,64px);line-height:1;letter-spacing:-.035em;color:#FFB4A4;margin-top:10px}
+.res .sm{color:#C6D6E2;margin-top:10px;font-size:16px}
+.rw{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:14px 0;border-bottom:1px solid rgba(255,255,255,.1);font-size:16.5px}
 .rw:last-of-type{border-bottom:0}
-.rw span:first-child{color:#BFD2DE}
-.rw b{font-variant-numeric:tabular-nums;white-space:nowrap}
-.rw b.ok{color:var(--neon)}
-.tip{margin-top:18px;background:rgba(61,245,92,.1);border:1px solid rgba(61,245,92,.4);
-border-radius:12px;padding:17px 19px;font-size:16.5px;line-height:1.5}
-.tip b{color:var(--neon);display:block;margin-bottom:4px}
-.warn{margin-top:15px;font-size:14px;color:var(--mut);line-height:1.5}
-.err{margin-top:15px;background:rgba(229,72,77,.12);border:1px solid rgba(229,72,77,.4);
-border-radius:11px;padding:15px 17px;font-size:16px;color:#FFC4C6}
+.rw span{color:#C6D6E2}
+.rw b{white-space:nowrap}
+.rw b.verde{color:#A6E294}
+.tip{margin-top:16px;background:rgba(90,160,70,.15);border:1px solid rgba(90,160,70,.42);border-radius:16px;padding:16px 18px;font-size:16px;line-height:1.5}
+.tip b{display:block;color:#B4EAA3;margin-bottom:4px}
+.warn{margin-top:14px;font-size:14px;line-height:1.5;color:#9DB4C4}
+.err{margin-top:16px;background:rgba(185,69,47,.2);border:1px solid rgba(255,170,150,.42);border-radius:14px;padding:14px 16px;color:#FFD3C9;font-size:16px}
 
-.dobro{margin:22px 0 0;background:linear-gradient(162deg,rgba(61,245,92,.16),rgba(61,245,92,.04));
-border:1px solid rgba(61,245,92,.45);border-radius:18px;padding:30px 22px;text-align:center}
-.dobro .lb{font-size:12.5px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--neon);margin-bottom:13px}
-.dobro .big{font-size:clamp(26px,7vw,36px);font-weight:800;letter-spacing:-.03em;line-height:1.18;color:var(--neon);text-wrap:balance}
-.dobro .sm{margin-top:16px;font-size:17.5px;color:#CFDDE8;line-height:1.55}
-.graf{margin:20px 0 0;background:var(--surf);border:1px solid var(--line);border-radius:17px;padding:22px 20px 16px}
-.graf svg{width:100%;height:150px;display:block}
-.leg{display:flex;gap:22px;flex-wrap:wrap;font-size:14px;font-weight:700;color:#BFD2DE;margin-bottom:14px}
-.leg i{display:inline-block;width:20px;height:3px;border-radius:2px;margin-right:8px;vertical-align:middle}
-.hrs{display:flex;justify-content:space-between;font-size:13.5px;color:var(--mut);padding:9px 2px 0;font-weight:600}
+/* 05 · a parte boa */
+.boa{background:radial-gradient(90% 46% at 50% 0%,rgba(253,200,10,.24),transparent 72%)}
+.comp{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:28px}
+.comp>div{border-radius:20px;padding:18px 16px}
+.comp-a{background:var(--leaf-soft);border:1px solid rgba(62,142,58,.35)}
+.comp-b{background:var(--card);border:1px solid var(--line)}
+.comp-rot{display:block;font-size:13.5px;font-weight:600;color:var(--ink-2);line-height:1.35}
+.comp-val{display:block;font-size:clamp(32px,9.4vw,42px);font-weight:700;letter-spacing:-.03em;line-height:1.1;margin-top:8px}
+.comp-a .comp-val{color:var(--leaf-ink)}
+.comp-un{display:block;font-size:13px;color:var(--ink-3);margin-top:4px;line-height:1.35}
+.grafico{margin:16px 0 0;padding:18px 14px 14px}
+.leg{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:13.5px;font-weight:600;color:var(--ink-2);padding:0 4px 8px}
+.leg i{display:inline-block;width:16px;height:3px;border-radius:2px;margin-right:7px;vertical-align:middle}
+.leg .k-prod{background:#B97C00}.leg .k-cons{background:#2A6FA8}.leg .k-hora{width:12px;height:11px;border-radius:3px;background:rgba(62,142,58,.35)}
+.grafico svg{display:block;width:100%;height:auto;overflow:visible}
+.eixo{stroke:rgba(6,43,68,.16);stroke-width:1}
+.a-prod{fill:rgba(253,200,10,.2)}
+.a-hora{fill:rgba(62,142,58,.3)}
+.l-prod,.l-cons{fill:none;stroke-width:3.4;stroke-linejoin:round;stroke-linecap:round}
+.l-prod{stroke:#B97C00}.l-cons{stroke:#2A6FA8}
+.rot{font-family:var(--ff);font-weight:600;font-size:22px;fill:var(--ink-2)}
+.rot-forte{fill:var(--leaf-ink)}
+.rot-rede{font-size:20px}
+.eixo-x{display:flex;justify-content:space-between;font-size:12.5px;color:var(--ink-3);padding:4px 6px 0}
+.ilus{font-size:12.5px;color:var(--ink-3);padding:8px 6px 0}
+.js .l-prod,.js .l-cons{stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset 2s var(--ease) .2s}
+.js .l-cons{transition-delay:.5s}
+.js .grafico.in .l-prod,.js .grafico.in .l-cons{stroke-dashoffset:0}
+.js .a-prod,.js .a-hora,.js .grafico .rot{opacity:0;transition:opacity 1s ease 1.5s}
+.js .grafico.in .a-prod,.js .grafico.in .a-hora,.js .grafico.in .rot{opacity:1}
 
+/* 06 · dicas */
+.faixa{margin-top:26px}
+.faixa-barra{position:relative;height:12px;border-radius:999px;background:linear-gradient(90deg,#0B2D46,#2C6283 30%,#E9DFC9 37.5%,#E9DFC9 66.7%,#2C6283 74%,#0B2D46)}
+.faixa-sol{position:absolute;top:-3px;bottom:-3px;left:37.5%;width:29.2%;border-radius:999px;background:linear-gradient(90deg,#FFE27A,var(--sun),#FFE27A);
+box-shadow:0 0 18px rgba(253,200,10,.65);transform-origin:50% 50%}
+.js .faixa-sol{transform:scaleX(0);transition:transform 1.3s var(--ease) .25s}
+.js .faixa.in .faixa-sol{transform:none}
+.faixa-h{position:relative;height:22px;margin-top:8px;font-size:12.5px;font-weight:600;color:var(--ink-3)}
+.faixa-h span{position:absolute;transform:translateX(-50%)}
+.faixa-h span:first-child{transform:none}.faixa-h span:last-child{transform:translateX(-100%)}
 .dicas{list-style:none;padding:0;margin:20px 0 0;display:grid;gap:12px}
-.dicas li{background:var(--surf);border:1px solid var(--line);border-radius:14px;padding:18px 20px;
-display:grid;grid-template-columns:30px 1fr;gap:15px;align-items:start}
-.dicas .ic{font-size:22px;line-height:1.05}
-.dicas b{display:block;margin-bottom:3px;font-size:17.5px}
-.dicas .d{color:#BFD2DE;font-size:16.5px;line-height:1.5}
+.dica{display:grid;grid-template-columns:48px 1fr;gap:16px;align-items:start;padding:18px 18px}
+.dica .ic{width:48px;height:48px;border-radius:14px;background:#FFF3C4;color:var(--amber-ink);display:grid;place-items:center}
+.dica b{display:block;font-size:17.5px;line-height:1.35}
+.dica .d{display:block;color:var(--ink-2);font-size:16px;line-height:1.5;margin-top:3px}
 
-.fora{margin:20px 0 0;background:rgba(79,196,107,.1);border:1px solid rgba(79,196,107,.45);border-radius:15px;padding:23px}
-.fora b{display:block;font-size:19px;color:var(--green);margin-bottom:9px}
-.fora p{color:#CFDDE8;font-size:17px;line-height:1.55}
-.fora p+p{margin-top:10px}
+/* 07 · fora disso */
+.fora{margin-top:26px;display:grid;grid-template-columns:44px 1fr;gap:16px;align-items:start;background:var(--leaf-soft);border:1px solid rgba(62,142,58,.35);border-radius:24px;padding:22px 20px}
+.fora .ic{width:44px;height:44px;border-radius:50%;background:var(--leaf-ink);color:#fff;display:grid;place-items:center}
+.fora b{display:block;font-size:18.5px;line-height:1.35;color:var(--leaf-ink)}
+.fora p{color:var(--ink-2);font-size:16.5px;line-height:1.55;margin-top:8px}
+.fora p strong{color:var(--ink)}
+.js .fora .check{stroke-dasharray:24;stroke-dashoffset:24;transition:stroke-dashoffset .8s var(--ease) .5s}
+.js .fora.in .check{stroke-dashoffset:0}
 
-details{background:var(--surf);border:1px solid var(--line);border-radius:14px;margin-bottom:11px;overflow:hidden}
-details[open]{border-color:rgba(245,166,35,.45);background:var(--surf2)}
-summary{cursor:pointer;padding:18px 20px;font-weight:700;font-size:17.5px;list-style:none;
-display:flex;gap:13px;align-items:baseline}
-summary::-webkit-details-marker{display:none}
-summary::before{content:"+";color:var(--gold);font-weight:800;font-size:21px;line-height:1;flex:0 0 auto}
-details[open] summary::before{content:"–"}
-summary:hover{color:var(--gold)}
-summary:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
-.ans{padding:0 20px 20px 46px;color:#BFD2DE;font-size:17px;line-height:1.55}
-.ans p{margin:0 0 10px}.ans p:last-child{margin:0}
-.ans strong{color:var(--white)}
+/* 08 · dúvidas */
+.faqs{margin-top:26px}
+.faq{border-bottom:1px solid var(--line-2)}
+.faq:first-child{border-top:1px solid var(--line-2)}
+.faq summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:20px 2px;font-weight:600;font-size:17.5px;line-height:1.4}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary:focus-visible{outline:2px solid var(--amber);outline-offset:2px;border-radius:6px}
+.mais{flex:0 0 auto;width:30px;height:30px;border-radius:50%;border:1px solid var(--line-2);position:relative;transition:transform .35s var(--ease),background-color .3s,border-color .3s}
+.mais::before,.mais::after{content:"";position:absolute;left:50%;top:50%;width:12px;height:1.8px;margin:-.9px 0 0 -6px;background:var(--ink);border-radius:2px}
+.mais::after{transform:rotate(90deg)}
+.faq[open] .mais{transform:rotate(45deg);background:var(--sun);border-color:var(--sun)}
+.ans{padding:0 2px 20px;color:var(--ink-2);font-size:16.5px;line-height:1.6;overflow:hidden}
+.ans p+p{margin-top:10px}
+.ans strong{color:var(--ink)}
 
-.cta{margin:46px 0 0;background:radial-gradient(120% 100% at 50% 0%,rgba(61,245,92,.14),transparent 62%),
-linear-gradient(168deg,var(--navy),var(--surf));border:1px solid var(--line);
-border-radius:19px;padding:34px 24px;text-align:center}
-.cta h2{font-size:clamp(23px,6vw,29px);margin-bottom:12px}
-.cta p{margin:0 0 22px;color:#BFD2DE;font-size:17.5px}
-.cta .btn{display:inline-block;background:var(--neon);color:#04140A;font-weight:800;font-size:18px;
-text-decoration:none;padding:17px 34px;border-radius:12px}
-.cta .btn:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
-.cta .alt{margin:17px 0 0;font-size:15px;color:var(--mut)}
-.rodape{margin:42px 0 0;padding:26px 0 54px;border-top:1px solid var(--line);text-align:center;
-color:var(--mut);font-size:14px;line-height:1.65}
-.rodape img{height:24px;width:auto;opacity:.72;margin-bottom:15px}
-.rodape .legal{margin-top:14px;font-size:12.5px;opacity:.72;max-width:58ch;margin-inline:auto}
+/* fechamento */
+.cta-final{padding:88px 0 0}
+.cta{position:relative;overflow:hidden;text-align:center;color:#EEF4F8;border-radius:30px;padding:44px 24px 34px;
+background:radial-gradient(90% 70% at 50% 0%,rgba(253,200,10,.22),transparent 60%),linear-gradient(170deg,#073150,#021624)}
+.cta h2{font-family:var(--fs);font-size:clamp(38px,10vw,54px);line-height:1.02}
+.cta h2 em{font-style:italic;color:var(--sun)}
+.cta p{color:#C6D6E2;margin:14px auto 0;max-width:34ch;font-size:17.5px}
+.btn-whats{margin-top:26px;background:#2F7A2B;color:#fff;box-shadow:0 14px 34px -14px rgba(47,122,43,.8);position:relative;overflow:hidden}
+.btn-whats::after{content:"";position:absolute;top:0;bottom:0;width:60px;left:-80px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent);transform:skewX(-20deg)}
+.js .btn-whats::after{animation:brilho 4.5s ease-in-out 1.5s infinite}
+@keyframes brilho{0%{left:-80px}35%,100%{left:120%}}
+.cta .alt{font-size:15px;color:#8FA9BC;margin-top:18px}
+.rodape{padding:48px 0 calc(110px + env(safe-area-inset-bottom));text-align:center;color:var(--ink-3);font-size:14px;line-height:1.65}
+.rodape img{height:28px;width:auto;margin:0 auto 16px}
+.rodape .legal{margin:14px auto 0;font-size:12.5px;max-width:60ch}
+
+/* botão que acompanha a leitura */
+.pilula{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));z-index:55;transform:translate(-50%,24px);opacity:0;pointer-events:none;
+display:inline-flex;align-items:center;gap:10px;background:#062B44;color:#fff;text-decoration:none;font:600 15.5px/1 var(--ff);padding:15px 20px;border-radius:999px;
+box-shadow:0 14px 34px -10px rgba(2,22,36,.55);white-space:nowrap;transition:opacity .35s var(--ease),transform .35s var(--ease)}
+.pilula i{width:10px;height:10px;border-radius:50%;background:var(--sun);box-shadow:0 0 10px var(--sun)}
+.pilula.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.pilula:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
+
+@media (prefers-reduced-motion:reduce){
+html{scroll-behavior:auto}
+*,*::before,*::after{animation:none!important;transition:none!important}
+.js .rv{opacity:1;transform:none}
+.fases li{opacity:1!important}
+}
 </style>
 </head>
 <body>
 
+<div class="progresso" id="progresso" aria-hidden="true"></div>
+
 <header class="hero">
-  <div class="wrap">
-    <img src="logo.png" alt="Polaris Energia Solar">
-    <h1>Sua conta de luz vai ficar mais cara a partir de <em>janeiro</em></h1>
-    <p>São duas mudanças previstas em lei, para quem tem energia solar instalada de 2023 para cá. A sua usina segue gerando igual: o que muda é o valor da energia que passa pela rede.</p>
-    <p class="tempo">⏱ Leitura de 3 minutos</p>
+  <div class="estrelas" aria-hidden="true"></div>
+  <div class="aurora" aria-hidden="true"></div>
+  <div class="wrap topo"><img class="logo" src="logo.png" alt="Polaris Energia Solar" width="188" height="30"></div>
+  <div class="wrap conteudo">
+    <p class="eyebrow">Aviso aos clientes · 2027</p>
+    <h1 class="titulo"><span class="w"><span style="--i:0">Sua</span></span> <span class="w"><span style="--i:1">conta</span></span> <span class="w"><span style="--i:2">de</span></span> <span class="w"><span style="--i:3">luz</span></span> <span class="w"><span style="--i:4">muda</span></span> <span class="w"><span style="--i:5">a</span></span> <span class="w"><span style="--i:6">partir</span></span> <span class="w"><span style="--i:7">de</span></span> <span class="w"><em style="--i:8">janeiro</em></span></h1>
+    <p class="lead">São duas mudanças na lei, para quem tem energia solar instalada de 2023 para cá. Sua usina segue gerando igual: o que muda é o valor da energia que passa pela rede.</p>
+    <div class="acoes">
+      <a class="btn btn-sol" href="#calculadora">Calcular a minha conta</a>
+      <a class="link-claro" href="#muda">Entender em 3 minutos <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1v11M2 7.5 7 12.5l5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+    </div>
+  </div>
+  <div class="palco" aria-hidden="true">
+    <div class="sol"></div>
+    <svg class="horizonte" viewBox="0 0 400 150" preserveAspectRatio="xMidYMax slice">
+      <defs>
+        <linearGradient id="gChao" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0B3958"/><stop offset="1" stop-color="#021624"/></linearGradient>
+        <linearGradient id="gPainel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3B7BA6"/><stop offset="1" stop-color="#0D3A5A"/></linearGradient>
+        <linearGradient id="gBrilho" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFE27A" stop-opacity="0"/><stop offset=".5" stop-color="#FFE9A0" stop-opacity=".85"/><stop offset="1" stop-color="#FFE27A" stop-opacity="0"/></linearGradient>
+        <clipPath id="cPaineis"><polygon points="-10.0,102.3 22.3,90.0 24.8,93.3 -7.5,105.7"/><polygon points="34.0,102.3 66.3,90.0 68.8,93.3 36.5,105.7"/><polygon points="78.0,102.3 110.3,90.0 112.8,93.3 80.5,105.7"/><polygon points="122.0,102.3 154.3,90.0 156.8,93.3 124.5,105.7"/><polygon points="166.0,102.3 198.3,90.0 200.8,93.3 168.5,105.7"/><polygon points="210.0,102.3 242.3,90.0 244.8,93.3 212.5,105.7"/><polygon points="254.0,102.3 286.3,90.0 288.8,93.3 256.5,105.7"/><polygon points="298.0,102.3 330.3,90.0 332.8,93.3 300.5,105.7"/><polygon points="342.0,102.3 374.3,90.0 376.8,93.3 344.5,105.7"/><polygon points="386.0,102.3 418.3,90.0 420.8,93.3 388.5,105.7"/><polygon points="430.0,102.3 462.3,90.0 464.8,93.3 432.5,105.7"/><polygon points="-26.0,127.5 25.0,108.0 28.9,113.3 -22.1,132.8"/><polygon points="42.0,127.5 93.0,108.0 96.9,113.3 45.9,132.8"/><polygon points="110.0,127.5 161.0,108.0 164.9,113.3 113.9,132.8"/><polygon points="178.0,127.5 229.0,108.0 232.9,113.3 181.9,132.8"/><polygon points="246.0,127.5 297.0,108.0 300.9,113.3 249.9,132.8"/><polygon points="314.0,127.5 365.0,108.0 368.9,113.3 317.9,132.8"/><polygon points="382.0,127.5 433.0,108.0 436.9,113.3 385.9,132.8"/><polygon points="450.0,127.5 501.0,108.0 504.9,113.3 453.9,132.8"/></clipPath>
+      </defs>
+      <path d="M0,90 C80,74 150,68 200,68 C252,68 322,74 400,90 L400,150 L0,150 Z" fill="url(#gChao)"/>
+      <g class="fila f0"><polygon points="-10.0,102.3 22.3,90.0 24.8,93.3 -7.5,105.7"/><line class="borda" x1="-10.0" y1="102.3" x2="22.3" y2="90.0"/><line class="poste" x1="7.8" y1="97.5" x2="7.8" y2="114.7"/><polygon points="34.0,102.3 66.3,90.0 68.8,93.3 36.5,105.7"/><line class="borda" x1="34.0" y1="102.3" x2="66.3" y2="90.0"/><line class="poste" x1="51.8" y1="97.5" x2="51.8" y2="114.7"/><polygon points="78.0,102.3 110.3,90.0 112.8,93.3 80.5,105.7"/><line class="borda" x1="78.0" y1="102.3" x2="110.3" y2="90.0"/><line class="poste" x1="95.8" y1="97.5" x2="95.8" y2="114.7"/><polygon points="122.0,102.3 154.3,90.0 156.8,93.3 124.5,105.7"/><line class="borda" x1="122.0" y1="102.3" x2="154.3" y2="90.0"/><line class="poste" x1="139.8" y1="97.5" x2="139.8" y2="114.7"/><polygon points="166.0,102.3 198.3,90.0 200.8,93.3 168.5,105.7"/><line class="borda" x1="166.0" y1="102.3" x2="198.3" y2="90.0"/><line class="poste" x1="183.8" y1="97.5" x2="183.8" y2="114.7"/><polygon points="210.0,102.3 242.3,90.0 244.8,93.3 212.5,105.7"/><line class="borda" x1="210.0" y1="102.3" x2="242.3" y2="90.0"/><line class="poste" x1="227.8" y1="97.5" x2="227.8" y2="114.7"/><polygon points="254.0,102.3 286.3,90.0 288.8,93.3 256.5,105.7"/><line class="borda" x1="254.0" y1="102.3" x2="286.3" y2="90.0"/><line class="poste" x1="271.8" y1="97.5" x2="271.8" y2="114.7"/><polygon points="298.0,102.3 330.3,90.0 332.8,93.3 300.5,105.7"/><line class="borda" x1="298.0" y1="102.3" x2="330.3" y2="90.0"/><line class="poste" x1="315.8" y1="97.5" x2="315.8" y2="114.7"/><polygon points="342.0,102.3 374.3,90.0 376.8,93.3 344.5,105.7"/><line class="borda" x1="342.0" y1="102.3" x2="374.3" y2="90.0"/><line class="poste" x1="359.8" y1="97.5" x2="359.8" y2="114.7"/><polygon points="386.0,102.3 418.3,90.0 420.8,93.3 388.5,105.7"/><line class="borda" x1="386.0" y1="102.3" x2="418.3" y2="90.0"/><line class="poste" x1="403.8" y1="97.5" x2="403.8" y2="114.7"/><polygon points="430.0,102.3 462.3,90.0 464.8,93.3 432.5,105.7"/><line class="borda" x1="430.0" y1="102.3" x2="462.3" y2="90.0"/><line class="poste" x1="447.8" y1="97.5" x2="447.8" y2="114.7"/></g><g class="fila f1"><polygon points="-26.0,127.5 25.0,108.0 28.9,113.3 -22.1,132.8"/><line class="borda" x1="-26.0" y1="127.5" x2="25.0" y2="108.0"/><line class="poste" x1="2.1" y1="119.8" x2="2.1" y2="147.0"/><polygon points="42.0,127.5 93.0,108.0 96.9,113.3 45.9,132.8"/><line class="borda" x1="42.0" y1="127.5" x2="93.0" y2="108.0"/><line class="poste" x1="70.0" y1="119.8" x2="70.0" y2="147.0"/><polygon points="110.0,127.5 161.0,108.0 164.9,113.3 113.9,132.8"/><line class="borda" x1="110.0" y1="127.5" x2="161.0" y2="108.0"/><line class="poste" x1="138.1" y1="119.8" x2="138.1" y2="147.0"/><polygon points="178.0,127.5 229.0,108.0 232.9,113.3 181.9,132.8"/><line class="borda" x1="178.0" y1="127.5" x2="229.0" y2="108.0"/><line class="poste" x1="206.1" y1="119.8" x2="206.1" y2="147.0"/><polygon points="246.0,127.5 297.0,108.0 300.9,113.3 249.9,132.8"/><line class="borda" x1="246.0" y1="127.5" x2="297.0" y2="108.0"/><line class="poste" x1="274.1" y1="119.8" x2="274.1" y2="147.0"/><polygon points="314.0,127.5 365.0,108.0 368.9,113.3 317.9,132.8"/><line class="borda" x1="314.0" y1="127.5" x2="365.0" y2="108.0"/><line class="poste" x1="342.1" y1="119.8" x2="342.1" y2="147.0"/><polygon points="382.0,127.5 433.0,108.0 436.9,113.3 385.9,132.8"/><line class="borda" x1="382.0" y1="127.5" x2="433.0" y2="108.0"/><line class="poste" x1="410.1" y1="119.8" x2="410.1" y2="147.0"/><polygon points="450.0,127.5 501.0,108.0 504.9,113.3 453.9,132.8"/><line class="borda" x1="450.0" y1="127.5" x2="501.0" y2="108.0"/><line class="poste" x1="478.1" y1="119.8" x2="478.1" y2="147.0"/></g>
+      <rect class="varredura" x="-100" y="88" width="100" height="62" fill="url(#gBrilho)" clip-path="url(#cPaineis)"/>
+    </svg>
   </div>
 </header>
 
-<div class="wrap">
-<section class="sec">
-  <h2>Primeiro, o jeito mais fácil de entender</h2>
-  <p class="sub">Pense na rede elétrica como um <strong>banco de energia</strong>.</p>
-  <div class="banco">
-    <div class="pt"><span class="ic">☀️</span><span class="tx">De dia, seu sistema produz mais do que a casa gasta. <b>A sobra fica guardada no banco.</b></span></div>
-    <div class="pt"><span class="ic">🌙</span><span class="tx">De noite, quando o sol vai embora, <b>você busca essa energia de volta</b>, em forma de crédito na conta.</span></div>
-    <div class="pt"><span class="ic">💰</span><span class="tx">Para guardar a sua energia, o banco já fica com uma parte. É o <b>Fio B</b>, que já vem na sua conta desde 2023.</span></div>
+<main>
+<section class="sec" id="muda">
+  <div class="wrap">
+    <div class="cab rv">
+      <p class="eyebrow"><b>01</b> O que muda</p>
+      <h2>A rede funciona como um <em>banco de energia</em></h2>
+    </div>
+    <figure class="banco card rv" id="banco">
+      <svg viewBox="0 0 360 196" role="img" aria-labelledby="bancoT">
+        <title id="bancoT">De dia, a sobra da usina vai para a rede. De noite, ela volta em crédito, e a rede fica com uma parte.</title>
+        <defs>
+          <linearGradient id="gDia" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#D6EAFA"/><stop offset="1" stop-color="#FFF3D3"/></linearGradient>
+          <linearGradient id="gNoite" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#041E33"/><stop offset="1" stop-color="#174A6E"/></linearGradient>
+        </defs>
+        <rect class="c-dia" width="360" height="196" fill="url(#gDia)"/>
+        <rect class="c-noite" width="360" height="196" fill="url(#gNoite)"/>
+        <g class="estrelinhas" fill="#fff"><circle cx="40" cy="26" r="1.2"/><circle cx="128" cy="18" r="1"/><circle cx="168" cy="40" r="1.3"/><circle cx="214" cy="20" r="1"/><circle cx="330" cy="30" r="1.2"/><circle cx="20" cy="70" r="1"/><circle cx="236" cy="58" r="1"/></g>
+        <g class="astro-sol"><circle cx="68" cy="44" r="27" fill="#FDC80A" opacity=".22"/><circle cx="68" cy="44" r="16" fill="#FDC80A"/></g>
+        <path class="lua" d="M75,30 a16,16 0 1,0 0,28 a12.5,12.5 0 1,1 0,-28z" fill="#EAF0F6"/>
+        <rect class="chao" y="164" width="360" height="32"/>
+        <g class="casa">
+          <rect x="62" y="108" width="76" height="56" fill="#FFFFFF" stroke="#062B44" stroke-width="2" stroke-linejoin="round"/>
+          <path d="M52,111 L100,74 L148,111" fill="#FFFFFF" stroke="#062B44" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+          <path d="M64,104 L95,80 L104,87 L73,111 Z" fill="#1E5A86" stroke="#062B44" stroke-width="1.5" stroke-linejoin="round"/>
+          <path d="M69,108 L99,84 M79.5,99.5 L88,106" stroke="#7FB0D3" stroke-width="1"/>
+          <rect class="janela" x="72" y="122" width="16" height="16" rx="2" stroke="#062B44" stroke-width="1.5"/>
+          <rect x="100" y="130" width="20" height="34" rx="2" fill="#062B44"/>
+        </g>
+        <g fill="none" stroke="#062B44" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M266,164 L286,62 L306,164"/>
+          <path d="M256,82 L316,82 M264,100 L308,100"/>
+          <path d="M272,132 L300,132 M268,148 L304,148 M274,118 L298,146 M298,118 L274,146"/>
+        </g>
+        <path d="M126,92 C162,46 222,46 258,82" fill="none" stroke="#062B44" stroke-opacity=".3" stroke-width="2"/>
+        <path class="fluxo" d="M126,92 C162,46 222,46 258,82" fill="none" stroke="#FDC80A" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="2 14"/>
+        <g class="selo"><rect x="250" y="24" width="92" height="28" rx="14" fill="#B9452F"/><text x="296" y="42.5" text-anchor="middle" font-size="12.5" font-weight="600" fill="#fff">fica uma parte</text></g>
+      </svg>
+      <figcaption>
+        <ol class="fases">
+          <li class="f-dia"><span class="ic"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3.2" fill="currentColor"/><path d="M8 .8v2M8 13.2v2M.8 8h2M13.2 8h2M2.9 2.9l1.4 1.4M11.7 11.7l1.4 1.4M2.9 13.1l1.4-1.4M11.7 4.3l1.4-1.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></span><span><b>De dia</b>, seu sistema produz mais do que a casa gasta. A sobra fica guardada no banco.</span></li>
+          <li class="f-noite"><span class="ic"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 2.2A6 6 0 1 0 13.8 11 5 5 0 0 1 10.5 2.2z" fill="currentColor"/></svg></span><span><b>De noite</b>, você busca essa energia de volta, em crédito na conta. E o banco fica com uma parte: é o <b>Fio B</b>, que você já paga hoje.</span></li>
+        </ol>
+      </figcaption>
+    </figure>
+
+    <h3 class="ponte rv">Em 2027, o banco passa a ficar com <em>uma parte maior</em></h3>
+    <div class="dois rv">
+      <div class="card mud">
+        <p class="mud-tag">Mudança 1</p>
+        <p class="mud-nome">Fio B</p>
+        <p class="mud-num"><span class="de">60%</span><span class="para" data-alvo="75" data-de="60" data-suf="%">75%</span></p>
+        <p class="mud-txt">A taxa de uso da rede sobe. Esse degrau estava previsto na lei desde 2022.</p>
+      </div>
+      <div class="card mud">
+        <p class="mud-tag">Mudança 2</p>
+        <p class="mud-nome">ECR</p>
+        <p class="mud-num"><span class="novo">Novo</span></p>
+        <p class="mud-txt">Um encargo que corta cerca de metade do desconto que ainda sobrava.</p>
+      </div>
+    </div>
+    <p class="nota rv"><b>Fio B</b> e <b>ECR</b> são duas coisas diferentes. O Fio B é a parte da rede que você já paga e que sobe um pouco a cada ano. O ECR é novo: ele diminui alguns descontos que a conta de luz de todo mundo paga, e o da energia solar é um deles. Você não precisa decorar nenhum dos dois.</p>
   </div>
-  <div class="ideia"><b>O que muda em 2027:</b> o banco passa a ficar com uma parte maior da energia que volta. São duas mudanças, as duas em lei:
-    <ol>
-      <li>o <b>Fio B</b> sobe de 60% para 75%. Esse degrau estava marcado desde 2022;</li>
-      <li>entra um encargo novo, o <b>ECR</b>, que corta cerca de metade do desconto que ainda sobrava.</li>
+</section>
+
+<section class="sec" id="reais">
+  <div class="wrap">
+    <div class="cab rv">
+      <p class="eyebrow"><b>02</b> Em reais</p>
+      <h2>Quanto isso pesa <em>na sua conta</em></h2>
+    </div>
+    <div class="card kwh rv">
+      <p class="kwh-rot">Cada kWh que volta da rede em crédito economiza</p>
+      <div class="kwh-par">
+        <div class="antes"><span class="ano">Até dezembro</span><span class="val">R$&nbsp;0,73</span></div>
+        <svg class="seta" width="28" height="16" viewBox="0 0 28 16" aria-hidden="true"><path d="M1 8h24M19 2l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div class="depois"><span class="ano">Em 2027</span><span class="val" data-alvo="0.53" data-de="0.73" data-dec="2" data-pre="R$&nbsp;">R$&nbsp;0,53</span></div>
+      </div>
+      <p class="kwh-obs">Valores aproximados, na tarifa da CPFL Paulista, com tributos.</p>
+    </div>
+    <p class="frase rv">Na prática, a conta sobe cerca de <b>R$&nbsp;20 por mês a cada 100 kWh</b> que voltam da rede em crédito.</p>
+    <div class="kpis rv" aria-label="Quanto a conta sobe por mês">
+      <div class="kpi"><span class="k-kwh">200 kWh</span><span class="k-val" data-alvo="40" data-pre="+R$&nbsp;">+R$&nbsp;40</span><span class="k-mes">por mês</span></div>
+      <div class="kpi"><span class="k-kwh">400 kWh</span><span class="k-val" data-alvo="80" data-pre="+R$&nbsp;">+R$&nbsp;80</span><span class="k-mes">por mês</span></div>
+      <div class="kpi"><span class="k-kwh">600 kWh</span><span class="k-val" data-alvo="120" data-pre="+R$&nbsp;">+R$&nbsp;120</span><span class="k-mes">por mês</span></div>
+      <div class="kpi"><span class="k-kwh">800 kWh</span><span class="k-val" data-alvo="160" data-pre="+R$&nbsp;">+R$&nbsp;160</span><span class="k-mes">por mês</span></div>
+    </div>
+    <p class="nota rv">A energia que você usa na hora em que o sol está gerando não muda. Por isso a economia continua: <b>de cada R$&nbsp;100 que a usina economizava, ficam uns R$&nbsp;80 a R$&nbsp;85.</b></p>
+  </div>
+</section>
+
+<section class="sec" id="quando">
+  <div class="wrap">
+    <div class="cab rv">
+      <p class="eyebrow"><b>03</b> Quando</p>
+      <h2>Quando você vai <em>perceber</em></h2>
+      <p class="sub">A mudança começa em 1º de janeiro e conta por dia. Ela aparece conforme a data da leitura, que está escrita na sua conta.</p>
+    </div>
+    <ol class="tempo rv">
+      <li class="lt lt-dez"><span class="lt-mes">DEZ</span><div><b>Conta lida em dezembro</b><span class="tx">Vem normal. Nada muda nela.</span><span class="selo-lt">Normal</span></div></li>
+      <li class="lt lt-jan"><span class="lt-mes">JAN</span><div><b>Conta lida em janeiro</b><span class="tx">Já vem mais alta. Quanto mais tarde a leitura, mais dias de 2027 entram nela.</span><span class="selo-lt">Parte do mês</span></div></li>
+      <li class="lt lt-fev"><span class="lt-mes">FEV</span><div><b>Conta lida em fevereiro</b><span class="tx">É o primeiro mês inteiro na regra nova.</span><span class="selo-lt">Mês inteiro</span></div></li>
     </ol>
-  </div>
-  <div class="nomes"><b>Fio B</b> e <b>ECR</b> são duas coisas diferentes. O Fio B é a parte da rede que você já paga e que sobe um pouco a cada ano. O ECR é novo: ele diminui alguns descontos que a conta de luz de todo mundo paga, e o da energia solar é um deles. Você não precisa decorar nenhum dos dois.</div>
-</section>
-</div>
-
-<div class="wrap">
-<section class="sec">
-  <h2>Quanto é, em reais</h2>
-  <div class="reais">
-    <p class="frase">Na tarifa da CPFL Paulista, a conta sobe cerca de <b>R$ 20 por mês a cada 100 kWh</b> que voltam da rede em crédito.</p>
-    <div class="grade" aria-label="Quanto a conta sobe por mês">
-      <div class="c"><span>200 kWh</span><b>+R$ 40</b></div>
-      <div class="c"><span>400 kWh</span><b>+R$ 80</b></div>
-      <div class="c"><span>600 kWh</span><b>+R$ 120</b></div>
-      <div class="c"><span>800 kWh</span><b>+R$ 160</b></div>
-    </div>
-    <p class="obs">A energia que você usa na hora em que o sol está gerando não muda. Por isso a economia continua: de cada R$ 100 que a usina economizava, ficam uns R$ 80 a R$ 85.</p>
+    <p class="nota rv">Não é erro de medição nem cobrança indevida: <b>é a regra nova funcionando.</b> De janeiro a junho, a distribuidora pode descontar o encargo direto do seu crédito, sem uma linha nova na conta, mas tem de escrever um aviso sobre ele na fatura.</p>
   </div>
 </section>
-</div>
 
-<div class="wrap">
-<section class="sec">
-  <h2>Quando você vai perceber</h2>
-  <p class="sub">A mudança começa em 1º de janeiro e conta por dia. Ela aparece aos poucos, conforme a data da leitura, que está escrita na sua conta.</p>
-  <div class="cal">
-    <div class="cl"><span class="n">1</span><span class="w"><b>Conta lida em dezembro</b><span>Vem normal. Nada muda nela.</span></span></div>
-    <div class="cl on"><span class="n">2</span><span class="w"><b>Conta lida em janeiro</b><span>Já vem mais alta. Quanto mais tarde a leitura, mais dias de 2027 entram nela.</span></span></div>
-    <div class="cl full"><span class="n">3</span><span class="w"><b>Conta lida em fevereiro</b><span>É o primeiro mês inteiro na regra nova.</span></span></div>
-  </div>
-  <div class="nomes" style="margin-top:16px">Não é erro de medição nem cobrança indevida. <b>É a regra nova funcionando.</b> De janeiro a junho, a distribuidora pode descontar o encargo direto do seu crédito, sem uma linha nova na conta, mas tem de escrever um aviso sobre ele na fatura.</div>
-</section>
-</div>
-
-<div class="wrap">
-<section class="sec">
-  <h2>Quanto vai ser na sua conta</h2>
-  <p class="sub">Pegue sua última conta de luz. Você vai precisar de dois números dela.</p>
-  <div class="calc">
-    <div class="hd">
-      <b>Onde achar os números</b>
-      <p>Na sua conta tem um quadrinho com duas linhas: <strong>“Energia Ativa”</strong> e <strong>“Energia Injetada”</strong>. O número que interessa é o último de cada linha.</p>
-    </div>
-    <div class="body">
-      <div class="fields">
-        <div class="fld">
-          <label for="c_rede">Energia Ativa<span class="hint">A energia que você puxou da rede</span></label>
+<section class="sec" id="calculadora">
+  <div class="wrap">
+    <div class="calc rv">
+      <div class="cab">
+        <p class="eyebrow"><b>04</b> Calculadora</p>
+        <h2>Quanto vai ser <em>na sua conta</em></h2>
+        <p class="sub">Pegue sua última conta de luz. Você vai precisar de dois números dela.</p>
+      </div>
+      <div class="mini" aria-hidden="true">
+        <div class="mini-cab"><span>Na sua conta</span><span>kWh</span></div>
+        <div class="mini-lin"><span>Energia Ativa</span><i></i><b>427</b></div>
+        <div class="mini-lin"><span>Energia Injetada</span><i></i><b>653</b></div>
+      </div>
+      <p class="calc-dica">Na sua conta tem um quadrinho com duas linhas: <strong>“Energia Ativa”</strong> e <strong>“Energia Injetada”</strong>. O número que interessa é o último de cada linha.</p>
+      <div class="campos">
+        <div class="campo">
+          <label for="c_rede">Energia Ativa<span class="ajuda">A energia que você puxou da rede</span></label>
           <input type="number" id="c_rede" inputmode="numeric" min="0" step="1" placeholder="ex: 427">
         </div>
-        <div class="fld">
-          <label for="c_inj">Energia Injetada<span class="hint">A energia que seu sistema mandou para a rede</span></label>
+        <div class="campo">
+          <label for="c_inj">Energia Injetada<span class="ajuda">A energia que seu sistema mandou para a rede</span></label>
           <input type="number" id="c_inj" inputmode="numeric" min="0" step="1" placeholder="ex: 653">
         </div>
-        <div class="fld">
-          <label for="c_lig">Sua ligação<span class="hint">Está escrito na conta. Na dúvida, deixe bifásico</span></label>
+        <div class="campo">
+          <label for="c_lig">Sua ligação<span class="ajuda">Está escrito na conta. Na dúvida, deixe bifásico</span></label>
           <select id="c_lig">
             <option value="50">Bifásico</option>
             <option value="30">Monofásico</option>
             <option value="100">Trifásico</option>
           </select>
         </div>
-        <div class="fld">
-          <label for="c_perfil">Onde fica o sistema<span class="hint">Serve para a gente te dar a dica certa</span></label>
+        <div class="campo">
+          <label for="c_perfil">Onde fica o sistema<span class="ajuda">Serve para a gente te dar a dica certa</span></label>
           <select id="c_perfil">
             <option value="res">Minha casa</option>
             <option value="dia">Comércio que abre de dia</option>
@@ -258,130 +515,163 @@ color:var(--mut);font-size:14px;line-height:1.65}
             <option value="rural">Sítio, chácara ou fazenda</option>
           </select>
         </div>
-        <div class="fld fw">
-          <label for="c_ger">Quanto seu sistema gerou no mês <span style="color:var(--mut);font-weight:600">(opcional)</span><span class="hint">Esse número fica no aplicativo do seu sistema. Se não souber, pode pular: a conta funciona sem ele.</span></label>
+        <div class="campo largo">
+          <label for="c_ger">Quanto seu sistema gerou no mês <span class="op">(opcional)</span><span class="ajuda">Esse número fica no aplicativo do seu sistema. Se não souber, pode pular: a conta funciona sem ele.</span></label>
           <input type="number" id="c_ger" inputmode="numeric" min="0" step="1" placeholder="ex: 849">
         </div>
       </div>
       <button class="go" id="c_go" type="button">Ver quanto vou pagar a mais</button>
-      <div class="err" id="c_err" hidden></div>
-      <div class="res" id="c_res" hidden>
+      <div class="err" id="c_err" role="alert" hidden></div>
+      <div class="res" id="c_res" aria-live="polite" hidden>
         <div class="big">
           <div class="lb">Você vai pagar a mais, por mês</div>
-          <div class="vv" id="r_tot">R$ 0,00</div>
+          <div class="vv" id="r_tot">R$&nbsp;0,00</div>
           <div class="sm" id="r_ano">—</div>
         </div>
         <div class="rw"><span>Energia que foi e voltou pela rede</span><b id="r_comp">—</b></div>
-        <div class="rw" id="rw_auto" hidden><span>Quanto a energia usada de dia vale a mais</span><b class="ok" id="r_auto">—</b></div>
+        <div class="rw" id="rw_auto" hidden><span>Quanto a energia usada de dia vale a mais</span><b class="verde" id="r_auto">—</b></div>
         <div class="tip" id="r_tip"></div>
         <p class="warn">É uma estimativa com a tarifa da CPFL Paulista. O valor real varia um pouco de mês a mês. Quem pediu a ligação do sistema até 07/01/2023 fica fora dessas mudanças.</p>
       </div>
     </div>
   </div>
 </section>
-</div>
 
-<div class="wrap">
-<section class="sec">
-  <h2>Agora a parte boa</h2>
-  <p class="sub">Tem um jeito de pagar menos que não custa nada. E ele ficou mais vantajoso agora.</p>
-  <div class="dobro">
-    <div class="lb">Guarde esta frase</div>
-    <div class="big">A energia que você usa na hora em que o sol está gerando vale quase o dobro</div>
-    <p class="sm">Porque ela sai do telhado direto para a tomada. <strong>Não passa pela rede, e as mudanças não pegam nela.</strong></p>
-  </div>
-  <div class="graf">
-    <div class="leg"><span><i style="background:#F5A623"></i>Seu sistema produz</span><span><i style="background:#7FB4D6"></i>Sua casa gasta</span></div>
-    <svg viewBox="0 0 1000 220" preserveAspectRatio="none" role="img" aria-label="Gráfico: o sistema produz de dia e a casa gasta mais à noite">
-      <line x1="0" y1="200" x2="1000" y2="200" stroke="#154460" stroke-width="2"></line>
-      <path d="M240,196 C310,194 370,132 420,90 C452,62 472,36 500,36 C528,36 550,64 580,94 C628,142 680,194 750,196" fill="none" stroke="#F5A623" stroke-width="5" stroke-linecap="round"></path>
-      <path d="M0,168 C70,165 170,161 240,157 C280,155 300,139 330,137 C400,133 450,146 510,147 C580,148 650,141 700,135 C733,132 758,70 788,65 C820,60 845,82 865,89 C918,107 962,156 1000,166" fill="none" stroke="#7FB4D6" stroke-width="5" stroke-linecap="round"></path>
-    </svg>
-    <div class="hrs"><span>meia-noite</span><span>meio-dia</span><span>meia-noite</span></div>
-  </div>
-  <div class="nomes" style="margin-top:16px">Repare que as duas linhas não se encontram: <b>seu sistema produz de dia e sua casa gasta mais à noite.</b> Tudo o que você conseguir passar para o horário do sol fica fora das mudanças.</div>
-</section>
-</div>
-
-<div class="wrap">
-<section class="sec">
-  <h2>Cinco coisas simples de fazer</h2>
-  <p class="sub">O sol é mais forte entre 9h e 16h. Tudo o que puder funcionar nessa faixa já ajuda.</p>
-  <ul class="dicas">
-    <li><span class="ic">🧺</span><span><b>Ligue a máquina de lavar no meio do dia</b><span class="d">Em vez de deixar para a noite.</span></span></li>
-    <li><span class="ic">🏊</span><span><b>Coloque um timer na bomba da piscina</b><span class="d">Das 10h às 16h. Só isso já faz diferença no fim do mês.</span></span></li>
-    <li><span class="ic">🚿</span><span><b>Programe o aquecedor de água para a tarde</b><span class="d">A água esquenta de dia e fica pronta para a noite.</span></span></li>
-    <li><span class="ic">❄️</span><span><b>Ligue o ar-condicionado antes das 18h</b><span class="d">A casa já fica fresca quando o sol vai embora.</span></span></li>
-    <li><span class="ic">🔌</span><span><b>Carregue o carro elétrico durante o dia</b><span class="d">Se você tem um, essa é a maior economia da lista.</span></span></li>
-  </ul>
-</section>
-</div>
-
-<div class="wrap">
-<section class="sec">
-  <h2>Você pode estar fora disso</h2>
-  <div class="fora">
-    <b>Pediu a ligação até 7 de janeiro de 2023?</b>
-    <p>Quem pediu a ligação do sistema até <strong>7 de janeiro de 2023</strong> continua na regra antiga até <strong>2045</strong> e, na CPFL Paulista, também não paga o encargo novo.</p>
-    <p>O que vale é a data do pedido de ligação, não a da instalação. Na dúvida, chame a gente que a gente confere para você.</p>
+<section class="sec boa" id="boa">
+  <div class="wrap">
+    <div class="cab rv">
+      <p class="eyebrow"><b>05</b> A parte boa</p>
+      <h2>A energia usada na hora do sol vale <em>quase o dobro</em></h2>
+      <p class="sub">Ela sai do telhado direto para a tomada. Não passa pela rede, e as mudanças não pegam nela.</p>
+    </div>
+    <div class="comp rv">
+      <div class="comp-a"><span class="comp-rot">Usada na hora do sol</span><span class="comp-val">R$&nbsp;0,97</span><span class="comp-un">por kWh: é a tarifa cheia</span></div>
+      <div class="comp-b"><span class="comp-rot">Vai e volta pela rede</span><span class="comp-val">R$&nbsp;0,53</span><span class="comp-un">por kWh, em 2027</span></div>
+    </div>
+    <figure class="grafico card rv" id="grafico">
+      <figcaption class="leg"><span><i class="k-prod"></i>Seu sistema produz</span><span><i class="k-cons"></i>Sua casa gasta</span><span><i class="k-hora"></i>Usada na hora</span></figcaption>
+      <svg viewBox="0 26 600 196" role="img" aria-labelledby="gT gD">
+        <title id="gT">Ilustração de um dia típico</title>
+        <desc id="gD">O sistema produz entre 6h e 18h, com o pico ao meio-dia. A casa gasta pouco de madrugada, um pouco de manhã e mais à noite. Só a parte em que as duas coisas acontecem juntas é usada na hora.</desc>
+        <line class="eixo" x1="24" y1="214" x2="576" y2="214"/>
+        <path class="a-prod" d="M150.5,214.0 L156.2,214.0 L162.0,214.0 L167.8,211.8 L173.5,207.4 L179.2,201.4 L185.0,194.2 L190.8,186.0 L196.5,177.0 L202.2,167.4 L208.0,157.3 L213.8,146.8 L219.5,136.3 L225.2,125.7 L231.0,115.2 L236.8,105.0 L242.5,95.2 L248.2,86.0 L254.0,77.4 L259.8,69.5 L265.5,62.5 L271.2,56.4 L277.0,51.3 L282.8,47.3 L288.5,44.3 L294.2,42.6 L300.0,42.0 L305.8,42.6 L311.5,44.3 L317.2,47.3 L323.0,51.3 L328.8,56.4 L334.5,62.5 L340.2,69.5 L346.0,77.4 L351.8,86.0 L357.5,95.2 L363.2,105.0 L369.0,115.2 L374.8,125.7 L380.5,136.3 L386.2,146.8 L392.0,157.3 L397.8,167.4 L403.5,177.0 L409.2,186.0 L415.0,194.2 L420.8,201.4 L426.5,207.4 L432.2,211.8 L438.0,214.0 L443.8,214.0 L449.5,214.0 L449.5,214 L150.5,214 Z"/>
+        <path class="a-hora" d="M162.0,214.0 L167.8,211.8 L173.5,207.4 L179.2,201.4 L185.0,194.2 L190.8,186.0 L196.5,177.0 L202.2,167.4 L208.0,157.3 L213.8,157.5 L219.5,163.0 L225.2,168.3 L231.0,172.9 L236.8,176.4 L242.5,178.7 L248.2,179.8 L254.0,180.0 L259.8,179.5 L265.5,178.5 L271.2,177.1 L277.0,175.5 L282.8,173.8 L288.5,172.1 L294.2,170.4 L300.0,168.9 L305.8,167.6 L311.5,166.6 L317.2,166.0 L323.0,165.8 L328.8,166.0 L334.5,166.6 L340.2,167.6 L346.0,168.9 L351.8,170.4 L357.5,172.1 L363.2,173.8 L369.0,175.6 L374.8,177.2 L380.5,178.7 L386.2,179.9 L392.0,180.9 L397.8,181.3 L403.5,181.2 L409.2,186.0 L415.0,194.2 L420.8,201.4 L426.5,207.4 L432.2,211.8 L438.0,214.0 L438.0,214 L162.0,214 Z"/>
+        <path class="l-prod" d="M150.5,214.0 L156.2,214.0 L162.0,214.0 L167.8,211.8 L173.5,207.4 L179.2,201.4 L185.0,194.2 L190.8,186.0 L196.5,177.0 L202.2,167.4 L208.0,157.3 L213.8,146.8 L219.5,136.3 L225.2,125.7 L231.0,115.2 L236.8,105.0 L242.5,95.2 L248.2,86.0 L254.0,77.4 L259.8,69.5 L265.5,62.5 L271.2,56.4 L277.0,51.3 L282.8,47.3 L288.5,44.3 L294.2,42.6 L300.0,42.0 L305.8,42.6 L311.5,44.3 L317.2,47.3 L323.0,51.3 L328.8,56.4 L334.5,62.5 L340.2,69.5 L346.0,77.4 L351.8,86.0 L357.5,95.2 L363.2,105.0 L369.0,115.2 L374.8,125.7 L380.5,136.3 L386.2,146.8 L392.0,157.3 L397.8,167.4 L403.5,177.0 L409.2,186.0 L415.0,194.2 L420.8,201.4 L426.5,207.4 L432.2,211.8 L438.0,214.0 L443.8,214.0 L449.5,214.0" pathLength="1"/>
+        <path class="l-cons" d="M24.0,185.7 L29.8,186.1 L35.5,186.3 L41.2,186.4 L47.0,186.4 L52.8,186.5 L58.5,186.5 L64.2,186.5 L70.0,186.5 L75.8,186.5 L81.5,186.5 L87.2,186.5 L93.0,186.5 L98.8,186.5 L104.5,186.5 L110.2,186.5 L116.0,186.4 L121.8,186.3 L127.5,186.1 L133.2,185.7 L139.0,184.9 L144.8,183.6 L150.5,181.6 L156.2,178.5 L162.0,174.5 L167.8,169.4 L173.5,163.7 L179.2,158.0 L185.0,153.1 L190.8,149.7 L196.5,148.5 L202.2,149.6 L208.0,152.8 L213.8,157.5 L219.5,163.0 L225.2,168.3 L231.0,172.9 L236.8,176.4 L242.5,178.7 L248.2,179.8 L254.0,180.0 L259.8,179.5 L265.5,178.5 L271.2,177.1 L277.0,175.5 L282.8,173.8 L288.5,172.1 L294.2,170.4 L300.0,168.9 L305.8,167.6 L311.5,166.6 L317.2,166.0 L323.0,165.8 L328.8,166.0 L334.5,166.6 L340.2,167.6 L346.0,168.9 L351.8,170.4 L357.5,172.1 L363.2,173.8 L369.0,175.6 L374.8,177.2 L380.5,178.7 L386.2,179.9 L392.0,180.9 L397.8,181.3 L403.5,181.2 L409.2,180.3 L415.0,178.5 L420.8,175.3 L426.5,170.7 L432.2,164.3 L438.0,156.1 L443.8,146.1 L449.5,134.8 L455.2,122.7 L461.0,110.6 L466.8,99.7 L472.5,90.9 L478.2,85.2 L484.0,83.3 L489.8,85.2 L495.5,90.9 L501.2,99.7 L507.0,110.7 L512.8,122.8 L518.5,134.9 L524.2,146.4 L530.0,156.5 L535.8,164.8 L541.5,171.5 L547.2,176.5 L553.0,180.1 L558.8,182.5 L564.5,184.1 L570.2,185.1 L576.0,185.7" pathLength="1"/>
+        <text class="rot rot-rede" x="300" y="154" text-anchor="middle">vai para a rede</text>
+        <text class="rot rot-forte" x="300" y="203" text-anchor="middle">usada na hora</text>
+        <text class="rot" x="482" y="64" text-anchor="middle">a casa gasta mais</text>
+      </svg>
+      <div class="eixo-x" aria-hidden="true"><span>meia-noite</span><span>meio-dia</span><span>meia-noite</span></div>
+      <p class="ilus">Ilustração de um dia típico, não são medições.</p>
+    </figure>
+    <p class="nota rv">Repare que as duas linhas quase não se encontram: <b>seu sistema produz de dia e sua casa gasta mais à noite.</b> Tudo o que você conseguir passar para o horário do sol fica fora das mudanças.</p>
   </div>
 </section>
-</div>
 
-<div class="wrap">
-<section class="sec">
-  <h2>Dúvidas que todo mundo tem</h2>
-
-  <details open><summary>Minha conta vai dobrar?</summary>
-  <div class="ans"><p><strong>Não dobra, mas pode subir bastante em porcentagem.</strong> Quem já pagava quase só o mínimo tinha uma conta pequena: R$ 80 a mais numa conta de R$ 140 são mais de 50%.</p>
-  <p>Em reais, na CPFL Paulista, são uns R$ 20 a mais por mês a cada 100 kWh que voltam da rede em crédito. Use a calculadora aqui em cima para ver o seu caso.</p></div></details>
-
-  <details><summary>Vocês estão cobrando isso de mim?</summary>
-  <div class="ans"><p><strong>Não.</strong> Nem nós nem a distribuidora. São duas mudanças previstas em lei e regulamentadas pela ANEEL, que valem para quem tem energia solar instalada de 2023 para cá, no Brasil inteiro.</p>
-  <p>A gente está te avisando antes para você não levar susto quando a conta chegar.</p></div></details>
-
-  <details><summary>Então não valeu a pena ter solar?</summary>
-  <div class="ans"><p><strong>Valeu e continua valendo.</strong> Um exemplo com a tarifa da CPFL Paulista: uma casa que pagaria R$ 601 por mês sem energia solar e hoje paga R$ 137 passa a pagar uns R$ 213.</p>
-  <p>A economia cai de R$ 464 para uns R$ 388 por mês. A casa continua pagando muito menos do que pagaria sem a usina.</p></div></details>
-
-  <details><summary>Preciso fazer alguma coisa?</summary>
-  <div class="ans"><p>Não precisa mexer em nada no sistema. O ajuste acontece sozinho na conta.</p>
-  <p>O que vale a pena é usar mais energia durante o dia, como mostramos aqui em cima. É de graça e ajuda todo mês.</p></div></details>
-
-  <details><summary>Não achei nenhuma taxa nova escrita na conta</summary>
-  <div class="ans"><p>De janeiro a junho de 2027, a distribuidora pode descontar o encargo direto do seu crédito, sem uma linha separada, mas tem de escrever um aviso sobre ele na conta. Depois disso, ele aparece em linha própria.</p>
-  <p>O que você vai notar é que <strong>o crédito da energia que voltou da rede ficou menor</strong>.</p></div></details>
-
-  <details><summary>E o crédito que eu tenho guardado?</summary>
-  <div class="ans"><p>Continua valendo para abater a energia que você usa. Só não serve para pagar o encargo novo.</p></div></details>
-
-  <details><summary>Vai mudar de novo?</summary>
-  <div class="ans"><p>O percentual do encargo é revisto pela ANEEL a cada 3 meses, e o Fio B sobe para 90% em 2028. A gente acompanha e avisa quando mudar.</p></div></details>
-
-  <details><summary>E se eu quiser guardar a energia em vez de mandar para a rede?</summary>
-  <div class="ans"><p>Dá para fazer isso com bateria, que guarda a sobra do dia para usar à noite. Ainda custa caro e só compensa em alguns casos.</p>
-  <p>Se tiver curiosidade, a gente faz a conta com você, sem compromisso.</p></div></details>
-
-  <details><summary>Ouvi falar de outra mudança, a "Tarifa Hora Certa"</summary>
-  <div class="ans"><p>Essa é outra coisa e está mais longe: começa em <strong>abril de 2028</strong>, para quem puxa da rede 1.800 kWh ou mais por mês (contando antes dos créditos), e depois chega a consumos menores.</p>
-  <p>A maioria das casas não chega nisso. Quando chegar perto, a gente avisa de novo.</p></div></details>
+<section class="sec" id="dicas">
+  <div class="wrap">
+    <div class="cab rv">
+      <p class="eyebrow"><b>06</b> Como pagar menos</p>
+      <h2>Cinco coisas simples <em>de fazer</em></h2>
+      <p class="sub">O sol é mais forte entre 9h e 16h. Tudo o que puder funcionar nessa faixa já ajuda.</p>
+    </div>
+    <div class="faixa rv" aria-hidden="true">
+      <div class="faixa-barra"><span class="faixa-sol"></span></div>
+      <div class="faixa-h"><span style="left:0">0h</span><span style="left:37.5%">9h</span><span style="left:66.7%">16h</span><span style="left:100%">24h</span></div>
+    </div>
+    <ul class="dicas">
+      <li class="dica card rv"><span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2.5" width="16" height="19" rx="3"/><path d="M4 7h16"/><circle cx="12" cy="14" r="4.2"/><path d="M10 14.8c.9.8 2.3.8 3.3-.2"/><circle cx="7.3" cy="4.8" r=".5" fill="currentColor"/><circle cx="9.5" cy="4.8" r=".5" fill="currentColor"/></svg></span><div><b>Ligue a máquina de lavar no meio do dia</b><span class="d">Em vez de deixar para a noite.</span></div></li>
+      <li class="dica card rv" style="--d:.06s"><span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13V5.5a2 2 0 0 1 4 0M14 13V5.5a2 2 0 0 1 4 0M8 8.5h6M8 11.5h6"/><path d="M2 17c1.7 0 1.7-1.3 3.3-1.3S7 17 8.7 17s1.7-1.3 3.3-1.3 1.7 1.3 3.3 1.3 1.7-1.3 3.4-1.3S20.3 17 22 17M2 21c1.7 0 1.7-1.3 3.3-1.3S7 21 8.7 21s1.7-1.3 3.3-1.3 1.7 1.3 3.3 1.3 1.7-1.3 3.4-1.3S20.3 21 22 21"/></svg></span><div><b>Coloque um timer na bomba da piscina</b><span class="d">Das 10h às 16h. Só isso já faz diferença no fim do mês.</span></div></li>
+      <li class="dica card rv" style="--d:.12s"><span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V8a5 5 0 0 1 5-5h1a5 5 0 0 1 5 5"/><path d="M11 8h8"/><path d="M13 12v1.5M16 12v2.5M19 12v1.5M14.5 17v1.5M17.5 17v1.5"/></svg></span><div><b>Programe o aquecedor de água para a tarde</b><span class="d">A água esquenta de dia e fica pronta para a noite.</span></div></li>
+      <li class="dica card rv" style="--d:.18s"><span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="19" height="9" rx="2.5"/><path d="M6 10h12"/><path d="M8 16.5c0 1.6-1.5 1.6-1.5 3.2M12 16.5v3.5M16 16.5c0 1.6 1.5 1.6 1.5 3.2"/></svg></span><div><b>Ligue o ar-condicionado antes das 18h</b><span class="d">A casa já fica fresca quando o sol vai embora.</span></div></li>
+      <li class="dica card rv" style="--d:.24s"><span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 15.5 5 10.8A2.5 2.5 0 0 1 7.4 9h9.2a2.5 2.5 0 0 1 2.4 1.8l1.5 4.7v3a1 1 0 0 1-1 1h-1.3a1 1 0 0 1-1-1v-1H6.8v1a1 1 0 0 1-1 1H4.5a1 1 0 0 1-1-1z"/><path d="M3.5 15.5h17"/><path d="M12.6 3.5 10.8 6.2h2.4L11.4 9"/></svg></span><div><b>Carregue o carro elétrico durante o dia</b><span class="d">Se você tem um, essa é a maior economia da lista.</span></div></li>
+    </ul>
+  </div>
 </section>
-</div>
 
-<div class="wrap">
-<section class="cta">
-  <h2>Ficou com dúvida?</h2>
-  <p>Manda uma foto da sua conta de luz para a gente no WhatsApp. A gente olha com você e explica o seu caso, sem compromisso.</p>
-  <a class="btn" href="https://wa.me/5518930852573?text=Oi%2C%20vi%20a%20p%C3%A1gina%20sobre%20a%20mudan%C3%A7a%20na%20conta%20de%20luz%20e%20queria%20entender%20como%20fica%20no%20meu%20caso." target="_blank" rel="noopener">Chamar no WhatsApp</a>
-  <p class="alt">(18) 93085-2573 &middot; ou responda a mensagem que você recebeu.</p>
+<section class="sec" id="fora">
+  <div class="wrap">
+    <div class="cab rv">
+      <p class="eyebrow"><b>07</b> Exceção</p>
+      <h2>Você pode estar <em>fora disso</em></h2>
+    </div>
+    <div class="fora rv">
+      <span class="ic"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path class="check" d="M5 11.5l4 4 8-9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      <div>
+        <b>Pediu a ligação até 7 de janeiro de 2023?</b>
+        <p>Quem pediu a ligação do sistema até <strong>7 de janeiro de 2023</strong> continua na regra antiga até <strong>2045</strong> e, na CPFL Paulista, também não paga o encargo novo.</p>
+        <p>O que vale é a data do pedido de ligação, não a da instalação. Na dúvida, chame a gente que a gente confere para você.</p>
+      </div>
+    </div>
+  </div>
 </section>
+
+<section class="sec" id="duvidas">
+  <div class="wrap">
+    <div class="cab rv">
+      <p class="eyebrow"><b>08</b> Dúvidas</p>
+      <h2>O que todo mundo <em>pergunta</em></h2>
+    </div>
+    <div class="faqs rv">
+      <details class="faq" open><summary>Minha conta vai dobrar?<span class="mais" aria-hidden="true"></span></summary>
+      <div class="ans"><p><strong>Não dobra, mas pode subir bastante em porcentagem.</strong> Quem já pagava quase só o mínimo tinha uma conta pequena: R$&nbsp;80 a mais numa conta de R$&nbsp;140 são mais de 50%.</p>
+      <p>Em reais, na CPFL Paulista, são uns R$&nbsp;20 a mais por mês a cada 100 kWh que voltam da rede em crédito. Use a calculadora aqui em cima para ver o seu caso.</p></div></details>
+
+      <details class="faq"><summary>Vocês estão cobrando isso de mim?<span class="mais" aria-hidden="true"></span></summary>
+      <div class="ans"><p><strong>Não.</strong> Nem nós nem a distribuidora. São duas mudanças previstas em lei e regulamentadas pela ANEEL, que valem para quem tem energia solar instalada de 2023 para cá, no Brasil inteiro.</p>
+      <p>A gente está te avisando antes para você não levar susto quando a conta chegar.</p></div></details>
+
+      <details class="faq"><summary>Então não valeu a pena ter solar?<span class="mais" aria-hidden="true"></span></summary>
+      <div class="ans"><p><strong>Valeu e continua valendo.</strong> Um exemplo com a tarifa da CPFL Paulista: uma casa que pagaria R$&nbsp;601 por mês sem energia solar e hoje paga R$&nbsp;137 passa a pagar uns R$&nbsp;213.</p>
+      <p>A economia cai de R$&nbsp;464 para uns R$&nbsp;388 por mês. A casa continua pagando muito menos do que pagaria sem a usina.</p></div></details>
+
+      <details class="faq"><summary>Preciso fazer alguma coisa?<span class="mais" aria-hidden="true"></span></summary>
+      <div class="ans"><p>Não precisa mexer em nada no sistema. O ajuste acontece sozinho na conta.</p>
+      <p>O que vale a pena é usar mais energia durante o dia, como mostramos aqui em cima. É de graça e ajuda todo mês.</p></div></details>
+
+      <details class="faq"><summary>Não achei nenhuma taxa nova escrita na conta<span class="mais" aria-hidden="true"></span></summary>
+      <div class="ans"><p>De janeiro a junho de 2027, a distribuidora pode descontar o encargo direto do seu crédito, sem uma linha separada, mas tem de escrever um aviso sobre ele na conta. Depois disso, ele aparece em linha própria.</p>
+      <p>O que você vai notar é que <strong>o crédito da energia que voltou da rede ficou menor</strong>.</p></div></details>
+
+      <details class="faq"><summary>E o crédito que eu tenho guardado?<span class="mais" aria-hidden="true"></span></summary>
+      <div class="ans"><p>Continua valendo para abater a energia que você usa. Só não serve para pagar o encargo novo.</p></div></details>
+
+      <details class="faq"><summary>Vai mudar de novo?<span class="mais" aria-hidden="true"></span></summary>
+      <div class="ans"><p>O percentual do encargo é revisto pela ANEEL a cada 3 meses, e o Fio B sobe para 90% em 2028. A gente acompanha e avisa quando mudar.</p></div></details>
+
+      <details class="faq"><summary>E se eu quiser guardar a energia em vez de mandar para a rede?<span class="mais" aria-hidden="true"></span></summary>
+      <div class="ans"><p>Dá para fazer isso com bateria, que guarda a sobra do dia para usar à noite. Ainda custa caro e só compensa em alguns casos.</p>
+      <p>Se tiver curiosidade, a gente faz a conta com você, sem compromisso.</p></div></details>
+
+      <details class="faq"><summary>Ouvi falar de outra mudança, a "Tarifa Hora Certa"<span class="mais" aria-hidden="true"></span></summary>
+      <div class="ans"><p>Essa é outra coisa e está mais longe: começa em <strong>abril de 2028</strong>, para quem puxa da rede 1.800 kWh ou mais por mês (contando antes dos créditos), e depois chega a consumos menores.</p>
+      <p>A maioria das casas não chega nisso. Quando chegar perto, a gente avisa de novo.</p></div></details>
+    </div>
+  </div>
+</section>
+
+<section class="cta-final">
+  <div class="wrap">
+    <div class="cta rv">
+      <h2>Ficou com <em>dúvida?</em></h2>
+      <p>Manda uma foto da sua conta de luz para a gente no WhatsApp. A gente olha com você e explica o seu caso, sem compromisso.</p>
+      <a class="btn btn-whats" href="https://wa.me/5518930852573?text=Oi%2C%20vi%20a%20p%C3%A1gina%20sobre%20a%20mudan%C3%A7a%20na%20conta%20de%20luz%20e%20queria%20entender%20como%20fica%20no%20meu%20caso." target="_blank" rel="noopener"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.8-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2c0 1.3 1 2.6 1.1 2.8.1.2 1.9 2.9 4.6 4 1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.6-.3z"/></svg>Chamar no WhatsApp</a>
+      <p class="alt">(18) 93085-2573 · ou responda a mensagem que você recebeu.</p>
+    </div>
+  </div>
+</section>
+</main>
 
 <footer class="rodape">
-  <img src="logo.png" alt="Polaris Energia Solar">
-  <div>Polaris Energia Solar · Araçatuba, SP<br>R. Carlos Gomes, 239 · Sala 601 · Centro</div>
-  <div class="legal">Valores calculados com a tarifa da CPFL Paulista de dezembro de 2026, residencial, com tributos. O percentual do encargo é revisto pela ANEEL a cada 3 meses. Base legal: Lei 14.300/2022 (Fio B), Lei 15.269/2025 (ECR) e Resolução Normativa ANEEL 1.176/2026.</div>
+  <div class="wrap">
+    <img src="logo-claro.png" alt="Polaris Energia Solar" width="175" height="28">
+    <p>Polaris Energia Solar · Araçatuba, SP<br>R. Carlos Gomes, 239 · Sala 601 · Centro</p>
+    <p class="legal">Valores aproximados, calculados com a tarifa da CPFL Paulista de dezembro de 2026, residencial, com tributos. O percentual do encargo é revisto pela ANEEL a cada 3 meses. Base legal: Lei 14.300/2022 (Fio B), Lei 15.269/2025 (ECR) e Resolução Normativa ANEEL 1.176/2026.</p>
+  </div>
 </footer>
-</div>
+
+<a class="pilula" id="pilula" href="#calculadora"><i aria-hidden="true"></i>Calcular a minha conta</a>
 
 <script>
 (function(){
@@ -390,6 +680,98 @@ color:var(--mut);font-size:14px;line-height:1.65}
   var ben26=TUSD-F*0.60, ben27=TUSD-F*0.75, ecrKwh=ben27*ECR, ben27l=ben27-ecrKwh;
   var brl=function(v){return 'R$ '+v.toFixed(2).replace('.',',').replace(/\B(?=(\d{3})+(?!\d))/g,'.');};
   var g=function(i){return document.getElementById(i);};
+  var reduz=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
+  var temIO='IntersectionObserver' in window;
+  var anima=!reduz&&temIO;
+
+  /* números que contam até o valor */
+  function fmt(el,v){
+    var dec=+(el.getAttribute('data-dec')||0);
+    return (el.getAttribute('data-pre')||'')+v.toFixed(dec).replace('.',',')+(el.getAttribute('data-suf')||'');
+  }
+  function contar(el){
+    var alvo=parseFloat(el.getAttribute('data-alvo')), de=parseFloat(el.getAttribute('data-de')||'0'), t0=null, dur=1400;
+    function passo(t){
+      if(t0===null)t0=t;
+      var p=Math.min(1,(t-t0)/dur), e=1-Math.pow(1-p,3);
+      el.textContent=fmt(el,de+(alvo-de)*e);
+      if(p<1)requestAnimationFrame(passo);
+    }
+    requestAnimationFrame(passo);
+  }
+  var contadores=[].slice.call(document.querySelectorAll('[data-alvo]'));
+  if(anima)contadores.forEach(function(el){el.textContent=fmt(el,parseFloat(el.getAttribute('data-de')||'0'));});
+
+  /* entrada ao rolar */
+  var rv=[].slice.call(document.querySelectorAll('.rv'));
+  if(anima){
+    var io=new IntersectionObserver(function(es){
+      es.forEach(function(e){
+        if(!e.isIntersecting)return;
+        var el=e.target;
+        el.classList.add('in');
+        io.unobserve(el);
+        [].forEach.call(el.querySelectorAll('[data-alvo]'),contar);
+      });
+    },{rootMargin:'0px 0px -10% 0px',threshold:0.12});
+    rv.forEach(function(el){io.observe(el);});
+  } else {
+    rv.forEach(function(el){el.classList.add('in');});
+  }
+
+  /* o banco de energia: dia e noite se alternando enquanto aparece na tela */
+  var banco=g('banco');
+  if(banco&&anima){
+    var timer=null;
+    new IntersectionObserver(function(es){
+      es.forEach(function(e){
+        if(e.isIntersecting&&!timer){timer=setInterval(function(){banco.classList.toggle('noite');},3800);}
+        else if(!e.isIntersecting&&timer){clearInterval(timer);timer=null;}
+      });
+    },{threshold:0.35}).observe(banco);
+  }
+
+  /* barra de leitura */
+  var barra=g('progresso'), pend=false;
+  function progresso(){
+    pend=false;
+    var max=document.documentElement.scrollHeight-window.innerHeight;
+    barra.style.transform='scaleX('+(max>0?Math.min(1,Math.max(0,window.scrollY/max)):0)+')';
+  }
+  window.addEventListener('scroll',function(){if(!pend){pend=true;requestAnimationFrame(progresso);}},{passive:true});
+  progresso();
+
+  /* botão "Calcular a minha conta" que aparece depois da abertura */
+  var pilula=g('pilula'), hero=document.querySelector('.hero'), alvos=[g('calculadora'),document.querySelector('.cta-final')];
+  if(pilula&&temIO){
+    var heroVisivel=true, vistos={};
+    var atualiza=function(){pilula.classList.toggle('on',!heroVisivel&&!vistos.calculadora&&!vistos.cta);};
+    new IntersectionObserver(function(es){heroVisivel=es[0].isIntersecting;atualiza();},{threshold:0.02}).observe(hero);
+    var oa=new IntersectionObserver(function(es){
+      es.forEach(function(e){vistos[e.target===alvos[0]?'calculadora':'cta']=e.isIntersecting;});
+      atualiza();
+    },{threshold:0.08});
+    alvos.forEach(function(a){if(a)oa.observe(a);});
+  }
+
+  /* perguntas: abrir e fechar com movimento */
+  [].forEach.call(document.querySelectorAll('details.faq'),function(d){
+    var s=d.querySelector('summary'), c=d.querySelector('.ans');
+    s.addEventListener('click',function(ev){
+      if(reduz||!c.animate)return;
+      ev.preventDefault();
+      if(d.open){
+        var h=c.offsetHeight;
+        c.animate([{height:h+'px',opacity:1},{height:'0px',opacity:0}],{duration:260,easing:'ease'}).onfinish=function(){d.open=false;};
+      } else {
+        d.open=true;
+        var h2=c.offsetHeight;
+        c.animate([{height:'0px',opacity:0},{height:h2+'px',opacity:1}],{duration:340,easing:'cubic-bezier(.2,.7,.1,1)'});
+      }
+    });
+  });
+
+  /* calculadora (mesma conta da versão anterior) */
   var TIPS={
     res:['Comece pela máquina de lavar e pela bomba da piscina','São os dois aparelhos mais fáceis de mudar de horário numa casa. Programe para rodar entre 10h e 16h.'],
     dia:['Você já está do lado certo','Um comércio que abre de dia gasta justamente quando o sistema está produzindo. Continue assim.'],
@@ -423,8 +805,10 @@ color:var(--mut);font-size:14px;line-height:1.65}
     } else { rwA.hidden=true; }
     var t=TIPS[perfil]||TIPS.res;
     g('r_tip').innerHTML='<b>'+t[0]+'</b>'+t[1];
+    var novo=res.hidden;
     res.hidden=false;
-    res.scrollIntoView({behavior:'smooth',block:'nearest'});
+    if(novo&&!reduz){res.classList.remove('pop');void res.offsetWidth;res.classList.add('pop');}
+    res.scrollIntoView({behavior:reduz?'auto':'smooth',block:'nearest'});
   }
   g('c_go').addEventListener('click',calc);
   ['c_rede','c_inj'].forEach(function(i){
