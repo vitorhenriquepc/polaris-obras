@@ -6456,6 +6456,9 @@ Conferido no banco em **22/09/2026**.
       contavam com o ECR (sem ele, a economia real fica uns 15% abaixo da proposta); de onde vem o caso R$ 601 → 137 →
       213; e se a equipe responde de 28 a 30/12. Até 17/12 não havia liminar contra o ECR; conferir de novo na manhã de 28/12.
 
+      ⚠️ **Vitor, 17/12: *"não realiza nada antes da minha confirmação dos disparos"*.** Nada do disparo acontece antes de
+      ele confirmar: a página não vai para o site, o envio não é montado, a simulação não roda e a régua não é segurada.
+
 Próximos módulos: garantia e nota fiscal · tela de indicação com o funil novo ·
 comercial (o mapa do Ploomes está a caminho; ver acima).
 
