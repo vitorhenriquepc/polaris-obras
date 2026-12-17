@@ -6503,11 +6503,11 @@ Conferido no banco em **22/09/2026**.
       **O visual novo da página está no ar desde as 13h50 de 17/12** (#115). Pedido do Vitor: *"preciso de algo mais premium
       com excelencia para os cliente coloque algumas animações fonte melhores"*. O que mudou:
       - as fontes: títulos em Instrument Serif, com itálico nas palavras de destaque, e texto e números em Instrument Sans,
-        as duas do Google Fonts;
+        as duas do Google Fonts (trocadas às 14h14, abaixo);
       - as cores: as do logo (azul-marinho, verde e amarelo), com fundo claro nas seções;
       - as animações: o sol nascendo atrás de painéis na abertura, o banco de energia alternando dia e noite, os números
         contando, a linha do tempo enchendo, o gráfico do dia desenhando e as perguntas abrindo. Um botão "Calcular a minha
-        conta" acompanha a leitura. Com movimento reduzido no celular, tudo aparece parado;
+        conta" acompanha a leitura. Com movimento reduzido no celular, tudo aparecia parado até as 14h14 (abaixo);
       - o gráfico é uma ilustração e diz isso na própria figura. As três cores passaram no validador de daltonismo e
         contraste do guia de gráficos;
       - o conteúdo é o mesmo, com uma comparação nova, tirada da mesma conta da calculadora: o kWh que volta da rede em
@@ -6519,6 +6519,25 @@ Conferido no banco em **22/09/2026**.
       não há rolagem lateral. Ao Vitor foram um vídeo de 1 minuto rolando a página no celular e as fotos. ⚠️ Duas classes de
       estilo com o mesmo nome já tinham estragado a calculadora (`.ok` e `.dica`): antes de criar uma classe, procure o nome
       no arquivo.
+
+      **Fontes novas e animações no celular desde as 14h14 de 17/12** (#116). O Vitor não gostou da fonte (*"eu acho bonita
+      aquela da netflix ou algo semelhante"*) e escolheu, entre 5 opções aplicadas na própria página, a 3: títulos em Bebas
+      Neue (letras altas e estreitas, em maiúsculas, estilo pôster) e texto e números em Montserrat. A fonte da Netflix é
+      própria e não é livre; as cinco opções eram parecidas e gratuitas, do Google Fonts. O conteúdo e a calculadora não
+      mudaram.
+
+      ⚠️ **No celular dele, as animações não apareceram.** A causa mais provável é o ajuste de reduzir movimento do celular
+      (no iPhone, Reduzir Movimento; no Android, Remover animações): com ele ligado, a página desligava todas as animações.
+      Agora ela continua animando sem deslocar nada: os blocos aparecem, os números contam, o gráfico se desenha e o banco
+      passa do dia para a noite. O sol não sobe e as palavras não deslizam. Não está confirmado que era esse ajuste: falta
+      o Vitor abrir a página de novo no celular.
+
+      O site serviu a página igual à `main` às 14h14, com a sintaxe validada no arquivo publicado. O teste do Chromium contra
+      o site passou nos dois modos:
+      - as fontes carregam, e nada passa da largura, nem os rótulos dos desenhos;
+      - a calculadora dá os mesmos números;
+      - com movimento reduzido, o título aparece aos poucos, os números contam, o banco troca de dia para noite e o gráfico
+        se desenha.
 
 Próximos módulos: garantia e nota fiscal · tela de indicação com o funil novo ·
 comercial (o mapa do Ploomes está a caminho; ver acima).
