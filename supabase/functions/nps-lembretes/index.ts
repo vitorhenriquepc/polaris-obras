@@ -1,15 +1,20 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { semSegredo } from './sem_segredo.ts';
+import { mandarEnquete } from './enquete.ts';
 
 // 12/12: a resposta passa pela semSegredo (sem_segredo.ts): o erro de rede da Z-API traz o token na URL
 function json(b: unknown, s = 200) {
   return new Response(semSegredo(JSON.stringify(b)), { status: s, headers: { 'Content-Type': 'application/json' } });
 }
-const NOME_BRINDE: Record<string, string> = {
-  copo: 'copo térmico personalizado',
-  fone: 'fone Bluetooth',
-};
 const BASE = 'https://obras.polarisenergiasolar.com';
+
+// 16/12 (v4, à noite; Vitor: "a parte do brinde poderíamos fazer por enquete fone ou copo"): com
+// config.enquete_brinde_ativa = 1, o lembrete de quem já avaliou e não escolheu o brinde é curto ("🎁 Celia, falta escolher
+// seu brinde! É só votar aqui embaixo.") e vem com a enquete "Qual brinde você prefere?" (enquete_brinde_spec, tipo
+// brinde), guardada pela enquete.ts (origem lembrete_brinde). O voto escolhe o brinde (enquete_votar, no webhook v22).
+// Desligada, o lembrete é o de antes, com o link da página do brinde. Saiu a parte do pedido do Google: ela chamava a
+// nps_para_lembrete_google, apagada em 17/09, levava erro e não mandava nada (não há segunda cobrança automática do
+// Google; a segunda é o botão da ficha).
 
 Deno.serve(async (req) => {
   try {
@@ -31,55 +36,11 @@ Deno.serve(async (req) => {
         body: JSON.stringify({ phone, message }),
       });
 
-    const linkGoogle = C.google_review_url || 'https://g.page/r/CUf-E27VPrELEBM/review';
-    const intervalo = parseInt(C.google_intervalo_minimo_dias || '7', 10);
     const feitos: any[] = [];
-    const pulados: any[] = [];
+    const enquetes: unknown[] = [];
+    const enqueteAtiva = (C.enquete_brinde_ativa || '0') === '1';
 
-    // ---------- 1) ainda nao avaliou no Google ----------
-    const { data: paraGoogle } = await admin.rpc('nps_para_lembrete_google');
-    for (const o of (paraGoogle || []) as any[]) {
-      if (!o.whatsapp_grupo_id) continue;
-
-      // trava de seguranca: nunca dois pedidos dentro do intervalo minimo,
-      // mesmo que o contador da RPC esteja desatualizado.
-      const { data: atual } = await admin.from('nps')
-        .select('id, lembrete_google_em, lembretes_google')
-        .eq('obra_id', o.obra_id).maybeSingle();
-      if (atual?.lembrete_google_em) {
-        const dias = (Date.now() - new Date(atual.lembrete_google_em).getTime()) / 86400000;
-        if (dias < intervalo) {
-          pulados.push({ cliente: o.cliente, motivo: `ultimo pedido ha ${Math.floor(dias)} dia(s)` });
-          continue;
-        }
-      }
-
-      const primeiro = String(o.cliente || '').split(' ')[0];
-      const linkNps = `${BASE}/nps.html?id=${o.slug}&t=${o.nps_token}`;
-      let msg = `💚 *${primeiro}, 30 segundos e você ajuda uma família daqui.*\n\n` +
-        `Quem está pensando em energia solar na região não sabe em quem confiar. Sua avaliação resolve isso melhor do que qualquer anúncio nosso. 🙏\n\n` +
-        `⭐ ${linkGoogle}\n\n`;
-      msg += o.brinde
-        ? `🎁 Assim que avaliar, seu *${NOME_BRINDE[o.brinde] || 'brinde'}* fica liberado para retirada.\n\n`
-        : `🎁 Depois de avaliar, é só escolher seu brinde: *fone Bluetooth* ou *copo térmico personalizado*.\n👉 ${linkNps}\n\n`;
-      msg += `*Equipe Polaris Energia Solar* ☀️`;
-
-      const r = await enviar(o.whatsapp_grupo_id, msg);
-      if (r.ok) {
-        // grava direto na nota: nao depende de RPC com parametro trocado
-        if (atual?.id) {
-          await admin.from('nps').update({
-            lembrete_google_em: new Date().toISOString(),
-            lembretes_google: (atual.lembretes_google || 0) + 1,
-            google_agendado_para: null,
-          }).eq('id', atual.id);
-        }
-        feitos.push({ tipo: 'google', cliente: primeiro });
-      }
-      await new Promise((s) => setTimeout(s, 1200));
-    }
-
-    // ---------- 2) ja avaliou mas nunca escolheu o brinde ----------
+    // ---------- ja avaliou mas nunca escolheu o brinde ----------
     const diasBrinde = parseInt(C.lembrete_brinde_dias || '3', 10);
     const corte = new Date(Date.now() - diasBrinde * 86400000).toISOString();
     const { data: semBrinde } = await admin.from('nps')
@@ -95,20 +56,41 @@ Deno.serve(async (req) => {
       const o = n.obras;
       if (!o?.whatsapp_grupo_id || o.optout_em) continue;
       const primeiro = String(o.cliente || '').split(' ')[0];
-      const linkNps = `${BASE}/nps.html?id=${o.slug}&t=${o.nps_token}`;
-      const msg = `🎁 *${primeiro}, seu brinde ainda está aqui esperando!*\n\n` +
-        `Você avaliou a gente e não escolheu o seu. É *fone Bluetooth* ou *copo térmico personalizado* — você decide.\n\n` +
-        `👉 ${linkNps}\n\n` +
-        `*Equipe Polaris Energia Solar* ☀️`;
+      // v4: a enquete do brinde, se ligada e se é o caso dela (avaliou e não escolheu)
+      let spec: any = null;
+      if (enqueteAtiva) {
+        const { data: sp } = await admin.rpc('enquete_brinde_spec', { p_obra: n.obra_id });
+        if (sp && sp.tipo === 'brinde' && Array.isArray(sp.opcoes) && sp.opcoes.length) spec = sp;
+      }
+      let msg: string;
+      if (spec) {
+        // o nome da obra_chamar, como nas outras mensagens: empresa sem "chamar de" lê sem nome
+        const { data: chamar } = await admin.rpc('obra_chamar', { p_obra: n.obra_id });
+        const nome = typeof chamar === 'string' && chamar.trim() ? chamar.trim() : null;
+        msg = `🎁 ${nome ? nome + ', falta' : 'Falta'} escolher seu brinde! É só votar aqui embaixo.\n\n` +
+          `*Equipe Polaris Energia Solar* ☀️`;
+      } else {
+        const linkNps = `${BASE}/nps.html?id=${o.slug}&t=${o.nps_token}`;
+        msg = `🎁 *${primeiro}, seu brinde ainda está aqui esperando!*\n\n` +
+          `Você avaliou a gente e não escolheu o seu. É *fone Bluetooth* ou *copo térmico personalizado* — você decide.\n\n` +
+          `👉 ${linkNps}\n\n` +
+          `*Equipe Polaris Energia Solar* ☀️`;
+      }
       const r = await enviar(o.whatsapp_grupo_id, msg);
       if (r.ok) {
         await admin.from('nps').update({ lembrete_brinde_em: new Date().toISOString() }).eq('id', n.id);
-        feitos.push({ tipo: 'brinde', cliente: primeiro });
+        feitos.push({ tipo: 'brinde', cliente: primeiro, enquete: !!spec });
+        if (spec) {
+          const e = await mandarEnquete({
+            admin, z: { ZI, ZT, ZC }, obraId: n.obra_id, grupo: o.whatsapp_grupo_id, spec, origem: 'lembrete_brinde',
+          });
+          enquetes.push({ obra_id: n.obra_id, ...e });
+        }
       }
       await new Promise((s) => setTimeout(s, 1200));
     }
 
-    return json({ ok: true, enviados: feitos.length, pulados: pulados.length, detalhe: feitos, nao_repetidos: pulados });
+    return json({ ok: true, enviados: feitos.length, detalhe: feitos, enquetes });
   } catch (e) {
     return json({ erro: String(e) }, 500);
   }

@@ -3784,8 +3784,12 @@ function renderBrindeGoogle(){
 
   function linha(x){
     let g;
-    if(x.avaliou_google_em){
-      g='<span class="bgok">✓ avaliou</span><span class="bgdt">'+dataBR(x.avaliou_google_em)+'</span>';
+    if(x.avaliou_google_em && x.avaliou_origem==='enquete' && !x.entregue_em){
+      // 16/12: o cliente disse na enquete que avaliou; a equipe confere no Google antes de entregar o brinde
+      g='<span class="bgpend">⭐ disse que avaliou</span>'
+       +'<span class="bgdt" title="Respondeu na enquete do grupo. O Google não avisa o sistema: confira antes de entregar o brinde.">na enquete em '+dataBR(x.avaliou_google_em)+' · confira no Google</span>';
+    } else if(x.avaliou_google_em){
+      g='<span class="bgok">✓ avaliou</span><span class="bgdt">'+dataBR(x.avaliou_google_em)+(x.avaliou_origem==='enquete'?' · disse na enquete':'')+'</span>';
     } else if(x.nota>=9){
       g='<span class="bgpend">⏳ falta avaliar</span>'
        +(x.lembretes_google?'<span class="bgdt">cobrado '+x.lembretes_google+'×</span>':'');
@@ -4278,7 +4282,7 @@ function renderFicha(D){
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:11px">
         ${n.brinde?`<span class="tag">${n.brinde==='copo'?'🥤 Copo térmico':'🎧 Fone'} · ${esc(n.voucher||'')}</span>`:''}
         ${n.entregue_em?'<span class="tag green">✓ brinde entregue</span>':(n.brinde?'<span class="tag gold">brinde pendente</span>':'')}
-        ${n.avaliou_google_em?'<span class="tag green">✓ avaliou no Google</span>':(n.nota>=9?'<span class="tag gold">Google pendente</span>':'')}
+        ${n.avaliou_google_em?(n.avaliou_origem==='enquete'&&!n.entregue_em?'<span class="tag gold" title="Respondeu na enquete do grupo. O Google não avisa o sistema: confira antes de entregar o brinde.">⭐ disse na enquete que avaliou · confira no Google</span>':'<span class="tag green">✓ avaliou no Google'+(n.avaliou_origem==='enquete'?' (disse na enquete)':'')+'</span>'):(n.nota>=9?'<span class="tag gold">Google pendente</span>':'')}
       </div>
       ${(D.pode_agir && (!n.avaliou_google_em || (n.brinde && !n.entregue_em)))?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
         ${!n.avaliou_google_em?`<button class="mini" onclick="confirmarGoogleObra('${o.id}',${n.nota})">✓ Confirmar avaliação no Google</button>`:''}
@@ -4620,6 +4624,11 @@ async function limparAniversario(id){
 // aprovacao humana da regra 3.5: a pessoa le o texto inteiro antes de mandar.
 // O texto vem do banco (nps_cobranca_google), com o link do Google saindo da
 // config -- nada de endereco chumbado na tela.
+// 16/12: o pedido vai para a fila (nps_google_cobrar), e a nps-google-fila manda o
+// texto e, logo abaixo, a enquete do brinde e do Google, guardando o id da enquete
+// para ler os votos (com a enquete desligada, so o texto). A pessoa le os dois aqui
+// antes. O caminho de antes (o texto pelo notificar-grupo) fica para quando o banco
+// nao devolve o pedido novo (convite).
 async function cobrarGoogle(id){
   const r=await sb.rpc('nps_cobranca_google',{p_obra:id});
   if(r.error){ toast('Erro: '+r.error.message); return; }
@@ -4628,6 +4637,19 @@ async function cobrarGoogle(id){
   const antes = d.cobrancas>0
     ? '\n\n⚠️ Este cliente já foi cobrado '+d.cobrancas+' vez'+(d.cobrancas>1?'es':'')+'.'
     : '';
+  const cv=d.convite||null;
+  if(cv && cv.texto){
+    const enq=(cv.enquete && cv.enquete.opcoes && cv.enquete.opcoes.length) ? cv.enquete : null;
+    const mostra=cv.texto+(enq
+      ? '\n\n📊 E logo abaixo, a enquete: '+enq.pergunta+'\n'+enq.opcoes.map(function(o){ return '○ '+o.nome; }).join('\n')
+      : '');
+    if(!confirm('Enviar esta mensagem no grupo de '+d.cliente+'?'+antes+'\n\n— — —\n'+mostra)) return;
+    const q=await sb.rpc('nps_google_cobrar',{p_obra:id});
+    if(q.error||(q.data&&q.data.erro)){ toast('Erro: '+((q.data&&q.data.erro)||q.error.message)); return; }
+    toast('Na fila ✓ Sai no grupo em até 2 minutos'+((q.data&&q.data.com_enquete)?', com a enquete':''));
+    await depoisDaAcaoNps(id);
+    return;
+  }
   if(!confirm('Enviar esta mensagem no grupo de '+d.cliente+'?'+antes+'\n\n— — —\n'+d.texto)) return;
   toast('Enviando no grupo... ⭐');
   const e=await sb.functions.invoke('notificar-grupo',{body:{grupo_id:d.grupo_id, message:d.texto}});

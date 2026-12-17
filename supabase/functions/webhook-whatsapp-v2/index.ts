@@ -148,6 +148,53 @@ async function textoParaIA(admin: any, texto: string, obraId: string | null): Pr
   return mascara(texto);
 }
 
+// ===== A enquete (v22, 16/12) =====
+// os nomes das opções de uma enquete ou de um voto ({options: [{name}]})
+function opcoesDe(o: any): string[] {
+  return (Array.isArray(o?.options) ? o.options : []).map((x: any) => String(x?.name ?? '').trim()).filter(Boolean);
+}
+
+// Depois da espera: a confirmação ao cliente, em cima da enquete, e o aviso à pós-venda. Quem decide se manda e o
+// texto é o banco (enquete_voto_confirmar): só o voto mais novo de cada pessoa, e a mesma escolha não é confirmada
+// duas vezes. Sem nada enviado, o voto fica sem a marca de confirmado.
+async function confirmarVoto(admin: any, votoId: number, esperaSeg: number, cfg: (k: string, d: string) => Promise<string>) {
+  if (esperaSeg > 0) await new Promise((res) => setTimeout(res, esperaSeg * 1000));
+  const { data: c, error } = await admin.rpc('enquete_voto_confirmar', { p_voto: votoId });
+  if (error || !c?.mandar) return { mandou: false, motivo: error?.message || c?.motivo || null };
+  const ZI = (Deno.env.get('ZAPI_INSTANCE_ID') || '').trim();
+  const ZT = (Deno.env.get('ZAPI_TOKEN') || Deno.env.get('ZAPI_INSTANCE_TOKEN') || '').trim();
+  const ZC = (Deno.env.get('ZAPI_CLIENT_TOKEN') || '').trim();
+  let msgId: string | null = null;
+  if (ZI && ZT && ZC && c.grupo_id && c.texto_cliente) {
+    const manda = async (corpo: Record<string, unknown>): Promise<string | null> => {
+      try {
+        const r = await fetch(`https://api.z-api.io/instances/${ZI}/token/${ZT}/send-text`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json', 'Client-Token': ZC }, body: JSON.stringify(corpo),
+        });
+        const j = await r.json().catch(() => ({}));
+        return r.ok ? (j?.messageId || j?.id || null) : null;
+      } catch (_) {
+        return null;
+      }
+    };
+    msgId = await manda({ phone: c.grupo_id, message: c.texto_cliente, ...(c.citar ? { messageId: c.citar } : {}) });
+    // se responder em cima da enquete não for aceito, vai sem a citação
+    if (!msgId && c.citar) msgId = await manda({ phone: c.grupo_id, message: c.texto_cliente });
+  }
+  let avisou = false;
+  if (c.texto_equipe) {
+    try {
+      const { data: pv } = await admin.from('equipe').select('telefone')
+        .eq('resp_posvenda', true).eq('ativo', true).not('telefone', 'is', null).limit(1).maybeSingle();
+      const C = { avisos_destino: await cfg('avisos_destino', ''), posvenda_grupo_id: await cfg('posvenda_grupo_id', '') };
+      const envio = await avisarEquipe({ C, tipo: 'brinde', texto: c.texto_equipe, privado: com55(pv?.telefone) });
+      avisou = envio.ok;
+    } catch (_) { /* o voto já está gravado; o brinde a entregar aparece na lista das 8h */ }
+  }
+  if (msgId || avisou) await admin.rpc('enquete_voto_confirmado', { p_voto: votoId, p_msg: msgId, p_avisou: avisou });
+  return { mandou: !!msgId, avisou };
+}
+
 // ===== A IA que classifica (v12, 11/12) =====
 // O modelo sai da config (ia_modelo), não do código. Os modelos da geração 5 (o Haiku 5.5
 // entre eles) pensam, e o pensamento conta dentro do max_tokens: o teto sobe para caber. O
@@ -262,6 +309,12 @@ Responda APENAS com JSON:
 // cliente escrever só "Senha" (3605, 08h33 de 16/12), também não vai à IA: a palavra solta passa pela regra do
 // banco com a obra (textoParaIA → mascarar_credenciais_obra → senha_solta_pedida). O que fica gravado, o gatilho
 // mascara_credencial já esconde.
+// v22 (16/12, noite): o voto numa enquete nossa (o brinde e o Google; Vitor: "a parte do brinde poderíamos fazer por
+// enquete fone ou copo"). O voto chega como mensagem do grupo com pollVote {pollMessageId, options}; até a v21 ele era
+// gravado sem texto ("[chatLid]") e se perdia. Agora vira texto legível ("🗳️ Votou na enquete: ..."), tipo e metodo
+// 'enquete' (fora da IA e da escada), e o banco aplica o voto (enquete_votar). Passados enquete_confirma_seg (20 s) sem
+// voto mais novo da mesma pessoa, a confirmação vai ao cliente, em cima da enquete, e o aviso à pós-venda (tipo brinde):
+// confirmarVoto. A cópia da nossa enquete (poll) também vira texto e marca a entrega (enquete_copia).
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   // solta a trava de mensagem repetida se a gravação falhar, para a Z-API poder
@@ -490,6 +543,16 @@ Deno.serve(async (req: Request) => {
       midiaUrl = achaUrl(body.sticker); midiaMime = body.sticker.mimeType || null;
     } else if (body.reaction) {
       tipo = 'reacao'; texto = '[reação ' + (body.reaction.value || body.reaction.emoji || '') + ']';
+    } else if (body.pollVote) {
+      // v22: o voto numa enquete (options vazio: a pessoa tirou o voto)
+      tipo = 'enquete';
+      const marcadas = opcoesDe(body.pollVote);
+      texto = marcadas.length ? '🗳️ Votou na enquete: ' + marcadas.join(' · ') : '🗳️ Tirou o voto da enquete';
+    } else if (body.poll) {
+      // v22: a cópia de uma enquete que saiu pelo número da Isabela
+      tipo = 'enquete';
+      const ops = opcoesDe(body.poll);
+      texto = '📊 Enquete: ' + String(body.poll.question || '').trim() + (ops.length ? '\n' + ops.map((o) => '○ ' + o).join('\n') : '');
     } else if (body.text?.message) texto = body.text.message;
     else if (typeof body.text === 'string') texto = body.text;
     else if (body.message?.text) texto = body.message.text;
@@ -529,7 +592,7 @@ Deno.serve(async (req: Request) => {
     const remetenteNome = body.senderName || body.participantName || body.chatName || null;
     const midia = { midia_url: midiaUrl, midia_mime: midiaMime, midia_segundos: midiaSeg, zapi_message_id: zapiId };
 
-    const semConteudoMsg = tipo === 'figurinha' || tipo === 'reacao' || tipo === 'outro';
+    const semConteudoMsg = tipo === 'figurinha' || tipo === 'reacao' || tipo === 'outro' || tipo === 'enquete';
     if (simular) {
       return json({ ok: true, simular: true, rota: privado ? (desconhecido ? 'privado_desconhecido' : 'privado_cliente') : 'grupo',
         obra: obra?.cliente || null, contrato: obra?.contrato || null, de_nos: fromMe, tipo, texto: limpo.slice(0, 80) });
@@ -586,6 +649,42 @@ Deno.serve(async (req: Request) => {
     }
     if (!obra) return json({ ok: true, ignorado: 'obra não encontrada' });
 
+    // ===== Voto numa enquete nossa (v22, 16/12) =====
+    // Fica gravado como texto legível, fora da IA e da escada (tipo e metodo 'enquete'), e o banco aplica o voto
+    // (enquete_votar: o brinde e a avaliação dita pelo cliente; o voto de alguém da equipe não muda nada). A
+    // confirmação ao cliente e o aviso à pós-venda saem depois da espera, em segundo plano (confirmarVoto).
+    if (body.pollVote && !fromMe) {
+      let membroV: any = null;
+      if (remetenteFone && !privado) {
+        const { data } = await admin.rpc('equipe_por_fone', { p_fone: remetenteFone });
+        if (data?.id) membroV = data;
+      }
+      const { data: mv, error: eMv } = await admin.from('mensagens_recebidas').insert({
+        obra_id: obra.id, grupo_id: grupo, remetente_nome: membroV ? membroV.nome : remetenteNome,
+        remetente_fone: remetenteFone, texto: limpo.slice(0, 2000), tipo: 'enquete', contexto: 'enquete',
+        confianca: 9, metodo: 'enquete', da_equipe: !!membroV, lida_em: new Date().toISOString(),
+        nps_checada_em: new Date().toISOString(), ...midia,
+      }).select('id').single();
+      if (eMv) {
+        if (soltarTrava) await soltarTrava().catch(() => {});
+        return json({ error: eMv.message }, 500);
+      }
+      const { data: vt, error: eVt } = await admin.rpc('enquete_votar', { p: {
+        poll_message_id: String(body.pollVote.pollMessageId || ''), voto_message_id: zapiId,
+        fone: remetenteFone, opcoes: opcoesDe(body.pollVote), mensagem_id: mv.id, da_equipe: !!membroV,
+      } });
+      if (eVt) return json({ ok: true, enquete: 'erro', erro: eVt.message, obra: obra.cliente });
+      if (vt?.confirmar && vt?.voto_id) {
+        const espera = Math.max(0, Math.min(60, parseInt(await cfg('enquete_confirma_seg', '20'), 10) || 0));
+        const tarefa = confirmarVoto(admin, Number(vt.voto_id), espera, cfg).catch(() => null);
+        const er = (globalThis as any).EdgeRuntime;
+        if (er && typeof er.waitUntil === 'function') er.waitUntil(tarefa);
+        else await tarefa;
+      }
+      return json({ ok: true, obra: obra.cliente, enquete: !vt?.conhecida ? 'desconhecida'
+        : vt?.repetido ? 'repetido' : vt?.da_equipe ? 'equipe' : vt?.removido ? 'tirou' : (vt?.valor ?? 'nada') });
+    }
+
     // ===== Mensagem da nossa equipe? =====
     let daEquipe = false;
     let quemRespondeu: string | null = null;
@@ -609,6 +708,8 @@ Deno.serve(async (req: Request) => {
         da_equipe: true, lida_em: new Date().toISOString(), metodo: 'equipe',
         nps_checada_em: new Date().toISOString(), via_api: viaApi, ...midia,
       });
+      // v22: a cópia de uma enquete nossa voltou do grupo do cliente (a prova de que chegou)
+      if (body.poll && zapiId) await admin.rpc('enquete_copia', { p_msg: zapiId });
       let tratadas = 0;
       if (!automatica) {
         const { data: n } = await admin.rpc('tratar_por_resposta', {

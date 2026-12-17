@@ -65,6 +65,10 @@
 //   E a revisão de verdade sai uma vez a cada 20 horas (a chamada repetida não posta de novo). Na simulação da
 //   revisão, o modelo repetiu o título e prometeu "vou conferir": o texto pede que não, e o título repetido sai.
 // v9 (12/12): a resposta passa pela semSegredo (sem_segredo.ts): o erro de rede da Z-API traz o token na URL.
+// v10 (16/12): a ferramenta planos (isabela_t_planos, só leitura): a tabela dos planos com o preço anual e o mensal, o
+//   adicional por endereço, o Completo para um porte (módulos e endereços; acima de 125 módulos, sob consulta) e, com
+//   obra_id, o plano de hoje do cliente e o Completo para o porte dele. Antes, "quanto custa o Completo para 20
+//   placas?" subia para o modelo forte, e ela dizia que não tinha como saber.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import Anthropic from 'npm:@anthropic-ai/sdk@0.137.0';
@@ -106,7 +110,7 @@ const PEDE_FORTE = /(por ?qu[eê]|analis|compar|explic|investig|diagn[oó]s|pens
 
 const LEITURA = ['buscar', 'obra', 'historico_da_obra', 'conversa_do_cliente', 'usina', 'usinas_com_problema', 'geracao',
   'tempo', 'regua', 'pendencias', 'esperando_resposta', 'agenda', 'quadro', 'indicacoes', 'nps', 'financeiro', 'equipe',
-  'conferir_solarview_agora'];
+  'conferir_solarview_agora', 'planos'];
 
 const SISTEMA = `Você é a Isabela, assistente da Polaris Energia Solar (instalação de energia solar em Araçatuba/SP, umas 20 pessoas). Aqui você responde à EQUIPE, no grupo interno de WhatsApp "Polaris - Pós venda". Nada do que você escreve aqui vai para cliente.
 
@@ -172,6 +176,8 @@ const FERRAMENTAS: any[] = [
     input_schema: { type: 'object', properties: { obra_id: { type: 'string' } } } },
   { name: 'financeiro', description: 'O financeiro de uma obra: valor, preço negociado, parcelas (recebidas e a receber) e custos lançados no extrato.',
     input_schema: { type: 'object', properties: { obra_id: { type: 'string' } }, required: ['obra_id'] } },
+  { name: 'planos', description: 'Os planos de acompanhamento e manutenção: a tabela (Essencial e Ativo, que acompanham a geração, e o Completo por faixa de módulos, que tem a visita técnica anual com limpeza e laudo), com o preço anual e o mensal, o adicional por endereço além do primeiro e o preço do Completo para um porte (modulos e, com mais de um endereço, enderecos). Com obra_id: o plano que o cliente tem hoje (cortesia ou pago, até quando), os módulos e endereços dele e o Completo para o porte dele. Acima de 125 módulos o Completo é sob consulta.',
+    input_schema: { type: 'object', properties: { obra_id: { type: 'string' }, modulos: { type: 'integer' }, enderecos: { type: 'integer' } } } },
   { name: 'equipe', description: 'Quem é quem na equipe: papel, quem vende, quem está na pós-venda, quem recebe os alertas e quem confirma as ações da Isabela.',
     input_schema: { type: 'object', properties: {} } },
   { name: 'conferir_solarview_agora', description: 'Pede ao SolarView a conferência na hora (o mesmo botão "Conferir agora" da aba Usinas). Só para quem tem acesso ao sistema, uma vez a cada 5 minutos. O resultado leva cerca de um minuto: depois disso, consulte a usina de novo.',
