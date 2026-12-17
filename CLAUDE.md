@@ -789,7 +789,8 @@ sistema (pode votar à vontade): a enquete apareceu direitinho aí?"*, com as op
   Até as 21h28 de 16/12 a enquete e o voto entravam como tipo `outro`, sem texto, e a Isabela via *"[outro]"* na
   conversa do grupo. Desde então entram com o tipo `enquete` e o mesmo texto que o webhook grava nos grupos de cliente,
   e as 9 linhas de antes ganharam o texto (`migrations/2026-12-16_posvenda_grava_enquete.sql`). O voto nunca conta
-  como chamar a Isabela, mesmo com a opção começando por "Isabela".
+  como chamar a Isabela, mesmo com a opção começando por "Isabela". A primeira gravada assim foi a enquete do lembrete
+  do brinde de exemplo, às 21h34 (*"📊 Enquete: Qual brinde você prefere? 🎁"*, com as duas opções).
 
 ⚠️ **Até a v21 do webhook, o voto num grupo de cliente se perdia.** Ele era gravado como mensagem sem texto: o
 texto virava o nome do primeiro campo desconhecido (no teste com a v21, *"[pollVote]"*), sem a opção marcada. Desde a v22 (20h48 de
@@ -871,7 +872,9 @@ cliente se ele já avaliou no Google para liberar o brinde ... Todas as ações 
 **Provado no grupo do pós-venda às 21h23 de 16/12:** a pedido do Vitor, a confirmação de exemplo (*"🎁 Anotado, Vitor:
 copo térmico! A equipe combina a entrega com você por aqui."*, com a assinatura) saiu em cima da enquete de teste, pela
 `grupo-posvenda-postar`. A cópia voltou do grupo uns 10 s depois, com a referência da enquete: o WhatsApp aceita responder
-em cima de uma enquete. É o mesmo envio (`send-text` com `messageId`) que o webhook faz no grupo do cliente.
+em cima de uma enquete. É o mesmo envio (`send-text` com `messageId`) que o webhook faz no grupo do cliente. Também foram
+de exemplo, às 21h32 e 21h34, o aviso à pós-venda (sem a menção, para não chamar a Lívia à noite) e o lembrete do brinde
+com a enquete dele.
 
 **Não testado:** uma enquete e um voto de verdade num grupo de cliente (o próximo convite automático ou o próximo clique no
 botão) e a enquete no celular do cliente.
