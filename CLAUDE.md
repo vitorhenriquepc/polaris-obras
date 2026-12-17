@@ -788,13 +788,86 @@ sistema (pode votar à vontade): a enquete apareceu direitinho aí?"*, com as op
 - **no grupo do pós-venda o voto fica gravado** em `grupo_posvenda_mensagens` (tipo `outro`, com o corpo), e não
   chamou a Isabela nem a aprovação.
 
-⚠️ **Num grupo de cliente, o voto se perderia.** O webhook o gravaria como mensagem sem texto: o texto vira o nome
-do primeiro campo que ele não conhece (como *"[chatLid]"*), sem a opção marcada. Para mandar enquete a cliente
-(por exemplo, no lugar do *AGENDAR* ou *VALOR* da revisão de 6 meses), antes o webhook tem de ler o `pollVote`, e
-é preciso ver o que a escada da Isabela faz com o voto. O Vitor pediu para preparar em 17/12 (*"Pode preparar sim,
-mas deixa para amanhã"*; §10).
+⚠️ **Até a v21 do webhook, o voto num grupo de cliente se perdia.** Ele era gravado como mensagem sem texto: o
+texto virava o nome do primeiro campo desconhecido (no teste com a v21, *"[pollVote]"*), sem a opção marcada. Desde a v22 (20h48 de
+16/12) o voto e a cópia da enquete são lidos, e a primeira enquete a cliente é a do brinde e do Google (próxima seção).
 
-**Não testado:** trocar ou tirar o voto (o que a Z-API manda quando alguém desmarca).
+**Tirar o voto:** a Z-API manda o voto com as opções vazias (`options: []`), visto às 17h43 de 16/12 no grupo do
+pós-venda. Trocar o voto manda um voto novo, com a opção nova.
+
+### O brinde e o Google por enquete
+Pedido do Vitor às 20h15 de 16/12 (*"a parte do brinde poderíamos fazer por enquete fone ou copo. E sempre perguntar pro
+cliente se ele já avaliou no Google para liberar o brinde ... Todas as ações estão aprovadas"*;
+`migrations/2026-12-16_enquete_brinde_google.sql`, `webhook-whatsapp-v2` v22, `nps-google-fila` v5 e `nps-lembretes` v4).
+Às quatro perguntas, ele escolheu:
+- uma enquete de 3 opções logo depois do pedido de avaliação, que continua com o link;
+- o *"já avaliei"* libera o brinde, e a pós-venda confere no Google antes de entregar;
+- a confirmação automática no grupo;
+- só daqui para a frente: o convite automático e o botão da ficha, sem campanha para os 21 que faltam avaliar.
+
+**Ligada às 21h08 de 16/12** (`enquete_brinde_ativa = 1`). Antes foram ao ar o banco (20h28), o webhook (20h48), a fila
+(20h55) e o lembrete (20h57); as telas foram às 21h12 (#113).
+
+- **O pedido e a enquete.** O convite automático (logo depois da nota 9 ou 10) e o botão "⭐ Cobrar no grupo" da ficha
+  mandam o pedido de sempre, com o link, e a última linha diz *"Depois de avaliar, escolha seu brinde na enquete aqui
+  embaixo. 🎁"*. Uns 1,5 s depois vai a enquete da situação do cliente (`enquete_brinde_spec`):
+  - sem avaliação e sem brinde: *"Já avaliou no Google? Escolha seu brinde 🎁"*, com *"⭐ Já avaliei · quero o fone
+    Bluetooth"*, *"⭐ Já avaliei · quero o copo térmico"* e *"Ainda não avaliei"*;
+  - com o brinde já escolhido: *"Já avaliou a Polaris no Google? ⭐"*, com *"⭐ Sim, já avaliei"* e *"Ainda não"*; o texto
+    diz *"é só votar na enquete aqui embaixo que a gente separa seu fone Bluetooth"*;
+  - avaliou e não escolheu o brinde (o lembrete do brinde, às 18h30): *"🎁 Celia, falta escolher seu brinde! É só votar
+    aqui embaixo."* e a enquete *"Qual brinde você prefere? 🎁"* (*"🎧 Fone Bluetooth"* e *"🥤 Copo térmico"*).
+
+  O texto e a enquete vêm do banco (`nps_convite_google_texto`). Cada enquete que sai fica em **`enquete`**, com o id que
+  a Z-API devolveu: é o `pollMessageId` de cada voto (visto no teste de 16/12). Se a Z-API recusa a enquete duas vezes,
+  vai uma linha dizendo como responder no grupo (`enquete.ts`, o mesmo arquivo na fila e no lembrete). Simulado em 16/12,
+  num bloco desfeito no fim: dos 21 promotores sem avaliação, 12 receberiam a enquete de 3 opções e 9 a de "já avaliou?",
+  com textos de 198 a 234 caracteres.
+- **O botão da ficha vai pela fila.** O "⭐ Cobrar no grupo" mostra o texto e a enquete antes, e o clique põe o pedido na
+  fila (`nps_google_cobrar`: `google_agendado_para` = agora, e quem clicou em `google_agendado_por`). A `nps-google-fila`
+  manda em até 2 minutos, como o automático. Recusa se já está na fila ou se saiu há menos de 10 minutos. A aba aberta
+  antes da publicação manda o texto de antes, sem enquete, pelo `notificar-grupo`.
+- **O voto** chega pelo webhook (v22) e fica gravado como texto legível (*"🗳️ Votou na enquete: ⭐ Já avaliei · quero o
+  fone Bluetooth"*), com tipo e metodo `enquete`. Não vai à IA, não fecha a espera de ninguém e não conta como cliente
+  esperando (`atendimento_candidatos`). O banco aplica o voto (`enquete_votar`) e o guarda em **`enquete_voto`**, com o que
+  mudou:
+  - *"já avaliei"* marca a avaliação como dita pelo cliente (`nps.avaliou_origem = 'enquete'`) e, com o brinde, grava o
+    brinde e o voucher;
+  - *"ainda não"* desfaz só a avaliação que veio da enquete, enquanto o brinde não foi entregue. Não há lembrete
+    automático: o cliente fica na lista da semana;
+  - vale o último voto da pessoa, até o brinde ser entregue;
+  - tirar o voto fica gravado e não muda nada, e o voto de alguém da equipe e o de uma enquete que não é nossa também.
+- **A confirmação** sai 20 s depois do voto (`enquete_confirma_seg`), se não veio voto mais novo da mesma pessoa. A Isabela
+  responde no grupo, em cima da enquete, com texto fixo e a assinatura: *"🎁 Anotado, Celia: copo térmico! A equipe combina
+  a entrega com você por aqui."*; no *"ainda não"*, *"Sem pressa, Celia! Depois de avaliar, é só mudar o voto aqui na
+  enquete. 🙏"*. É exceção à regra 3.5, como o aviso de horário. A mesma escolha não é confirmada duas vezes
+  (`enquete_voto_confirmar`).
+- **A pós-venda é avisada no grupo do pós-venda** (tipo `brinde`, com menção): *"🎁 Celia Regina #4133 votou na enquete:
+  já avaliou no Google e quer o copo térmico. Confira a avaliação no Google e combine a entrega."* O Google não avisa o
+  sistema de quem avaliou: **a conferência é da equipe, antes de entregar o brinde.** A lista "Brinde e Google" e a ficha
+  mostram *"⭐ disse que avaliou · confira no Google"* até o brinde ser entregue (`get_ficha_cliente` passou a devolver
+  `avaliou_origem`, `migrations/2026-12-16_ficha_avaliou_origem.sql`).
+- **A cópia da enquete** volta pelo webhook (*"📊 Enquete: ..."*, automática) e marca em `enquete.copia_em` que chegou ao
+  grupo.
+- Desligada (`enquete_brinde_ativa = 0`), o pedido e o lembrete voltam ao texto de antes, e os votos das enquetes que já
+  saíram continuam valendo.
+- O lembrete do brinde (`nps-lembretes` v4) perdeu a parte do pedido do Google, que chamava uma função apagada em 17/09 e
+  não mandava nada.
+
+**Testado:**
+- o banco, num bloco desfeito no fim, com a obra 4133: as três enquetes, o voto, a troca de voto, o *"ainda não"*, o voto
+  repetido, o da equipe, o tirado e o de enquete desconhecida, as duas confirmações, o aviso e a escada sem contar o voto;
+- o webhook no Node, com o banco e a Z-API de mentira: 23 de 23 (a v21 falha em 16 e grava *"[pollVote]"*), e os testes
+  de antes do webhook;
+- a fila no Node: 22 de 22 (a v4 passa 8), e o teste da v4, 14 de 14. O lembrete: 16 de 16 (a v3 passa 10);
+- o pós-venda no Chromium, com o supabase-js de verdade: 18 de 18 (a página de antes passa 8). O painel nos testes atuais
+  (66, 77, 47, 5 e 34), repetidos contra o arquivo publicado;
+- no ar: as três funções iguais ao repositório, token errado leva 403, o webhook no modo simular leu o voto como
+  `enquete`, e as mensagens de verdade seguiram entrando (200).
+
+**Não testado:** uma enquete e um voto de verdade num grupo de cliente (o próximo convite automático ou o próximo clique no
+botão), a confirmação em cima da enquete (se a Z-API não aceitar responder a uma enquete, a confirmação vai sem a citação)
+e a enquete no celular do cliente.
 
 ### Obra cancelada: sai de tudo, não se apaga
 Cliente que desistiu **se cancela, não se exclui** (23/10, BARBARA EDEN BINE 4756 —
@@ -1328,6 +1401,9 @@ brinde prefere, fone Bluetooth ou copo térmico, que a gente separa para você. 
   pediu, que não precisa de resposta. Sem resposta da equipe, o vendedor é avisado com 1 hora útil e o
   grupo do pós-venda com 2.
 
+Desde as 21h08 de 16/12, com a enquete ligada, a última linha manda votar na enquete logo abaixo, e o brinde e o
+*"já avaliei"* vêm pelo voto (§4, "O brinde e o Google por enquete").
+
 Testado: o texto do banco nos 22 promotores (a máscara de senha não muda nada); o convite automático no
 Node, com o banco e a Z-API de mentira, 14 de 14 (o texto igual ao do banco nos quatro casos de brinde,
 empresa sem nome, a leitura do nome que falha, sem grupo, token errado), e a v3 passa 8; a escada nos
@@ -1339,9 +1415,9 @@ avaliação: nos 150 dias até 16/12 só um cliente escreveu que avaliou (em áu
 `lembrete_google_max`. Não tinha chamador **no banco** desde que a fila virou
 `google_agendado_para` — ficava na documentação parecendo viva. ⚠️ Mas a edge
 function **`nps-lembretes`** (cron 18h30, seg–sex, `nps_lembretes_ativo = 1`)
-ainda chama: a primeira parte dela (o pedido de Google) leva erro e passa calada
-todo dia, que é o comportamento combinado — não há segunda cobrança automática.
-A segunda parte (brinde não escolhido) segue funcionando. Visto em 16/10. A
+chamava até a v3: a primeira parte dela (o pedido de Google) levava erro e passava calada
+todo dia — não há segunda cobrança automática. Visto em 16/10. A v4 (16/12) tirou essa
+parte; o lembrete do brinde não escolhido segue, com a enquete desde 16/12. A
 `lembrete_google_dias` (3) **ficou**: é o corte de dias do aviso das 8h.
 `registrar_lembrete_google()` também era morta e voltou, agora chamada pela
 tela (com trava de `is_autorizado()`), para carimbar cada cobrança manual.
@@ -1908,14 +1984,14 @@ não pelo nome nem pelo número:
 
 | coluna | quem é hoje | o que chega |
 |---|---|---|
-| `resp_posvenda` | Lívia de Paula | 20 tipos de aviso: conferência das 7h30, pendências das 8h, obras sem usina, régua das 11h, mensagens da IA para aprovar, resumo do mês, autoleitura, aniversário, usinas para olhar, mensagem que não chegou, cliente esperando há 2 h, conversa que a IA não consegue ler (12/12), cada resposta do Wi-Fi da instalação, com a rede conferida pela marca e se a senha veio (15/12), indicação, "pediu para sair?", número desconhecido no privado, nota baixa, resposta da pesquisa para conferir (05/12), transcrição parada e tarifa |
+| `resp_posvenda` | Lívia de Paula | 21 tipos de aviso: conferência das 7h30, pendências das 8h, obras sem usina, régua das 11h, mensagens da IA para aprovar, resumo do mês, autoleitura, aniversário, usinas para olhar, mensagem que não chegou, cliente esperando há 2 h, conversa que a IA não consegue ler (12/12), cada resposta do Wi-Fi da instalação, com a rede conferida pela marca e se a senha veio (15/12), indicação, "pediu para sair?", número desconhecido no privado, nota baixa, resposta da pesquisa para conferir (05/12), o voto na enquete do brinde e do Google (16/12), transcrição parada e tarifa |
 | `resp_alertas` | Vitor | obras há 30 dias ou mais (8h, todo dia), vencimento de plano, transcrição parada |
 
 `definir_responsavel(equipe, funcao)` troca a pessoa (`is_admin()`), e
 `get_responsavel_posvenda()` diz quem são os dois. A tela é **👥 Equipe ›
 Responsáveis**, no painel (02/12, item 11). Desde 05/12 ela mostra a lista inteira de cada papel
 (18 e 3; 19 e 3 desde as 20h15 de 12/12, #96, com o aviso de leitura que falha da escada; 20 e 3 desde 15/12, com o
-Wi-Fi da instalação); aviso novo entra lá
+Wi-Fi da instalação; 21 e 3 desde as 21h12 de 16/12, #113, com o voto na enquete do brinde e do Google); aviso novo entra lá
 (`AVISOS_POSVENDA` e `AVISOS_ALERTAS` no `painel.html`) e aqui. A frase de cima dizia que só os quatro avisos
 fixos iam ao grupo e *"o resto, no privado"*; desde 12/12 diz que os da pós-venda vão ao grupo, o de 1 hora
 vai ao vendedor e os de alertas vão no privado. O site serviu o painel novo às 20h15, igual à `main`, com a sintaxe validada e o teste
@@ -2735,7 +2811,13 @@ não há ferramenta de planos. Duas perguntas da própria prova estavam ruins e 
   dos Edilson. Testado num bloco que termina em erro (nada gravado): a resposta da rodada passa, e *"Sim, saiu em
   10/12"* e *"Qual dos três Edilson?"* reprovam.
 
-Ficam 24 perguntas ligadas. **Na prova, a falha pode ser da pergunta:** antes de mexer na Isabela por causa de uma
+**A ferramenta de planos (v10, 20h19 de 16/12):** a `isabela-grupo` declara a ferramenta `planos` (`isabela_t_planos`, só
+leitura). A pergunta 15 (*"quanto custa o plano completo para 20 placas?"*, que esperava ela dizer que não tinha a
+ferramenta) saiu desligada, e entraram a mesma pergunta conferindo o preço da faixa no banco (27) e uma com obra, o plano
+de hoje do Gilberto e o Completo para o porte dele (28) (`migrations/2026-12-16_isabela_prova_planos.sql`). Rodada 4 (v9):
+24 de 24, US$ 0,36. Rodada 5 (v10): 25 de 25, US$ 0,26; as duas de planos pelo modelo de base, a US$ 0,001 cada, em 3 a 5 s.
+
+Ficam 25 perguntas ligadas. **Na prova, a falha pode ser da pergunta:** antes de mexer na Isabela por causa de uma
 reprovação, leia a resposta.
 
 ### O modelo das funções de IA do dia a dia: Haiku 5.5 desde 11/12
@@ -2977,7 +3059,9 @@ Pedidos novos do mesmo dia (Vitor):
 | `regua_resumo_dia()` | o que a Lívia recebe às 11h. Desde 03/12 o "sai hoje" segue a regra do disparo das 17h: pula bloqueio e quem não tem grupo, e para em `regua_por_dia`. Antes listava a fila inteira e dizia "15 saem" com 6 saindo |
 | `cron_registrar(job, request_id)` · `cron_vigiar(simular)` | anota cada chamada dos crons de horário fixo em `cron_chamada` · de 5 em 5 minutos refaz só a que nem saiu do banco (até 3 tentativas, até 45 min). Armadilha 55 |
 | `obras_para_nps()` | quem recebe o NPS: **só depois da última etapa da trilha**, e **um por cliente** — quem já respondeu numa obra não é perguntado de novo |
-| `nps_cobranca_google(obra)` | o texto da **segunda cobrança** da avaliação, para a pessoa ler e mandar no grupo; recusa nota < 9, quem já avaliou e obra sem grupo. Desde 16/12 é curto, o mesmo do convite automático (`nps-google-fila` v4): pede para avisar no grupo depois de avaliar e, sem brinde escolhido, dizer qual quer |
+| `nps_cobranca_google(obra)` | o texto da **segunda cobrança** da avaliação, para a pessoa ler e mandar no grupo; recusa nota < 9, quem já avaliou e obra sem grupo. Desde 16/12 é curto, o mesmo do convite automático (`nps-google-fila` v4): pede para avisar no grupo depois de avaliar e, sem brinde escolhido, dizer qual quer. Desde a noite de 16/12 devolve também `convite`, o pedido com a enquete (`nps_convite_google_texto`); `texto` ficou para a aba velha |
+| `nps_convite_google_texto(obra)` · `enquete_brinde_spec(obra)` · `nps_google_cobrar(obra)` | o pedido do Google com a enquete: o texto, a enquete da situação do cliente (brinde_google, google ou brinde; nula se não há o que perguntar ou com `enquete_brinde_ativa = 0`), o grupo · o botão "⭐ Cobrar no grupo": confere pela `nps_cobranca_google` e põe na fila (`google_agendado_para`, quem clicou em `google_agendado_por`); recusa o que já está na fila ou saiu há 10 minutos. A última é do authenticated; as outras, só service_role (16/12) |
+| `enquete_registrar(p)` · `enquete_copia(msg)` · `enquete_votar(p)` · `enquete_voto_confirmar(voto)` · `enquete_voto_confirmado(voto, msg, avisou)` | a enquete que saiu (com o id da Z-API) · a cópia que voltou do grupo · o voto: grava em `enquete_voto` e muda o nps (o brinde, a avaliação dita pelo cliente, `avaliou_origem = 'enquete'`) · a confirmação ao cliente e o aviso à pós-venda, só do voto mais novo de cada pessoa e uma vez por escolha · a marca de que saíram. Só service_role (16/12) |
 | `obra_ativa(obra)` | **a definição única de "está ativa"**: chegou na última etapa da própria trilha |
 | `obra_ativa_em(obra)` | desde quando está ativa (cai no `etapas_historico` se `data_conclusao` for nula) |
 | `obra_geracao_total(obra)` | **quanto a obra já gerou**: kWh, economia, desempenho e meses — a fonte única. Desde 24/09 o **desempenho** só conta a partir do 1º dia com geração medida (mês sem medição é "não medi", não 0%); `get_geracao` segue a mesma regra |
@@ -3065,7 +3149,7 @@ Pedidos novos do mesmo dia (Vitor):
 | `isabela_rascunho_criar(conversa, obra, texto, fone, simular)` | o rascunho de mensagem para o cliente, na régua como `aguardando` (modelo `isabela_rascunho`). Só service_role (10/12) |
 | `isabela_conversa_abrir(p)` · `isabela_conversa_fechar(p)` | abre a pergunta (trava de repetida, teto do dia e o contexto: quem pergunta, a mensagem respondida, a conversa recente do grupo, as propostas abertas) · guarda a resposta, as ferramentas, os tokens e o custo. Desde 11/12 aceita `expira_horas` (padrão 2, a lição da revisão vale 72). Só service_role (10/12) |
 | `isabela_t_tempo(a)` · `isabela_sem_acento(texto)` | a consulta do tempo da Isabela (ferramenta `tempo`): sol, chuva e geração por cliente, usina, cidade ou região, num período de até 93 dias, com a bandeira; sem previsão · o texto sem acento e em minúsculas, para comparar nomes. Só service_role (11/12) |
-| `isabela_t_planos(a)` · `plano_frase_obra(obra)` | a consulta de planos da Isabela (ferramenta `planos`; a edge ainda não a declara): a tabela dos planos ativos, o adicional por endereço, o Completo para um porte (`modulos`, `enderecos`; acima de 125 módulos, sob consulta) e, com `obra_id`, o contrato de agora, os módulos, os endereços e a frase do plano · a frase do plano que a régua mandava na revisão de 6 meses (`{plano_frase}`), numa função só. Só service_role (16/12) |
+| `isabela_t_planos(a)` · `plano_frase_obra(obra)` | a consulta de planos da Isabela (ferramenta `planos`, desde a `isabela-grupo` v10): a tabela dos planos ativos, o adicional por endereço, o Completo para um porte (`modulos`, `enderecos`; acima de 125 módulos, sob consulta) e, com `obra_id`, o contrato de agora, os módulos, os endereços e a frase do plano · a frase do plano que a régua mandava na revisão de 6 meses (`{plano_frase}`), numa função só. Só service_role (16/12) |
 | `isabela_prova_iniciar(p)` · `isabela_prova_semanal()` · `isabela_prova_pendentes(rodada, ids)` · `isabela_prova_registrar(p)` · `isabela_prova_fechar(rodada)` · `isabela_prova_resumo(rodada)` | a prova fixa da Isabela: abre a rodada (a de sexta continua a do dia), lista o que falta com o telefone de quem pergunta, confere cada resposta no banco na hora (o esperado, as regras, as ferramentas, a ação, o rascunho) e fecha com o resumo; só as perguntas ligadas contam. Só service_role (11/12) |
 | `wifi_conferir(nome, marcas)` · `inversor_marcas(texto)` | **a regra do nome da rede Wi-Fi** pela marca do inversor (lida da descrição do card): `ok`, `atencao` ou `nao_serve`, os problemas, a frase do cliente, um nome que serve e `regra_senha`. Imutável; o card, a leitura da resposta e a véspera passam por ela (15/12) |
 | `obra_wifi_registrar(obra, nome, origem, mensagem, simular)` · `obra_wifi_definir(obra, nome)` · `obra_wifi_conferir(obra, nome)` · `obra_wifi_evento(obra, evento, ...)` | grava o nome da rede (do cliente ou da equipe), confere, guarda o histórico (`obra_wifi_hist`) e devolve o que mandar · o campo do card · a conferência enquanto se digita · os passos de cada aviso (a explicação, a senha, a equipe e, desde a parte 7, o nome em dúvida para a equipe conferir, uma vez por nome; o repetido volta `repetido`) (15/12). Desde a parte 8 (noite de 15/12), a rede nova desfaz a conferência da pós-venda, e os eventos `senha_recebida`, `equipe_recebido` (reserva o aviso à pós-venda pela `equipe_aviso_chave`) e `equipe_falhou` (solta a reserva) |
@@ -3100,6 +3184,7 @@ Pedidos novos do mesmo dia (Vitor):
 dia 2 fechamento · dia 5 resumo mensal da IA (desligado desde 02/12) · dia 6 marcos · dia 10 lembrete de
 tarifa · domingo 11h30 limpa órfãos ·
 **a qualquer hora, quando alguém a chama: a Isabela responde no grupo do pós-venda** (`isabela-grupo`, pelo webhook; §4, "Isabela no grupo do pós-venda") ·
+**a qualquer hora, quando o cliente vota na enquete do brinde e do Google: o webhook aplica o voto e, 20 s depois, a Isabela confirma no grupo e a pós-venda é avisada** (§4, "O brinde e o Google por enquete") ·
 **a qualquer hora, quando o cliente responde com a pergunta do Wi-Fi aberta: a `wifi-resposta` lê a rede, registra se a senha (escondida) veio e avisa a pós-venda, um aviso só, 30 s depois de o cliente parar de escrever** (gatilho `trg_wifi_mensagem`; §4, "A rede Wi-Fi da obra", "O Wi-Fi com a rede e a senha" e "Um aviso só por resposta do Wi-Fi") ·
 **a qualquer hora, de 16/12 a 30/12: a Z-API avisa o status de cada mensagem que sai (enviada, recebida, lida), e a `zapi-status` guarda, só para medir** (§4, "O aviso de «lido» da Z-API") ·
 **sexta, das 15h às 15h55: a prova fixa da Isabela; sexta às 16h05: a revisão da semana no grupo do pós-venda** (`isabela-prova` e `isabela-revisao`, dia útil; §4, "A Isabela treinável")
@@ -3226,7 +3311,7 @@ Prefira criar parâmetro a chumbar número no código.
 | `vinculo_aviso_ultimo` | carimbo (desde 16/12) | a última lista avisada pelo `solarview-vincular` (os contratos e a hora): o aviso das 10h40 só sai de novo quando a lista muda, quando liga uma usina ou na segunda. Apagar a chave manda a lista no dia seguinte |
 | `ia_modelo` · `ia_esforco` | **`claude-haiku-5-5`** (desde 11/12; era `claude-haiku-4-5-20251001`, escrito no código) · `low` | o modelo das quatro funções de IA do dia a dia (classificação, triagem da escada, nota da pesquisa e textos de usina; §4, "O modelo das funções de IA do dia a dia") · quanto ele pensa nos modelos da geração 5 (`low`, `medium`...; `sem_pensar` só para teste: sem pensar, o Haiku 5.5 responde ao cliente em vez de classificar). Para voltar: `ia_modelo` = `claude-haiku-4-5-20251001` (o esforço não pesa nele) |
 | `posvenda_grupo_id` | o grupo "Polaris - Pós venda" | o grupo interno da pós-venda (02/12). A Isabela está nele. É para onde vão os avisos que `avisos_destino` manda ao grupo |
-| `avisos_destino` | `conferencia`, `pendencias`, `vinculo` e `regua_resumo` desde 03/12; `resumo` (resumo do mês) desde a manhã de 07/12; `indicacao`, `aniversario`, `autoleitura`, `entrega`, `marcos`, `ia_aprovar`, `regua_disparo`, `tarifa`, `transcricao`, `usinas`, `escada` e `nps` desde a noite de 07/12; `optout` e `privado_desconhecido` desde 08/12; `wifi` desde 15/12 — todos `grupo` (20 tipos) | para onde vai cada aviso fixo da equipe: `grupo` (com menção), `privado` ou `ambos`. Tipo fora da lista vai no privado; grupo que falha cai no privado (`avisar_equipe.ts`) |
+| `avisos_destino` | `conferencia`, `pendencias`, `vinculo` e `regua_resumo` desde 03/12; `resumo` (resumo do mês) desde a manhã de 07/12; `indicacao`, `aniversario`, `autoleitura`, `entrega`, `marcos`, `ia_aprovar`, `regua_disparo`, `tarifa`, `transcricao`, `usinas`, `escada` e `nps` desde a noite de 07/12; `optout` e `privado_desconhecido` desde 08/12; `wifi` desde 15/12; `brinde` desde 16/12 — todos `grupo` (21 tipos) | para onde vai cada aviso fixo da equipe: `grupo` (com menção), `privado` ou `ambos`. Tipo fora da lista vai no privado; grupo que falha cai no privado (`avisar_equipe.ts`) |
 | `aprovacao_grupo_ativa` · `aprovacao_grupo_pode` · `aprovacao_grupo_pausa_seg` | **1** (desde 07/12) · `resp_posvenda` e o id do Vitor · 6 | a aprovação pelo grupo do pós-venda: liga/desliga (em 0, o grupo volta a ser "grupo interno" no webhook) · quem aprova, pelo papel ou pelo id na equipe · a pausa entre as mensagens postadas (§4) |
 | `aprovacao_grupo_auto` · `aprovacao_grupo_postando_em` | **1** (desde 09/12) · carimbo | a lista automática das :35 (cron `aprovacao-grupo`; em 0, só o pedido de lista e o "ok todos" postam) · a trava de uma postagem por vez (vazia quando livre) |
 | `cron_vigia_ativo` · `cron_vigia_tentativas` · `cron_vigia_janela_min` | 1 · 3 · 45 | o vigia dos crons (armadilha 55): liga/desliga, tentativas no total, e até quantos minutos depois da primeira ele ainda refaz. Desligar o vigia não desliga os crons |
@@ -3240,6 +3325,7 @@ Prefira criar parâmetro a chumbar número no código.
 | `wifi_aviso_dias_antes` | 3 | a instalação dos próximos N dias com a rede não conferida entra na lista das 8h e na aba Hoje, para a pós-venda ligar |
 | `wifi_rodada_seg` · `wifi_rodada_max_seg` | 30 · 75 (desde 16/12) | o aviso do Wi-Fi à pós-venda espera o cliente parar de escrever: tantos segundos sem mensagem nova dele, no máximo o segundo número desde a leitura. Em 0, avisa logo depois de ler (§4, "Um aviso só por resposta do Wi-Fi") |
 | `isabela_grupo_continua_min` | 10 (desde 11/12) | por quantos minutos depois de falar com a Isabela a pergunta solta da mesma pessoa ainda é para ela (`isabela_grupo_continua`). Em 0, só o nome, o @ e a resposta em cima de uma mensagem dela a chamam |
+| `enquete_brinde_ativa` · `enquete_confirma_seg` | **1** (desde 21h08 de 16/12) · 20 | a enquete do brinde e do Google embaixo do pedido de avaliação e do lembrete do brinde (§4, "O brinde e o Google por enquete"); em 0, o texto de antes, e os votos das enquetes que já saíram continuam valendo · os segundos depois do voto até a confirmação ao cliente e o aviso à pós-venda (de 0 a 60), para a troca de voto valer uma confirmação só |
 | `zapi_status_guardar` · `zapi_status_ate` | **1** · 30/12 às 16h27 (desde 16/12) | o aviso de «lido» da Z-API é guardado em `zapi_status` enquanto a primeira for 1 e agora for antes da segunda. Quem grava as duas é a `zapi-status` (`ligar` e `desligar`); em 0, ela responde ok à Z-API e não guarda (§4, "O aviso de «lido» da Z-API") |
 | `espaco_alerta_pct` · `espaco_arquivos_gb` · `espaco_banco_gb` | 80 · 100 · 8 (desde 16/12) | a conferência das 7h30 avisa quando os arquivos (fotos e relatórios) ou o banco passam desse tanto por cento do que o plano do Supabase inclui (o Pro: 100 GB de arquivos e 8 GB de disco). Mudou o plano, mude os limites (armadilha 50) |
 
@@ -6196,28 +6282,30 @@ Conferido no banco em **22/09/2026**.
          Z-API"). A enquete foi testada às 17h14 no grupo do pós-venda, e os votos chegaram (§4, "A enquete da Z-API");
       7. ~~o aviso de espaço do Storage na conferência das 7h30 e o login dizendo "sistema fora do ar" quando o erro não
          é a senha~~: o aviso no ar às 16h33, e o login às 18h06, com o painel (armadilha 50);
-      8. a ferramenta de planos da Isabela (*"quanto custa o plano completo para 20 placas?"* sobe para o modelo caro
-         porque não há ferramenta): **o banco no ar às 16h47** (`migrations/2026-12-16_isabela_planos_banco.sql`),
+      8. ~~a ferramenta de planos da Isabela~~ (*"quanto custa o plano completo para 20 placas?"* subia para o modelo
+         caro porque não havia ferramenta): **o banco no ar às 16h47** (`migrations/2026-12-16_isabela_planos_banco.sql`),
          com uma correção às 16h59 (`..._isabela_planos_correcao.sql`: sem `obra_id` a função quebrava, porque
          citava um campo da obra que não tinha sido lida). A `isabela_t_planos` devolve a tabela, o adicional por
          endereço e o Completo para o porte (20 placas: R$ 790/ano ou R$ 74,90/mês; 2 endereços: R$ 990; acima de
          125: sob consulta) e, com `obra_id`, o contrato de agora e a frase do plano. Conferido pela porta da
          Isabela (`isabela_ferramenta('planos', ...)`). O `{plano_frase}` do `regua_texto` saiu igual nas 137
-         obras, e as 334 mensagens da fila, também. **Falta a edge function** (`isabela-grupo`) declarar a
-         ferramenta (`planos` em `LEITURA` e em `FERRAMENTAS`), com a prova fixa antes e depois: fica para 17/12.
-         Até lá, nada chama a ferramenta. ⚠️ A pergunta 15 da prova (*"quanto custa o plano completo para 20
-         placas?"*) espera que ela diga que não tem a ferramenta: no mesmo dia ela sai desligada, e entram a mesma
-         pergunta conferindo o preço da faixa no banco e uma com obra (o plano de hoje do Gilberto e o Completo para
-         o porte dele).
+         obras, e as 334 mensagens da fila, também. **A edge function foi às 20h19** (`isabela-grupo` v10), com a
+         prova antes (24 de 24) e depois (25 de 25; §4, "A Isabela treinável").
 
-      O que não couber passa para o dia seguinte.
-- [ ] **Ler o voto da enquete nos grupos de cliente** (Vitor, 16/12: *"Pode preparar sim, mas deixa para amanhã"*;
-      §4, "A enquete da Z-API"). Para 17/12:
-      - o `webhook-whatsapp-v2` ler o `pollVote` no grupo de cliente: a opção marcada e a enquete a que responde
-        (`pollMessageId`), em vez de gravar uma mensagem sem texto;
-      - ver o que a escada da Isabela faz com o voto (um voto responde a uma pergunta nossa e não pede resposta);
-      - testar com mensagens de mentira antes de publicar. Só depois disso, e com o texto aprovado pelo Vitor, uma
-        enquete na régua (a revisão de 6 meses, no lugar do *AGENDAR* ou *VALOR*).
+      Tudo da lista foi ao ar em 16/12. Na mesma noite, fora da lista, a enquete do brinde e do Google (§4, "O brinde e o
+      Google por enquete").
+- [x] ~~**Ler o voto da enquete nos grupos de cliente**~~ **Feito na noite de 16/12**, junto com a enquete do brinde e do
+      Google (Vitor: *"Todas as ações estão aprovadas"*): o webhook v22 lê o voto e a cópia, e o voto fica fora da escada
+      (§4, "O brinde e o Google por enquete"). Uma enquete na régua (a revisão de 6 meses, no lugar do *AGENDAR* ou
+      *VALOR*) depende do texto aprovado pelo Vitor.
+- [ ] **Enquete do brinde e do Google: ver a primeira de verdade** (ligada às 21h08 de 16/12; §4, "O brinde e o Google por
+      enquete"). No próximo convite automático ou clique no "⭐ Cobrar no grupo":
+      - em `enquete`, a linha com o id da Z-API e a `copia_em` preenchida (a cópia voltou do grupo);
+      - no grupo do cliente, a enquete embaixo do pedido; se a resposta da `nps-google-fila` trouxer `sem_enquete`, a
+        Z-API recusou a enquete;
+      - no primeiro voto, em `enquete_voto`, o `efeito`, a `confirmado_em` (a confirmação em cima da enquete; sem a
+        citação, a Z-API não aceitou responder a uma enquete) e a `avisado_em` (o aviso no grupo do pós-venda);
+      - que a equipe conferiu no Google antes de entregar o brinde.
 - [ ] **O «lido» da Z-API: analisar e desligar em 30/12** (ligado às 16h27 de 16/12; §4, "O aviso de «lido» da Z-API").
       A gravação para sozinha às 16h27 de 30/12, mas o webhook de status continua apontado para a `zapi-status` até
       alguém chamar `{acao: 'desligar'}`. Em grupo vem «lido», um por pessoa, com o LID de quem leu (16/12). Na análise:
