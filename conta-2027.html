@@ -13,21 +13,21 @@
 <meta name="color-scheme" content="light">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Montserrat:wght@400..700&display=swap" rel="stylesheet">
 <script>document.documentElement.classList.add('js')</script>
 <style>
 /* Polaris · a conta de luz em 2027. Uma página só, celular primeiro.
-   Títulos em Instrument Serif, texto e números em Instrument Sans. Cores do logo: azul-marinho, verde e amarelo. */
+   Títulos em Bebas Neue (letras altas e estreitas, estilo pôster), texto e números em Montserrat. Cores do logo: azul-marinho, verde e amarelo. */
 :root{--navy:#062B44;--night:#021624;--ink:#0B2233;--ink-2:#405766;--ink-3:#66798A;
 --paper:#FBF8F2;--card:#FFFFFF;--line:rgba(6,43,68,.11);--line-2:rgba(6,43,68,.2);
 --sun:#FDC80A;--sun-2:#FFE27A;--amber:#B97C00;--amber-ink:#8A5C00;
 --leaf:#5AA046;--leaf-ink:#2F7A2B;--leaf-soft:#E8F3E2;--sky:#2A6FA8;--coral:#B9452F;
---ff:'Instrument Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
---fs:'Instrument Serif',Georgia,'Times New Roman',serif;
+--ff:'Montserrat',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+--fs:'Bebas Neue',Impact,'Arial Narrow','Roboto Condensed',sans-serif;
 --ease:cubic-bezier(.2,.7,.1,1);color-scheme:light}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--ff);font-size:17.5px;line-height:1.6;
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--ff);font-size:16.5px;line-height:1.6;
 -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 img{display:block;max-width:100%}
 h1,h2,h3,p{margin:0}
@@ -52,8 +52,8 @@ background:radial-gradient(55% 55% at 50% 100%,rgba(253,200,10,.42),rgba(245,163
 .hero .conteudo{padding-top:40px}
 .hero .eyebrow{color:var(--sun-2);display:inline-flex;align-items:center;gap:10px}
 .hero .eyebrow::before{content:"";width:28px;height:1px;background:currentColor;opacity:.75}
-.titulo{font-family:var(--fs);font-size:clamp(46px,13vw,86px);line-height:.98;letter-spacing:-.012em;margin-top:18px;text-wrap:balance}
-.titulo em{font-style:italic;color:var(--sun);padding-right:.06em}
+.titulo{font-family:var(--fs);font-size:clamp(62px,17.5vw,110px);line-height:.9;letter-spacing:.005em;text-transform:uppercase;margin-top:18px;text-wrap:balance}
+.titulo em{font-style:normal;color:var(--sun)}
 .titulo .w{display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.1em;margin-bottom:-.1em}
 .titulo .w>*{display:inline-block}
 .hero .lead{margin-top:20px;font-size:18px;line-height:1.55;color:#C6D6E2;max-width:36ch;text-wrap:pretty}
@@ -99,15 +99,15 @@ box-shadow:0 0 70px 26px rgba(253,200,10,.38),0 0 200px 90px rgba(245,163,11,.2)
 .cab .eyebrow{color:var(--ink-3);display:flex;align-items:center;gap:12px}
 .cab .eyebrow b{color:var(--amber-ink);font-weight:700}
 .cab .eyebrow::after{content:"";flex:1;height:1px;background:var(--line-2);max-width:90px}
-.cab h2{font-family:var(--fs);font-size:clamp(38px,10vw,58px);line-height:1.02;letter-spacing:-.01em;margin-top:14px;text-wrap:balance}
-.cab h2 em{font-style:italic;color:var(--amber-ink)}
+.cab h2{font-family:var(--fs);font-size:clamp(46px,12.6vw,70px);line-height:.92;letter-spacing:.008em;text-transform:uppercase;margin-top:14px;text-wrap:balance}
+.cab h2 em{font-style:normal;color:var(--amber-ink)}
 .sub{margin-top:16px;color:var(--ink-2);font-size:18px;text-wrap:pretty}
 .card{background:var(--card);border:1px solid var(--line);border-radius:24px;
 box-shadow:0 1px 0 rgba(6,43,68,.03),0 22px 44px -28px rgba(6,43,68,.3)}
 .nota{margin-top:20px;font-size:15.5px;line-height:1.6;color:var(--ink-2);padding-left:16px;border-left:2px solid var(--line-2);text-wrap:pretty}
 .nota b{color:var(--ink)}
-h3.ponte{font-family:var(--fs);font-size:30px;line-height:1.1;margin-top:40px;text-wrap:balance}
-h3.ponte em{font-style:italic;color:var(--amber-ink)}
+h3.ponte{font-family:var(--fs);font-size:36px;line-height:1;letter-spacing:.01em;text-transform:uppercase;margin-top:40px;text-wrap:balance}
+h3.ponte em{font-style:normal;color:var(--amber-ink)}
 
 /* entrada ao rolar */
 .js .rv{opacity:0;transform:translateY(26px);transition:opacity .9s var(--ease),transform .9s var(--ease);transition-delay:var(--d,0s)}
@@ -307,8 +307,8 @@ box-shadow:0 0 18px rgba(253,200,10,.65);transform-origin:50% 50%}
 .cta-final{padding:88px 0 0}
 .cta{position:relative;overflow:hidden;text-align:center;color:#EEF4F8;border-radius:30px;padding:44px 24px 34px;
 background:radial-gradient(90% 70% at 50% 0%,rgba(253,200,10,.22),transparent 60%),linear-gradient(170deg,#073150,#021624)}
-.cta h2{font-family:var(--fs);font-size:clamp(38px,10vw,54px);line-height:1.02}
-.cta h2 em{font-style:italic;color:var(--sun)}
+.cta h2{font-family:var(--fs);font-size:clamp(46px,12.6vw,66px);line-height:.92;letter-spacing:.008em;text-transform:uppercase}
+.cta h2 em{font-style:normal;color:var(--sun)}
 .cta p{color:#C6D6E2;margin:14px auto 0;max-width:34ch;font-size:17.5px}
 .btn-whats{margin-top:26px;background:#2F7A2B;color:#fff;box-shadow:0 14px 34px -14px rgba(47,122,43,.8);position:relative;overflow:hidden}
 .btn-whats::after{content:"";position:absolute;top:0;bottom:0;width:60px;left:-80px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent);transform:skewX(-20deg)}
@@ -327,11 +327,20 @@ box-shadow:0 14px 34px -10px rgba(2,22,36,.55);white-space:nowrap;transition:opa
 .pilula.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 .pilula:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
 
+/* Celular com "reduzir movimento" (ou "remover animações") ligado: a página continua animando,
+   só que nada se desloca. Os blocos aparecem, os números contam, o gráfico se desenha e o banco
+   passa do dia para a noite; o sol não sobe, as palavras não deslizam e os brilhos não passam. */
 @media (prefers-reduced-motion:reduce){
 html{scroll-behavior:auto}
-*,*::before,*::after{animation:none!important;transition:none!important}
-.js .rv{opacity:1;transform:none}
-.fases li{opacity:1!important}
+.js .rv{transform:none;transition:opacity .8s ease;transition-delay:var(--d,0s)}
+.js .sol{animation:surgir 1.6s ease .1s both}
+.js .sol::after{animation:brilhar 4.5s ease-in-out 2s infinite alternate}
+.js .titulo .w>*{animation:surgir .8s ease both;animation-delay:calc(.15s + var(--i)*.07s)}
+.js .hero .lead,.js .hero .acoes,.js .hero .eyebrow{animation-name:surgir}
+.js .varredura,.js .btn-whats::after{animation:none}
+.res.pop{animation-name:surgir}
+.pilula{transform:translate(-50%,0)}
+@keyframes brilhar{from{opacity:.55}to{opacity:1}}
 }
 </style>
 </head>
@@ -682,7 +691,7 @@ html{scroll-behavior:auto}
   var g=function(i){return document.getElementById(i);};
   var reduz=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
   var temIO='IntersectionObserver' in window;
-  var anima=!reduz&&temIO;
+  var anima=temIO; /* com "reduzir movimento" também anima: o CSS tira só o deslocamento */
 
   /* números que contam até o valor */
   function fmt(el,v){
@@ -807,7 +816,7 @@ html{scroll-behavior:auto}
     g('r_tip').innerHTML='<b>'+t[0]+'</b>'+t[1];
     var novo=res.hidden;
     res.hidden=false;
-    if(novo&&!reduz){res.classList.remove('pop');void res.offsetWidth;res.classList.add('pop');}
+    if(novo){res.classList.remove('pop');void res.offsetWidth;res.classList.add('pop');}
     res.scrollIntoView({behavior:reduz?'auto':'smooth',block:'nearest'});
   }
   g('c_go').addEventListener('click',calc);
