@@ -785,8 +785,11 @@ sistema (pode votar à vontade): a enquete apareceu direitinho aí?"*, com as op
   options: [{name}]}`. O `pollMessageId` é o id da enquete, e o voto vem com o telefone de quem votou
   (`participantPhone`), não só o LID. O Vitor votou 15 s depois do envio; a Lívia, 20 s depois de ele pedir no
   grupo. Os dois votaram *Sim*;
-- **no grupo do pós-venda o voto fica gravado** em `grupo_posvenda_mensagens` (tipo `outro`, com o corpo), e não
-  chamou a Isabela nem a aprovação.
+- **no grupo do pós-venda o voto fica gravado** em `grupo_posvenda_mensagens` e não chama a Isabela nem a aprovação.
+  Até as 21h28 de 16/12 a enquete e o voto entravam como tipo `outro`, sem texto, e a Isabela via *"[outro]"* na
+  conversa do grupo. Desde então entram com o tipo `enquete` e o mesmo texto que o webhook grava nos grupos de cliente,
+  e as 9 linhas de antes ganharam o texto (`migrations/2026-12-16_posvenda_grava_enquete.sql`). O voto nunca conta
+  como chamar a Isabela, mesmo com a opção começando por "Isabela".
 
 ⚠️ **Até a v21 do webhook, o voto num grupo de cliente se perdia.** Ele era gravado como mensagem sem texto: o
 texto virava o nome do primeiro campo desconhecido (no teste com a v21, *"[pollVote]"*), sem a opção marcada. Desde a v22 (20h48 de
@@ -865,9 +868,13 @@ cliente se ele já avaliou no Google para liberar o brinde ... Todas as ações 
 - no ar: as três funções iguais ao repositório, token errado leva 403, o webhook no modo simular leu o voto como
   `enquete`, e as mensagens de verdade seguiram entrando (200).
 
+**Provado no grupo do pós-venda às 21h23 de 16/12:** a pedido do Vitor, a confirmação de exemplo (*"🎁 Anotado, Vitor:
+copo térmico! A equipe combina a entrega com você por aqui."*, com a assinatura) saiu em cima da enquete de teste, pela
+`grupo-posvenda-postar`. A cópia voltou do grupo uns 10 s depois, com a referência da enquete: o WhatsApp aceita responder
+em cima de uma enquete. É o mesmo envio (`send-text` com `messageId`) que o webhook faz no grupo do cliente.
+
 **Não testado:** uma enquete e um voto de verdade num grupo de cliente (o próximo convite automático ou o próximo clique no
-botão), a confirmação em cima da enquete (se a Z-API não aceitar responder a uma enquete, a confirmação vai sem a citação)
-e a enquete no celular do cliente.
+botão) e a enquete no celular do cliente.
 
 ### Obra cancelada: sai de tudo, não se apaga
 Cliente que desistiu **se cancela, não se exclui** (23/10, BARBARA EDEN BINE 4756 —
@@ -6303,8 +6310,8 @@ Conferido no banco em **22/09/2026**.
       - em `enquete`, a linha com o id da Z-API e a `copia_em` preenchida (a cópia voltou do grupo);
       - no grupo do cliente, a enquete embaixo do pedido; se a resposta da `nps-google-fila` trouxer `sem_enquete`, a
         Z-API recusou a enquete;
-      - no primeiro voto, em `enquete_voto`, o `efeito`, a `confirmado_em` (a confirmação em cima da enquete; sem a
-        citação, a Z-API não aceitou responder a uma enquete) e a `avisado_em` (o aviso no grupo do pós-venda);
+      - no primeiro voto, em `enquete_voto`, o `efeito`, a `confirmado_em` (a confirmação em cima da enquete, que já
+        funcionou no teste do grupo do pós-venda) e a `avisado_em` (o aviso no grupo do pós-venda);
       - que a equipe conferiu no Google antes de entregar o brinde.
 - [ ] **O «lido» da Z-API: analisar e desligar em 30/12** (ligado às 16h27 de 16/12; §4, "O aviso de «lido» da Z-API").
       A gravação para sozinha às 16h27 de 30/12, mas o webhook de status continua apontado para a `zapi-status` até
