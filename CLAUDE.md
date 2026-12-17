@@ -6679,9 +6679,13 @@ Conferido no banco em **22/09/2026**.
       *Equipe Polaris Energia Solar* ☀️
       ```
 
+      **As propostas das obras em andamento não contavam com o ECR** (Vitor, 14h45: *"não contavam, pode deixar a
+      mensagem padrão"*). O texto delas fica como foi aprovado, sem a linha da proposta. Numa casa típica, com 30% da
+      energia usada na hora, a economia fica uns 15% abaixo da proposta (R$ 0,66 contra R$ 0,78 por kWh gerado, na conta
+      da calculadora). O manual da equipe ganhou a resposta pronta *"A economia vai ser a da proposta?"*: não prometer o
+      número da proposta e refazer a conta com a primeira conta de luz depois de a usina ligar.
+
       **Falta:**
-      - saber se as propostas das obras em andamento já contavam com o ECR. Se não contavam, a recomendação é pôr no
-        texto delas uma linha dizendo que a economia vai ficar um pouco abaixo da proposta;
       - montar o envio (uma tabela com o texto de cada grupo e uma função que só simula até o "pode disparar");
       - a simulação de 30/12, com a lista e os textos, e o "pode disparar" do Vitor;
       - na manhã de 04/01, conferir se saiu liminar contra o ECR.
