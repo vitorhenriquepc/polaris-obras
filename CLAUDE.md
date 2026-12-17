@@ -5478,6 +5478,8 @@ Conferido no banco em **22/09/2026**.
         Polaris não instalou, então fica sem monitoramento: `obras.sem_monitoramento` preenchido às
         09h18 (`migrations/2026-12-10_respostas_do_vitor.sql`), e ela saiu do aviso das 10h40 e da
         conferência das 7h30.
+
+      **Em 17/12 são 5, todas ativas:** Humberto Keller (4970), Vivian (5067), José Vicente (4875), Guilherme (5056) e Wilson Neves (5034, ativado em 17/12). Na simulação do vinculador de 17/12, nenhuma está no SolarView com o contrato no nome, então nenhuma liga sozinha: é cadastrar lá. As duas de Birigui (4631 e 4985) e o barracão da Igreja seguem sem nenhum dia de geração em dezembro, com o SolarView dizendo "operando".
 - [x] ~~**O termo de aceite pedido na ativação nunca é cobrado.**~~ **No ar desde
       02/12** (item 7): o `foto-obra` v18 pede o OK junto do relatório, e a janela só
       abre com relatório. O que estava escrito:
@@ -5495,12 +5497,13 @@ Conferido no banco em **22/09/2026**.
       aceite; 7 clientes aceitaram assim). Sem lembrete depois. A janela do OK
       passa a abrir no envio do relatório, não na etapa 8. Texto proposto em
       17/10, **esperando o OK do Vitor** antes de publicar.
-- [ ] **Provar com tráfego real** o webhook v5 (nenhuma cópia gravada) e a v4
+- [x] **Provar com tráfego real** o webhook v5 (nenhuma cópia gravada) e a v4
       (mensagens da Tays e do Júnior entrando). **Até 16/10 12h:** 22
       mensagens reais desde a v4, 18 depois da v5, **nenhuma cópia gravada** e
       uma trava por mensagem; o grupo do Júnior gravou na obra certa (4674, três
       mensagens do Vitor às 7h50). Falta a Tays escrever — e uma cópia de verdade
       chegar e ser barrada: a trava não deixa rastro do que barrou.
+      **Conferido em 17/12:** desde 15/10 entraram 39 mensagens da Tays, a última em 07/12. Fechado.
 - [x] ~~**Grupo ligado a duas obras some para a Isabela.**~~ **Corrigido em
       15/10 às 18:49** (webhook v4 + `obra_do_grupo`, ver §4). Os da Tays (a
       obra dela + a da visita) e do Júnior (posto + eletroposto 4674) caíam no
@@ -5699,6 +5702,7 @@ Conferido no banco em **22/09/2026**.
       Leituras" da próxima conta. A leitura alterna entre o cliente e a CPFL, e o
       lembrete só sai para as do cliente. (Antes este item dizia que faltavam datas no
       meio. Não faltavam: as do meio eram da CPFL.)
+      **Em 17/12 só havia uma data lançada para a frente** (18/12, a do Marasca). Depois dela, nenhum lembrete sai até alguém lançar as datas das contas de dezembro.
 - [x] ~~**Alerta de espaço e login honesto** (armadilha 50): avisar quando o Storage
       passar de 80% do plano, e a tela de login dizer "sistema fora do ar" quando o erro
       não for de senha.~~ **Feito em 16/12:** o alerta na conferência das 7h30 (no ar às 16h33) e o login nas duas
@@ -5832,11 +5836,12 @@ Conferido no banco em **22/09/2026**.
       fica como está, com as quatro decisões em aberto, e nada foi construído. É o começo do
       comercial: a visita vira uma oportunidade antes da venda, com 8 fotos guiadas
       obrigatórias, e o card da obra nasce dela. Quem instala vê as fotos no link da obra.
-- [ ] **Conferir o `via_api` nas primeiras mensagens nossas** (02/12): a Z-API não
+- [x] **Conferir o `via_api` nas primeiras mensagens nossas** (02/12): a Z-API não
       documenta o `fromApi`. Se ele vier `true` também no que alguém digita no WhatsApp
       da Isabela, a resposta digitada deixaria de fechar a espera. Na noite de 02/12 para
       03/12, as 12 mensagens que saíram pela API vieram com `true`, inclusive as duas do
       SolarZ. Falta ver uma digitada à mão vir com `false`.
+      **Conferido em 17/12:** as 3 mensagens digitadas à mão no WhatsApp da Isabela desde 03/12 (07/12, `metodo = 'equipe'`) vieram com `via_api = false`, e as 373 que saíram pela API, com `true`. Fechado.
 - [x] **A primeira sugestão de resposta de verdade** (03/12, 10h15, ao Emerson, vendedor da
       Rosilei 4373). *"...Pelo nosso monitoramento, o sistema de Bilac está gerando
       normalmente... Sobre o que foi falado na instalação a respeito das manutenções
@@ -5863,13 +5868,15 @@ Conferido no banco em **22/09/2026**.
       (4429), as mesmas duas mensagens (cerca de 735 e 345 caracteres), no privado e pela API. São clientes com 6
       meses de usina ligada, como os de 03/12 e 06/12, e a nossa revisão de 6 meses (`d180_manutencao`) sai na mesma
       semana. Falta o Vitor desligar lá (decisão 7 da proposta das mensagens curtas, abaixo).
-- [ ] **O vigia dos crons: conferir a primeira semana** (03/12, armadilha 55).
+      **Conferido em 17/12:** nenhuma desde 14/12 (2 mensagens em cada dia: 03/12, 06/12, 13/12 e 14/12). Falta o Vitor dizer se desligou no SolarView.
+- [x] **O vigia dos crons: conferir a primeira semana** (03/12, armadilha 55).
       `select job, resultado, count(*) from cron_chamada group by 1, 2` não pode ter
       `desistiu` nem `sem_registro` sem explicação. Até 10h55 de 03/12 eram 8 chamadas
       reais, todas `http_200`. **Conferido em 09/12:** nenhum `desistiu` nem `sem_registro` de
       verdade (só os do cron de teste de 03/12). Três `refeita`: a radiação de 06/12 e 07/12 e
       a régua de 08/12. A da régua **tinha chegado**, e a régua rodou duas vezes (12 mensagens
       em vez de 6, nenhuma repetida; armadilha 55).
+      **Conferido em 17/12:** desde os 160 s (10/12), 312 chamadas, todas com resposta 200, e nenhuma refeita. Fechado.
 - [x] **Aplicar `migrations/2026-12-09_cron_tempo_limite_160s.sql`** (armadilha 55). **Aplicada em
       10/12 às 17h51** (Vitor: *"pode aumentar de 30 para 160 segundos"*): 19 crons vigiados esperam
       160 s, e os outros 9 já esperavam de 180 a 600 s. Antes disso, em 09/12, a régua rodou duas
@@ -5897,6 +5904,7 @@ Conferido no banco em **22/09/2026**.
       público: têm taxa de ganho e faturamento. As planilhas exportadas do Ploomes têm dado
       de cliente e ficam no computador do Vitor. Com o mapa, o próximo passo é a proposta do
       módulo comercial, junto com a visita técnica que está em espera.
+      **Saiu:** o mapa do Ploomes em 05/12 (https://claude.ai/artifact/FC1uStyvDqsp7SueNGCiy5) e o plano do comercial, versão 2, em 07/12 (https://claude.ai/artifact/6U7SAsf749pjmWGNn9sf8x), com 13 decisões e uma recomendação em cada. Até 17/12 não há registro de nenhuma decidida.
 - [ ] **Tráfego pago e comissão** (reunião do Vitor com o financeiro, 04/12). O custo hoje é
       R$ 2.000 de gestão e R$ 4.000 de anúncio (R$ 2.000 no Meta e R$ 2.000 no Google). Pelo
       sistema, de março a novembro o tráfego trouxe 32 das 112 vendas e R$ 521.730 dos
@@ -6319,7 +6327,7 @@ Conferido no banco em **22/09/2026**.
       ⚠️ «Responda 1 ou 2» não pode sair nos 10 dias depois da pesquisa de satisfação: ali o `nps-resposta` lê um
       número sozinho como nota.
 
-- [ ] **Trabalho de 16/12** (lista mandada ao Vitor na noite de 15/12; ele: *"se tiver alguma recomendação sua já
+- [x] **Trabalho de 16/12** (lista mandada ao Vitor na noite de 15/12; ele: *"se tiver alguma recomendação sua já
       pode realizar sem eu precisar aprovação"*). Na ordem, as telas só depois das 18h:
       1. às 10h50, a conferência da manhã: a cobrança das fotos das 8h, a lista das 8h, a véspera da 4950 às 9h, a
          geração baixa das 10h20 e o aviso das 10h40 (está marcada com `send_later`);
@@ -6347,6 +6355,7 @@ Conferido no banco em **22/09/2026**.
 
       Tudo da lista foi ao ar em 16/12. Na mesma noite, fora da lista, a enquete do brinde e do Google (§4, "O brinde e o
       Google por enquete").
+      Fechado em 17/12: tudo da lista foi ao ar.
 - [x] ~~**Ler o voto da enquete nos grupos de cliente**~~ **Feito na noite de 16/12**, junto com a enquete do brinde e do
       Google (Vitor: *"Todas as ações estão aprovadas"*): o webhook v22 lê o voto e a cópia, e o voto fica fora da escada
       (§4, "O brinde e o Google por enquete"). Uma enquete na régua (a revisão de 6 meses, no lugar do *AGENDAR* ou
@@ -6368,6 +6377,7 @@ Conferido no banco em **22/09/2026**.
       é curta"). Até as 11h de 17/12 nenhuma obra tinha mudado de etapa desde a publicação, e nada tinha saído pelo painel
       (`envios_grupo` vazio): a primeira ainda não aconteceu, e nenhuma aba velha mandou o texto de antes. Conferir a
       cópia (`Sistema/Polaris`) da próxima: a notícia na primeira linha, com o primeiro nome.
+      **A primeira de verdade foi a da ativação do Wilson Neves (5034), às 16h06 de 17/12** (o texto da etapa 8), e a cópia voltou do grupo 6 s depois. As remarcações da 5172 e da 3605 (17h31 e 17h49) saíram no texto curto. As das etapas 0 a 5 (`msg_curta`) ainda não saíram.
 - [ ] **O «lido» da Z-API: analisar e desligar em 30/12** (ligado às 16h27 de 16/12; §4, "O aviso de «lido» da Z-API").
       A gravação para sozinha às 16h27 de 30/12, mas o webhook de status continua apontado para a `zapi-status` até
       alguém chamar `{acao: 'desligar'}`. Em grupo vem «lido», um por pessoa, com o LID de quem leu (16/12). Na análise:
