@@ -1351,21 +1351,23 @@ das mensagens curtas, aprovada em 15/12; `migrations/2026-12-16_regua_conta_e_re
   revisão: responda AGENDAR e marcamos a visita."* A última linha é o `{revisao_pedido}` do `regua_texto`.
   O preço saiu da mensagem: vai a quem responder VALOR. `{plano_frase}` continua no `regua_texto`, sem uso na régua;
   desde 16/12 a frase mora na `plano_frase_obra(obra)`, que a ferramenta de planos da Isabela também usa (§5);
-- **2 dias (boas-vindas): o texto de antes (uns 640), até o Vitor escolher a versão nova.** A versão curta (*"☀️ Maria,
-  sua usina está gerando: use mais energia de dia..."*, uns 285; `migrations/2026-12-16_boasvindas_curta.sql`) ficou no
-  ar das 21h51 de 16/12 às 07h47 de 17/12, e nenhuma boas-vindas saiu com ela. O Vitor não gostou (*"Não gostei dessa
-  mensagem consegue enviar uma parecida com a anterior porém melhor"*), e o texto de antes voltou
-  (`migrations/2026-12-17_boasvindas_volta_a_anterior.sql`). A versão nova foi ao grupo do pós-venda de exemplo às 07h47
-  de 17/12 (uns 590). Ela tem as mesmas três dicas e:
-  - a abertura *"☀️ Maria, sua usina já está gerando há alguns dias! Veja como aproveitar ao máximo:"*;
+- **2 dias (boas-vindas), desde as 07h54 de 17/12:** *"☀️ Maria, sua usina já está gerando há alguns dias! Veja como
+  aproveitar ao máximo:"*, e embaixo as três dicas separadas, como na de antes (uns 590; eram 640;
+  `migrations/2026-12-17_boasvindas_nova.sql`). O que mudou:
+  - a abertura diz logo que a usina está gerando (era *"alguns dias de sistema gerando — e agora vale falar de como
+    aproveitar ao máximo"*);
   - na dica do dia, ligar os aparelhos com o sol forte *"dá mais economia"*: o kWh usado na hora vale mais que o
-    compensado (§7, `economia_por_kwh`);
-  - a linha do aplicativo e a do grupo juntas.
+    compensado (§7, `economia_por_kwh`). Era *"rendem mais quando o sol está forte"*;
+  - a da conta diz o mesmo em menos palavras, e a linha do aplicativo e a do grupo viraram uma só.
 
-  **Nas boas-vindas, o Vitor prefere o texto completo, com as dicas separadas, ao curto.** Fora a campanha de reconexão
-  de setembro, os mais longos da régua são os dois pedidos de indicação (45 e 90 dias, uns 670 e 600), que esperam a
-  conversa sobre o R$ 300, e as boas-vindas. Depois vêm os avisos automáticos de internet e o aniversário (de 350 a 435
-  no modelo).
+  A primeira a sair com ele é a de 18/12. Antes, das 21h51 de 16/12 às 07h47 de 17/12, ficou no ar uma versão curta (uns
+  285, sem a dica das placas, o aplicativo e a explicação da compensação; `migrations/2026-12-16_boasvindas_curta.sql`),
+  e nenhuma boas-vindas saiu com ela. O Vitor não gostou (*"Não gostei dessa mensagem consegue enviar uma parecida com a
+  anterior porém melhor"*): o texto de antes voltou às 07h47 (`..._volta_a_anterior.sql`), e a versão nova foi ao grupo
+  do pós-venda de exemplo no mesmo minuto. Ele aprovou: *"pode colocar essa no lugar"*. **Nas boas-vindas, o Vitor
+  prefere o texto completo, com as dicas separadas, ao curto.** Fora a campanha de reconexão de setembro, os mais longos
+  da régua são os dois pedidos de indicação (45 e 90 dias, uns 670 e 600), que esperam a conversa sobre o R$ 300, e as
+  boas-vindas. Depois vêm os avisos automáticos de internet e o aniversário (de 350 a 435 no modelo).
 
 ⚠️ **Palavra, e não número.** A proposta pedia *"Responda 1 ou 2"*, mas `msg_trivial('1')` é true: a escada da
 Isabela trata o número sozinho como cortesia, como um "ok", e ninguém seria avisado. E, nos 10 dias depois da
