@@ -6459,6 +6459,13 @@ Conferido no banco em **22/09/2026**.
       ⚠️ **Vitor, 17/12: *"não realiza nada antes da minha confirmação dos disparos"*.** Nada do disparo acontece antes de
       ele confirmar: a página não vai para o site, o envio não é montado, a simulação não roda e a régua não é segurada.
 
+      Às 13h07 de 17/12, a pedido do Vitor (*"Envia a mensagem no grupo do pos venda para verificar como que ficou"*), a
+      mensagem padrão foi ao grupo do pós-venda com o nome dele, logo depois de um aviso de teste, pela
+      `grupo-posvenda-postar`. As duas voltaram do grupo. O link ainda não abre, porque a página não está no site, e as fotos da
+      página no tamanho do celular foram mandadas a ele no chat. Na conferência das fotos, o valor de *"Quanto a energia usada
+      de dia vale a mais"* da calculadora aparecia numa caixa verde, porque duas regras de estilo tinham o mesmo nome (`.ok`).
+      A caixa de *"Você pode estar fora disso"* passou a se chamar `.fora` no rascunho.
+
 Próximos módulos: garantia e nota fiscal · tela de indicação com o funil novo ·
 comercial (o mapa do Ploomes está a caminho; ver acima).
 
