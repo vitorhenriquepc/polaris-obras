@@ -6,6 +6,8 @@
 -- mensagem de exemplo no grupo do pós-venda (21h46 de 16/12), pediu a versão curta e aprovou: "pode trocar e mandar o
 -- exemplo no grupo". Aplicada às 21h51 de 16/12; o modelo no ar é o testado (md5 97c55c1e...), e a boas-vindas da fila
 -- (18/12) já sai com ele (288 caracteres, antes 643). O exemplo foi ao grupo do pós-venda às 21h51.
+-- Desfeita às 07h47 de 17/12 (2026-12-17_boasvindas_volta_a_anterior.sql): o Vitor não gostou da versão curta e pediu
+-- uma parecida com a de antes. Nenhuma boas-vindas saiu com ela.
 --
 -- Fica: a dica principal (usar mais energia de dia), agora na primeira linha, o aviso de que o desconto da conta cresce
 -- nas primeiras contas e o convite para tirar dúvidas no grupo. Sai: a dica de não limpar as placas agora (a limpeza e a
