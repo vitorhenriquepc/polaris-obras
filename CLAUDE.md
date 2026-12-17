@@ -4840,10 +4840,14 @@ Conferido no banco em **22/09/2026**.
       Pastor Reginaldo, Birigui 20. O 4985, de Birigui, estava com 1 km e foi para 20. O 4631
       ganhou a cidade (já tinha 20 km). Outras 9 sem cidade seguem com 0 km, e o endereço delas
       não diz a cidade (8 manutenções e a Zuleica, 4618).
-- [ ] 3 cards incompletos: 4420, 4483 e 4563, os três sem o vendedor e, por isso, sem o km (são de Araçatuba: 0 km).
-      A 4808 já não aparece em 17/12, e a 4349, do Fernando, foi fechada em 26/09 (vendedor Vitor, network, 0 km).
-      Às 7h33 de 17/12 o Vitor perguntou à Isabela quais eram, e ela não soube: a conferência das 7h30 manda ao grupo
-      só o total de cada ponto, e nenhuma ferramenta dela lê o detalhe (lacuna registrada; US$ 0,10, com o modelo forte).
+- [x] ~~3 cards incompletos: 4420, 4483 e 4563, os três sem o vendedor e, por isso, sem o km.~~ **Completos em 17/12**
+      (Vitor: *"os 3 cardes geralda joao paulo e ata são de araçatuba"* e *"vendedor da geralda é o Emerson do joao paulo
+      e da ata é o Vitor"*; `migrations/2026-12-17_tres_cards_vendedor_km.sql`, simulado antes). Os três ficaram com o
+      vendedor e 0 km, e o DRE de cada um não mudou. Nenhuma obra da trilha padrão está sem vendedor; 20 seguem sem km
+      (de outras cidades, onde zero seria errado). A 4808 já não aparecia em 17/12, e a 4349, do Fernando, foi fechada
+      em 26/09 (vendedor Vitor, network, 0 km). Às 7h33 de 17/12 o Vitor perguntou à Isabela quais eram, e ela não soube:
+      a conferência das 7h30 manda ao grupo só o total de cada ponto, e nenhuma ferramenta dela lê o detalhe (lacuna
+      registrada; US$ 0,10, com o modelo forte).
 - [x] ~~Confirmar se as parcelas de ~30% são entrada de financiamento~~ **Desconsiderar** (Vitor,
       10/12: "pode desconsiderar").
 - [x] **EDVALDO MARCIO GONCALVES (4657): a 3ª e a 4ª parcela vencem no mesmo
@@ -6407,7 +6411,7 @@ Conferido no banco em **22/09/2026**.
       Os 14 pedidos das 10h45 de 16/12 saíram ainda no texto longo. A conferência de quem avaliou continua sendo à mão:
       o Google não avisa o sistema.
 
-- [ ] **Aviso aos clientes sobre a conta de 2027 (Fio B de 75% e ECR): esperando o Vitor** (17/12). O Vitor trouxe um
+- [ ] **Aviso aos clientes sobre a conta de 2027 (Fio B de 75% e ECR): esperando o Vitor aprovar os textos** (17/12). O Vitor trouxe um
       plano de disparo, com uma página para o cliente e um manual interno (artifacts privados), e pediu análise antes de
       mandar. Nada foi mandado. O que se confirmou na web:
       - o ECR é da Lei 15.269/2025 (art. 7º, que muda o art. 13 da Lei 10.438) e entra na conta pela REN 1.176/2026;
@@ -6431,6 +6435,26 @@ Conferido no banco em **22/09/2026**.
 
       ⚠️ **Tarifa Hora Certa (11/12):** projeto novo de GD que entrar a partir de uns 05/04/2027 vai direto para a tarifa
       por horário, sem tarifa plana (90 dias depois de a resolução sair no Diário Oficial).
+
+      **As decisões do Vitor (tarde de 17/12):** vai para todos os clientes, inclusive as obras em andamento (*"mesmo o de
+      novembro"*), e para a Tays; a ATA recebe *"referente ao segundo projeto"* (só o sistema de 07/2026 entra na regra
+      nova; o de 2021 da academia e o da casa do Renato ficam na antiga); o Júnior não recebe; começa em 28/12. Com isso:
+      - 114 grupos: o texto padrão a 90 clientes ligados (4 empresas sem "chamar de" recebem a versão sem nome), um texto
+        à Tays (o crédito do rancho vai para o açougue), um à ATA e um às 22 obras em andamento (18 vendidas desde novembro);
+      - de fora: o Júnior (posto, eletroposto e fazenda), o Renato Watanabe e o João Rillo (saíram das mensagens), e a
+        Fatima (3067) e o Bruno (3655) até o Vitor dizer: são clientes de manutenção, sem a data dos sistemas, e se forem
+        de antes de 2023 o texto estaria errado para eles;
+      - proposta: 57 grupos em 28/12 e 57 em 29/12, às 9h30, por um envio próprio (como o do resumo do mês, 10 s entre
+        uma mensagem e outra), simulado em 23/12; a página no site (`conta-2027.html`) depois das 18h, até 22/12; e as 19
+        mensagens de indicação e de revisão da régua que cairiam de 28/12 a 08/01 seguradas até 11/01, para quem recebe.
+
+      Os textos (uns 430 caracteres; o A do arquivo tinha 1.206), a página corrigida (com o visual e a calculadora dele) e o
+      documento do disparo foram mandados ao Vitor como arquivo, sem publicar nada. A página e os textos não entram no
+      repositório antes da aprovação: o site publica a `main`. A calculadora da página dele tinha um defeito: a linha
+      "o que você já economiza" aparecia vazia sem a geração (`.rw{display:flex}` vencia o `hidden`), corrigido.
+      Perguntas abertas: a Fatima e o Bruno; os dois que saíram das mensagens; se as propostas das obras em andamento já
+      contavam com o ECR (sem ele, a economia real fica uns 15% abaixo da proposta); de onde vem o caso R$ 601 → 137 →
+      213; e se a equipe responde de 28 a 30/12. Até 17/12 não havia liminar contra o ECR; conferir de novo na manhã de 28/12.
 
 Próximos módulos: garantia e nota fiscal · tela de indicação com o funil novo ·
 comercial (o mapa do Ploomes está a caminho; ver acima).
