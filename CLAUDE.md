@@ -1367,7 +1367,9 @@ das mensagens curtas, aprovada em 15/12; `migrations/2026-12-16_regua_conta_e_re
   do pós-venda de exemplo no mesmo minuto. Ele aprovou: *"pode colocar essa no lugar"*. **Nas boas-vindas, o Vitor
   prefere o texto completo, com as dicas separadas, ao curto.** Fora a campanha de reconexão de setembro, os mais longos
   da régua são os dois pedidos de indicação (45 e 90 dias, uns 670 e 600), que esperam a conversa sobre o R$ 300, e as
-  boas-vindas. Depois vêm os avisos automáticos de internet e o aniversário (de 350 a 435 no modelo).
+  boas-vindas. Depois vêm os avisos automáticos de internet e o aniversário de 1 ano (de 350 a 435 no modelo). O
+  aniversário de 1 ano (`d365_aniversario`) o Vitor viu de exemplo em 17/12, com os números do cliente mais antigo, e
+  manteve como está, com as árvores (*"Ficou essa que foi enviado"*). O primeiro sai em 17/04/2027.
 
 ⚠️ **Palavra, e não número.** A proposta pedia *"Responda 1 ou 2"*, mas `msg_trivial('1')` é true: a escada da
 Isabela trata o número sozinho como cortesia, como um "ok", e ninguém seria avisado. E, nos 10 dias depois da
