@@ -6494,6 +6494,12 @@ Conferido no banco em **22/09/2026**.
       Vitor aprovar este. Às 13h19 de 17/12 o texto novo foi ao grupo do pós-venda com o nome do Vitor, logo depois de um aviso
       de teste (Vitor: *"manda no grupo do pós-venda"*). As duas voltaram do grupo, e a cópia é igual ao texto, letra por letra.
 
+      **Achou grande** (*"consegue me enviar outra versão dessa mensagem achei muit grande"*). A versão curta, com a mesma
+      estrutura, tem uns 810 caracteres, contra 1.290. Ela não traz o *"Aqui é a Polaris Energia Solar"* (a assinatura já diz),
+      a origem do degrau do Fio B nem o *"cerca de metade"* do ECR, que a página explica. Os dois títulos do meio viraram uma
+      linha cada. Foi ao grupo do pós-venda às 13h22, também com o nome do Vitor e um aviso de teste antes, e voltou igual.
+      Fica no rascunho (`modelo_curto.py`), fora do repositório, até ele aprovar.
+
 Próximos módulos: garantia e nota fiscal · tela de indicação com o funil novo ·
 comercial (o mapa do Ploomes está a caminho; ver acima).
 
