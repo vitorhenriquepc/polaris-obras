@@ -1350,7 +1350,15 @@ das mensagens curtas, aprovada em 15/12; `migrations/2026-12-16_regua_conta_e_re
   preço."* (uns 305; eram 989). Quem tem plano com visita (o Completo) lê *"Seu plano Completo já inclui essa
   revisão: responda AGENDAR e marcamos a visita."* A última linha é o `{revisao_pedido}` do `regua_texto`.
   O preço saiu da mensagem: vai a quem responder VALOR. `{plano_frase}` continua no `regua_texto`, sem uso na régua;
-  desde 16/12 a frase mora na `plano_frase_obra(obra)`, que a ferramenta de planos da Isabela também usa (§5).
+  desde 16/12 a frase mora na `plano_frase_obra(obra)`, que a ferramenta de planos da Isabela também usa (§5);
+- **2 dias (boas-vindas), desde as 21h51 de 16/12:** *"☀️ Maria, sua usina está gerando: use mais energia de dia. /
+  Máquina de lavar, ar-condicionado e bomba d'água rendem mais com o sol forte. / A primeira conta já vem com desconto,
+  que aumenta nas próximas 1 ou 2 contas. Qualquer dúvida, é só chamar aqui."* (uns 285; eram 640). Saíram a dica de não
+  limpar as placas (a limpeza volta na revisão de 6 meses), a linha do aplicativo, o "estamos neste grupo" e a explicação
+  dos ciclos da compensação. O Vitor viu a de antes de exemplo no grupo do pós-venda e aprovou a curta na mesma noite
+  (`migrations/2026-12-16_boasvindas_curta.sql`). Fora a campanha de reconexão de setembro, os mais longos da régua
+  agora são os dois pedidos de indicação (45 e 90 dias, uns 670 e 600), que esperam a conversa sobre o R$ 300; depois
+  vêm os avisos automáticos de internet e o aniversário (de 350 a 435 no modelo).
 
 ⚠️ **Palavra, e não número.** A proposta pedia *"Responda 1 ou 2"*, mas `msg_trivial('1')` é true: a escada da
 Isabela trata o número sozinho como cortesia, como um "ok", e ninguém seria avisado. E, nos 10 dias depois da
