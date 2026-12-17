@@ -6546,6 +6546,46 @@ Conferido no banco em **22/09/2026**.
       O resto do texto não mudou. A versão nova foi ao grupo do pós-venda às 14h22, com o aviso de teste na frente, e voltou
       igual ao texto. Às 14h25 foi também com o nome (*"Olá, Vitor!"*), como o cliente recebe, e voltou igual.
 
+      **O texto e a página foram aprovados às 14h30 de 17/12** (Vitor: *"Deixe o nome grifado e pode aprovar o texto e o site
+      para disparar a mensagem depois"*). O nome vai em negrito; a empresa sem "chamar de" lê só *"Olá!"*. É este, com `{ola}`
+      = `Olá, *Maria*!` ou `Olá!` (a regra está em `texto(nome)`, no rascunho da sessão, fora do repositório):
+
+      ```text
+      ⚡ *Sua conta de luz muda a partir de janeiro*
+
+      {ola} Um aviso antes de a mudança chegar na sua conta.
+
+      Desde 1º de janeiro, valem duas mudanças da lei:
+      1️⃣ o *Fio B*, a taxa de uso da rede, passou de 60% para *75%*;
+      2️⃣ entrou um encargo novo, o *ECR*, que diminui o crédito da energia que volta da rede.
+
+      📅 A conta lida em janeiro já vem mais alta, e a de fevereiro, com o mês inteiro na regra nova.
+
+      ⚠️ Não é decisão da CPFL nem da Polaris. Vale para quem tem energia solar instalada de 2023 para cá.
+
+      ✅ O que mais ajuda, sem custo: *usar a energia no horário do sol*. Ela vale quase o dobro da que vai para a rede.
+
+      👉 *Clique no link e veja quanto muda na sua conta.* É só ter a última conta de luz em mãos:
+      https://obras.polarisenergiasolar.com/conta-2027.html
+
+      Qualquer dúvida, é só responder aqui.
+
+      *Equipe Polaris Energia Solar* ☀️
+      ```
+
+      **Falta, antes do disparo** (levado ao Vitor às 14h30, com a recomendação de cada um):
+      - a lista final, na simulação de 30/12. A recomendação é deixar de fora a Fatima (3067) e o Bruno (3655), porque não se
+        sabe quando os sistemas deles foram ligados, e o Renato Watanabe (4582) e o João Rillo (4220), que saíram das
+        mensagens. O Júnior já está fora, por decisão do Vitor;
+      - os textos da Tays, da ATA e das obras em andamento, refeitos no modelo aprovado. Para as obras em andamento, falta
+        saber se as propostas já contavam com o ECR;
+      - o horário. A proposta é mandar metade na segunda 04/01 e metade na quarta 06/01, às 9h30, uma mensagem a cada 10 s,
+        porque 05/01 é o dia do resumo do mês;
+      - a régua da semana: a proposta é segurar até 11/01 os 6 pedidos de indicação que cairiam em 06 e 07/01 (4 de 45 dias
+        e 2 de 90). Os 6 pedidos da foto da conta seguem;
+      - o manual interno da equipe, que ainda tem os números antigos;
+      - o "pode disparar" do Vitor, depois da simulação. Na manhã do disparo, conferir se saiu liminar contra o ECR.
+
       O site serviu a página igual à `main` às 14h14, com a sintaxe validada no arquivo publicado. O teste do Chromium contra
       o site passou nos dois modos:
       - as fontes carregam, e nada passa da largura, nem os rótulos dos desenhos;
