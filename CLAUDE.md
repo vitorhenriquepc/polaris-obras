@@ -6457,14 +6457,41 @@ Conferido no banco em **22/09/2026**.
       213; e se a equipe responde de 28 a 30/12. Até 17/12 não havia liminar contra o ECR; conferir de novo na manhã de 28/12.
 
       ⚠️ **Vitor, 17/12: *"não realiza nada antes da minha confirmação dos disparos"*.** Nada do disparo acontece antes de
-      ele confirmar: a página não vai para o site, o envio não é montado, a simulação não roda e a régua não é segurada.
+      ele confirmar: o envio não é montado, a simulação não roda e a régua não é segurada. A página foi ao site a pedido dele
+      (abaixo).
 
       Às 13h07 de 17/12, a pedido do Vitor (*"Envia a mensagem no grupo do pos venda para verificar como que ficou"*), a
       mensagem padrão foi ao grupo do pós-venda com o nome dele, logo depois de um aviso de teste, pela
-      `grupo-posvenda-postar`. As duas voltaram do grupo. O link ainda não abre, porque a página não está no site, e as fotos da
-      página no tamanho do celular foram mandadas a ele no chat. Na conferência das fotos, o valor de *"Quanto a energia usada
-      de dia vale a mais"* da calculadora aparecia numa caixa verde, porque duas regras de estilo tinham o mesmo nome (`.ok`).
-      A caixa de *"Você pode estar fora disso"* passou a se chamar `.fora` no rascunho.
+      `grupo-posvenda-postar`. As duas voltaram do grupo. Nessa hora o link ainda não abria, e as fotos da página no tamanho
+      do celular foram mandadas a ele no chat. Na conferência das fotos, o valor de *"Quanto a energia usada de dia vale a
+      mais"* da calculadora aparecia numa caixa verde, porque duas regras de estilo tinham o mesmo nome (`.ok`). A caixa de
+      *"Você pode estar fora disso"* passou a se chamar `.fora`.
+
+      **A página está no site desde as 13h12 de 17/12** (Vitor: *"Pode colocar a página no site"*; #114):
+      https://obras.polarisenergiasolar.com/conta-2027.html. Não tem link em nenhum outro lugar do site. O site serviu o
+      arquivo igual à `main`, byte a byte, às 13h14, com a sintaxe validada no arquivo publicado. O teste do Chromium contra o
+      endereço de verdade passou: o logo e a fonte carregam, a calculadora dá R$ 75,94 e 377 kWh no exemplo, e não há rolagem
+      lateral a 390 px. O botão "Chamar no WhatsApp" leva ao número da pós-venda (`contato_posvenda_whatsapp()`).
+
+      **O disparo passou para 04/01/2027, uma segunda-feira** (Vitor, 17/12: *"vamos deixar as mensagem para o dia 04/01 de
+      janeiro vai ser melhor mas antes vamos alinhar o site e a mensagem"*). A simulação, a régua segurada e a conferência de
+      liminar contra o ECR, que estavam para 23/12 e 28/12, se refazem para a data nova. O resumo do mês de dezembro sai no dia
+      seguinte, 05/01 às 9h.
+
+      **No texto, o Vitor prefere o modelo completo, com tópicos** (o texto A do documento dele, com uns 1.250 caracteres), ao
+      curto de 430: *"eu gostei desse modelo de mensagem"*. A versão proposta em 17/12 mantém a estrutura dele e corrige:
+      - o link: o do claude.ai só abre com login; vai o do site;
+      - *"a partir de fevereiro"* vira *"a partir de janeiro"*, e vale a conta **lida** em janeiro, não a que vence em
+        fevereiro (o vencimento muda de cliente para cliente);
+      - *"para todo mundo que tem geração própria"* vira *"para quem tem energia solar instalada de 2023 para cá"*;
+      - *"não é cobrança da CPFL"* vira *"não é decisão da CPFL"*: o encargo aparece na conta da CPFL;
+      - o degrau do Fio B está na lei desde 2022 (dizia 2023), e o ECR corta *"cerca de metade do desconto que ainda sobrava"*
+        (dizia "parte"). Saiu o *"aprovado em dezembro"*: em dezembro saiu só o percentual de 2027;
+      - o nome do cliente no *"Olá"* e a assinatura com o ☀️.
+
+      Está escrito para 04/01 (*"Desde 1º de janeiro, valem duas mudanças"*). A página já dizia o mesmo, frase por frase, e não
+      mudou. Os textos da Tays, da ATA, das obras em andamento e das empresas sem nome passam para o modelo novo depois que o
+      Vitor aprovar este.
 
 Próximos módulos: garantia e nota fiscal · tela de indicação com o funil novo ·
 comercial (o mapa do Ploomes está a caminho; ver acima).
