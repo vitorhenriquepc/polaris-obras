@@ -6500,6 +6500,26 @@ Conferido no banco em **22/09/2026**.
       linha cada. Foi ao grupo do pós-venda às 13h22, também com o nome do Vitor e um aviso de teste antes, e voltou igual.
       Fica no rascunho (`modelo_curto.py`), fora do repositório, até ele aprovar.
 
+      **O visual novo da página está no ar desde as 13h50 de 17/12** (#115). Pedido do Vitor: *"preciso de algo mais premium
+      com excelencia para os cliente coloque algumas animações fonte melhores"*. O que mudou:
+      - as fontes: títulos em Instrument Serif, com itálico nas palavras de destaque, e texto e números em Instrument Sans,
+        as duas do Google Fonts;
+      - as cores: as do logo (azul-marinho, verde e amarelo), com fundo claro nas seções;
+      - as animações: o sol nascendo atrás de painéis na abertura, o banco de energia alternando dia e noite, os números
+        contando, a linha do tempo enchendo, o gráfico do dia desenhando e as perguntas abrindo. Um botão "Calcular a minha
+        conta" acompanha a leitura. Com movimento reduzido no celular, tudo aparece parado;
+      - o gráfico é uma ilustração e diz isso na própria figura. As três cores passaram no validador de daltonismo e
+        contraste do guia de gráficos;
+      - o conteúdo é o mesmo, com uma comparação nova, tirada da mesma conta da calculadora: o kWh que volta da rede em
+        crédito economiza cerca de R$ 0,73 até dezembro e R$ 0,53 em 2027, e o usado na hora do sol, R$ 0,97 (a tarifa
+        cheia).
+
+      O site serviu a página igual à `main` às 13h50, com a sintaxe validada no arquivo publicado. O teste do Chromium contra
+      o site passou: as fontes e os logos carregam, todas as entradas aparecem ao rolar, a calculadora dá os mesmos números e
+      não há rolagem lateral. Ao Vitor foram um vídeo de 1 minuto rolando a página no celular e as fotos. ⚠️ Duas classes de
+      estilo com o mesmo nome já tinham estragado a calculadora (`.ok` e `.dica`): antes de criar uma classe, procure o nome
+      no arquivo.
+
 Próximos módulos: garantia e nota fiscal · tela de indicação com o funil novo ·
 comercial (o mapa do Ploomes está a caminho; ver acima).
 
