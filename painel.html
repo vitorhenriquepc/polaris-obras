@@ -906,6 +906,15 @@ async function loadOrigens(){
   const r=await sb.from('origens_lead').select('codigo,nome,ordem').eq('ativo',true).order('ordem');
   ORIGENS=r.data||[];
 }
+/* 18/12: de qual anúncio veio a venda do tráfego pago (obras.origem_detalhe). Pela planilha dos leads da
+   IA, o Google converte cerca de 3 vezes mais que o Meta, e o card não dizia qual dos dois trouxe o cliente.
+   O campo aparece só com a origem "Tráfego pago". */
+const ORIGEM_DETALHES=[{codigo:'meta',nome:'Meta (Instagram e Facebook)'},{codigo:'google',nome:'Google'}];
+function orgDetRevela(){
+  const org=document.getElementById('f_org'), row=document.getElementById('row_orgdet');
+  if(!org||!row) return;
+  row.style.display = org.value==='trafego' ? '' : 'none';
+}
 let TRAVAS=[];
 async function loadTravas(){
   const r=await sb.from('travas_tipos').select('*').eq('ativo',true).order('ordem');
@@ -3139,7 +3148,7 @@ function buscarCadastrado(){
   set('f_km',c.distancia_km); set('f_cidade',c.cidade); set('f_valor',c.valor_projeto);
   set('f_mdm',c.modelo_modulo); set('f_inv',c.inversor_descricao); ftAtualiza();
   const sel=(id,v)=>{const e=document.getElementById(id); if(e&&v) e.value=v;};
-  sel('f_org',c.origem_lead); sel('f_tel2',c.tipo_telhado);
+  sel('f_org',c.origem_lead); sel('f_orgdet',c.origem_detalhe); orgDetRevela(); sel('f_tel2',c.tipo_telhado);
   sel('f_vend',c.vendedor_id); sel('f_cat',c.categoria); sel('f_inst',c.instalador_id);
   toast('Dados de '+c.cliente+' copiados ✓');
 }
@@ -3256,6 +3265,11 @@ const catOpts=CATS.map(x=>`<option value="${x.codigo}" ${x.codigo===(o.categoria
 const ramoOpts='<option value="">— selecione —</option>'+RAMOS.map(x=>`<option value="${x.codigo}" ${x.codigo===o.ramo?'selected':''}>${esc(x.nome)}</option>`).join('');
 const instOpts='<option value="">— Instalador —</option>'+EQUIPE.filter(p=>p.papel==='Instalador'&&p.ativo!==false).map(p=>`<option value="${p.id}" ${p.id===o.instalador_id?'selected':''}>${esc(p.nome)}</option>`).join('');
 const origOpts='<option value="">— Como chegou? —</option>'+ORIGENS.map(x=>`<option value="${x.codigo}" ${x.codigo===o.origem_lead?'selected':''}>${esc(x.nome)}</option>`).join('');
+const _odet=o.origem_detalhe||'';
+// um valor gravado que não está na lista (escrito por outro caminho) continua aparecendo, para não sumir no salvar
+const orgDetOpts='<option value="">— Meta ou Google? —</option>'+ORIGEM_DETALHES
+  .concat(_odet&&!ORIGEM_DETALHES.some(x=>x.codigo===_odet)?[{codigo:_odet,nome:_odet}]:[])
+  .map(x=>`<option value="${esc(x.codigo)}" ${x.codigo===_odet?'selected':''}>${esc(x.nome)}</option>`).join('');
 const _vends=EQUIPE.filter(p=>(p.papel==='Vendedor'||p.vende)&&p.ativo!==false);
 const vendOpts='<option value="">'+(_vends.length?'— Vendedor —':EQUIPE.length?'— nenhum vendedor ativo na equipe —':'— a equipe não carregou: recarregue a página —')+'</option>'+_vends.map(p=>`<option value="${p.id}" ${p.id===o.vendedor_id?'selected':''}>${esc(p.nome)}</option>`).join('');
 ov.innerHTML=`<div class="modal">
@@ -3279,8 +3293,9 @@ ${novo?`<button class="act act-gh" style="margin:-4px 0 12px 6px" onclick="fecha
 </div>
 <div class="grid2">
 <div class="fld"><label>Vendedor</label><select id="f_vend">${vendOpts}</select></div>
-<div class="fld"><label>Origem do lead</label><select id="f_org">${origOpts}</select></div>
+<div class="fld"><label>Origem do lead</label><select id="f_org" onchange="orgDetRevela()">${origOpts}</select></div>
 </div>
+<div class="fld" id="row_orgdet" style="${o.origem_lead==='trafego'?'':'display:none'}"><label>Qual anúncio trouxe o cliente?</label><select id="f_orgdet">${orgDetOpts}</select></div>
 <div class="fld"><label>Etapa</label><select id="f_et" onchange="ftAtualiza();vistRevela();agendaPrevia()">${etOpts}</select></div>
 ${o.trilha==='manutencao'?`
 <div class="grid2">
@@ -3434,6 +3449,14 @@ async function salvarForm(id){
       var vazio = !v || (el.type==='number' && (zeroVale ? !(num>=0) : !(num>0)));
       if(vazio){ el.classList.add('faltando'); faltou.push(f[1]); }
     });
+    // 18/12: tráfego pago diz qual anúncio trouxe o cliente (Meta ou Google). Vale para o card novo e
+    // para o que passa a ser tráfego agora; o card antigo sem essa informação salva como antes,
+    // porque nem sempre se sabe qual foi.
+    var orgEl=document.getElementById('f_org'), detEl=document.getElementById('f_orgdet');
+    if(orgEl && detEl && orgEl.value==='trafego' && !detEl.value){
+      var oAntes = id ? getObra(id) : null;
+      if(!oAntes || oAntes.origem_lead!=='trafego'){ detEl.classList.add('faltando'); faltou.push('qual anúncio (Meta ou Google)'); }
+    }
     if(faltou.length){
       var p=document.querySelector('.faltando'); if(p&&p.scrollIntoView) p.scrollIntoView({block:'center',behavior:'smooth'});
       toast('Falta preencher: '+faltou.join(', '));
@@ -3480,6 +3503,9 @@ data_conclusao: vOuMantem('f_dtc','data_conclusao')
 observacoes:document.getElementById('f_obs').value.trim()||null,
 vendedor_id:document.getElementById('f_vend').value||null,
 origem_lead:document.getElementById('f_org').value||null,
+// o anúncio só vale para o tráfego pago: mudar a origem para outra apaga o anúncio
+origem_detalhe:(document.getElementById('f_org').value==='trafego')
+  ? (((document.getElementById('f_orgdet')||{}).value)||null) : null,
 valor_projeto:parseFloat((document.getElementById('f_valor')||{}).value)||null,
 tipo_manutencao:(document.getElementById('f_tipoman')||{}).value||null,
 motivo_manutencao:((document.getElementById('f_motman')||{}).value||'').trim()||null,
