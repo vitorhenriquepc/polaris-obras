@@ -123,6 +123,9 @@ letter-spacing:.5px;padding:10px;border-bottom:1px solid var(--border);font-weig
 .gtab td{padding:9px 10px;border-bottom:1px solid var(--border);font-weight:600}
 .gtab tr:last-child td{border-bottom:none}
 .gtab .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+/* 18/12: a tabela larga rola de lado dentro desta caixa (rolarTabelas), em vez de passar da tela */
+.rolar{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
+.rolar-dica{font-size:11px;color:var(--muted);text-align:right;margin:5px 2px 0}
 
 .reg{background:var(--card);border:1px solid var(--border);border-radius:13px;padding:15px;margin-bottom:12px}
 .reg h3{font-size:11px;font-weight:800;letter-spacing:1.3px;text-transform:uppercase;
@@ -2632,6 +2635,29 @@ function viewParam(){
   h+='</tbody></table><div class="dica">Cadastradas no banco. O campo aparece no cadastro da obra e '+
      'alimenta o cálculo de CAC na aba Desempenho.</div></div>';
   return h;
+}
+
+// 18/12: no celular a tabela larga passava da tela, e o html esconde o que passa: no Fluxo, no Desempenho, na
+// Calculadora e nos Parâmetros, colunas inteiras ficavam fora (até 577 px numa tela de 390). Toda tabela .gtab e a
+// do resumo do mês (.dre) vão para dentro de uma caixa que rola de lado. Quando a tabela cabe, nada muda.
+function rolarTabelas(raiz){
+  const ts=(raiz||document).querySelectorAll('table.gtab, .dre > table');
+  for(let i=0;i<ts.length;i++){
+    const t=ts[i], pai=t.parentElement;
+    if(!pai || pai.classList.contains('rolar')) continue;
+    const d=document.createElement('div'); d.className='rolar';
+    if(t.style.marginTop){ d.style.marginTop=t.style.marginTop; t.style.marginTop=''; }
+    pai.insertBefore(d,t); d.appendChild(t);
+    // a tabela que não cabe ganha uma linha dizendo que rola (no celular a barra de rolagem não aparece)
+    if(d.scrollWidth > d.clientWidth + 2){
+      const dica=document.createElement('div'); dica.className='rolar-dica';
+      dica.textContent='↔ arraste a tabela para o lado para ver todas as colunas';
+      d.parentNode.insertBefore(dica, d.nextSibling);
+    }
+  }
+}
+if(window.MutationObserver){
+  new MutationObserver(function(){ rolarTabelas(document); }).observe(document.body,{childList:true,subtree:true});
 }
 
 boot();
