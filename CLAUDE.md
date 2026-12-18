@@ -6259,6 +6259,15 @@ Conferido no banco em **22/09/2026**.
       com mês, canal e valor de cada venda, sem telefone, sem sobrenome e sem o total da empresa
       (fica fora do repositório).
 
+      **Refeito em 18/12**, com a planilha do dia e as 116 vendas até 17/12. O método é o mesmo, e a venda fica
+      com o canal do primeiro contato (nenhum cliente trocou de canal):
+      - de quem chegou de março a outubro, o Meta teve 1.145 pessoas, 523 passadas ao vendedor e 17 vendas
+        (1 em 67); o Google, 224, 117 e 8 (1 em 28);
+      - metade das vendas sai em até 16 dias do primeiro contato, e 1 em 4 depois de 77 dias;
+      - em 2026, 36 vendas tiveram o primeiro contato pelo anúncio (Meta 25, Google 11; R$ 566.490), 11 delas com
+        outra origem no card;
+      - o número de 07/12 mudou um pouco: a 4716 não casa mais com a planilha, porque nenhum telefone dela está lá hoje.
+
 - [x] **Valores e datas dos cards corrigidos em 07/12** (Vitor, no chat;
       `migrations/2026-12-07_valores_e_datas_dos_cards.sql`). O JULIANO (4924) tinha R$ 21,90 e
       passou a R$ 21.900. O 4985 tinha R$ 126.000 para 5 kWp, um zero a mais, e passou a R$ 12.600:
