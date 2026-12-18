@@ -484,6 +484,8 @@ let ABA='dre', INI=null, FIM=null, RATEIO='obra';
 let BLISTA=false, BCONTA=null;
 let DRE=null, OBRAS=null, FLUXO=null, DESEMP=null, KPI=null, CONTAS=[], PARAMS=[], ORIGENS=[];
 let FILA=null, EDIT=null, FILA_TODAS=false, RESUMO=null, ABRIR=null, ATALHO=null, VERCONTAS=false;
+// a leitura de cada bloco que falhou (a mensagem do erro), e a vez da leitura mais nova
+let ERROS={}, CARREGANDO=0;
 let FILA_F='todas', FILA_Q='';
 // redesenha só a fila, para o campo de busca não perder o foco a cada tecla
 function redesenhaFila(){
@@ -584,24 +586,44 @@ async function boot(){
 }
 
 async function carregar(){
+  // so a ultima leitura vale: dois cliques rapidos no › punham o nome do 2o mes sobre os
+  // numeros do 1o (a resposta que chegava por ultimo ganhava)
+  const seq=++CARREGANDO, ini=INI, fim=FIM;
   const r=await Promise.all([
-    sb.rpc('get_dre_mensal',{p_ini:INI,p_fim:FIM}),
-    sb.rpc('get_dre_obras',{p_ini:INI,p_fim:FIM}),
-    sb.rpc('get_fluxo_caixa',{p_ini:INI,p_fim:FIM}),
-    sb.rpc('get_financeiro_desempenho',{p_ini:INI,p_fim:FIM}),
+    sb.rpc('get_dre_mensal',{p_ini:ini,p_fim:fim}),
+    sb.rpc('get_dre_obras',{p_ini:ini,p_fim:fim}),
+    sb.rpc('get_fluxo_caixa',{p_ini:ini,p_fim:fim}),
+    sb.rpc('get_financeiro_desempenho',{p_ini:ini,p_fim:fim}),
     sb.rpc('get_fila_financeiro'),
-    sb.rpc('get_resumo_financeiro',{p_ini:INI,p_fim:FIM}),
-    sb.rpc('get_desvios',{p_ini:INI,p_fim:FIM}),
-    sb.rpc('get_kpis_financeiro',{p_ini:INI,p_fim:FIM})
+    sb.rpc('get_resumo_financeiro',{p_ini:ini,p_fim:fim}),
+    sb.rpc('get_desvios',{p_ini:ini,p_fim:fim}),
+    sb.rpc('get_kpis_financeiro',{p_ini:ini,p_fim:fim})
   ]);
+  if(seq!==CARREGANDO) return;
   if(r[0].error||!r[0].data){
-    document.getElementById('app').innerHTML='<div class="center"><span style="font-size:32px">🔒</span>'+
-      '<br><br><b>Sem permissão financeira.</b><br>Seu usuário precisa ser admin ou nível financeiro.</div>';
+    const e=r[0].error, msg=(e&&e.message)||'';
+    // "sem permissao" so quando e isso: o timeout e a queda de rede tambem caiam aqui
+    if(!e || /permiss|not allowed/i.test(msg) || e.code==='42501'){
+      document.getElementById('app').innerHTML='<div class="center"><span style="font-size:32px">🔒</span>'+
+        '<br><br><b>Sem permissão financeira.</b><br>Seu usuário precisa ser admin ou nível financeiro.</div>';
+    } else {
+      document.getElementById('app').innerHTML='<div class="center"><span style="font-size:32px">⚠️</span>'+
+        '<br><br><b>Não consegui carregar o financeiro de '+esc(mesLabel())+'.</b><br>'+esc(msg)+
+        '<br><br><button class="bmini go" onclick="carregar()">Tentar de novo</button></div>';
+    }
     return;
   }
+  // a leitura que falhou nao vira "nada lancado": cada aba diz o erro (avisoFalha)
+  const er=function(x){ return x&&x.error ? (x.error.message||'erro sem mensagem') : null; };
+  ERROS={obras:er(r[1]), fluxo:er(r[2]), desemp:er(r[3]), fila:er(r[4]), resumo:er(r[5]), desv:er(r[6]), kpi:er(r[7])};
   DRE=r[0].data; OBRAS=r[1].data; FLUXO=r[2].data; DESEMP=r[3].data; FILA=r[4].data; RESUMO=r[5].data; DESV=r[6].data;
   KPI=r[7]&&r[7].data?r[7].data:null;
   render();
+}
+function avisoFalha(oque, chave){
+  if(!ERROS[chave]) return '';
+  return '<div class="aviso">⚠️ <b>Não consegui ler '+oque+' de '+esc(mesLabel())+'</b> ('+esc(ERROS[chave])+'). '+
+         '<button class="bmini" onclick="carregar()">Tentar de novo</button></div>';
 }
 
 function render(){
@@ -647,6 +669,7 @@ function blocoPeriodo(){
 
 /* ---------- RESUMO DO MÊS ---------- */
 function viewDRE(){
+  if(ERROS.resumo) return avisoFalha('o resumo','resumo');
   const C=(RESUMO&&RESUMO.cascata)||{};
   const rec=n(C.receita);
   if(rec===0 && n(C.estrutura)===0 && n(C.obra)===0){
@@ -702,6 +725,7 @@ function viewDRE(){
 }
 
 function blocoDesvio(){
+  if(ERROS.desv) return avisoFalha('o orçado × real','desv');
   if(!DESV || !n(DESV.obras)) return '';
   const d=n(DESV.desvio_pct), ant=DESV.desvio_pct_anterior;
   const acima = d>0;
@@ -890,7 +914,8 @@ function blocoFila(){
 
 function viewObras(){
   const T=(OBRAS&&OBRAS.totais)||{}, lista=(OBRAS&&OBRAS.obras)||[];
-  const fila=blocoFila();
+  const fila=blocoFila()+avisoFalha('a fila do que falta lançar','fila');
+  if(ERROS.obras) return fila+avisoFalha('as obras','obras');
   if(!lista.length){
     return fila+'<div class="vazio"><span class="i">🏗️</span><b>Nenhuma obra lançada em '+esc(mesLabel())+'.</b><br>'+
       'Use a fila acima para lançar, ou navegue para outro mês.</div>';
@@ -1505,19 +1530,35 @@ async function calcPrevistoLote(){
 }
 async function calcularPrevistoObra(){
   const estr=document.getElementById('eEstr').value;
-  const km=parseFloat(document.getElementById('eKm').value)||0;
+  const kmEl=document.getElementById('eKm');
+  const kmTxt=String(kmEl.value).trim().replace(',','.');
+  const km=parseFloat(kmTxt);
   const mods=n(EDIT.obra.qtd_modulos);
   if(!(mods>0)){toast('Obra sem quantidade de módulos — cadastre no painel de obras');return;}
+  // em branco nao e 0: 0 km quer dizer Araçatuba (armadilha 24). Ate 18/12 o branco era gravado
+  // como 0 na obra, e o deslocamento do orcado saia zerado
+  if(kmTxt==='' || isNaN(km) || km<0){
+    toast('Informe a distância em km até a obra (0 se é em Araçatuba)');
+    kmEl.focus(); return;
+  }
   const u=await sb.from('obras').update({tipo_telhado:estr, distancia_km:km}).eq('id',EDIT.obra.id);
   if(u.error){toast(u.error.message);return;}
   const r=await sb.rpc('gravar_previsto',{p_obra:EDIT.obra.id});
   if(r.error){toast('Erro: '+r.error.message);return;}
   if(r.data&&r.data.erro){toast(r.data.erro);return;}
   const f=await sb.from('obra_financeiro').select('*').eq('obra_id',EDIT.obra.id).maybeSingle();
-  if(f.data) EDIT.fin=f.data;
+  if(f.error){toast('O previsto foi calculado, mas não consegui ler de volta: feche e abra a ficha.');return;}
+  if(f.data){
+    // so o previsto vem do banco: o que esta digitado e ainda nao foi salvo fica como esta
+    sincronizaFicha();
+    Object.keys(f.data).forEach(function(k){ if(k.indexOf('previsto_')===0) EDIT.fin[k]=f.data[k]; });
+  }
   EDIT.obra.tipo_telhado=estr; EDIT.obra.distancia_km=km;
   toast('Previsto calculado');
   renderPrevisto();
+  // a coluna "previsto" de cada linha e o resultado tambem (ficavam com o orcado de antes)
+  itensDeCusto().forEach(function(it){ redesenhaLinha(it.campo); });
+  recalcFin();
 }
 function renderParc(){
   const box=document.getElementById('parcBox'); if(!box) return;
@@ -1911,6 +1952,7 @@ async function dispensarFin(id){
 
 /* ---------- FLUXO ---------- */
 function viewFluxo(){
+  if(ERROS.fluxo) return avisoFalha('o fluxo de caixa','fluxo');
   const R=(FLUXO&&FLUXO.resumo)||{}, ent=(FLUXO&&FLUXO.entradas)||[], sai=(FLUXO&&FLUXO.saidas)||[];
   if(!ent.length&&!sai.length&&!((FLUXO&&FLUXO.atrasadas)||[]).length){
     return '<div class="vazio"><span class="i">💵</span><b>Sem movimento previsto em '+esc(mesLabel())+'.</b><br>'+
@@ -2043,7 +2085,8 @@ function blocoKpis(){
 
 function viewDesemp(){
   const V=(DESEMP&&DESEMP.por_vendedor)||[], O=(DESEMP&&DESEMP.por_origem)||[], C=(DESEMP&&DESEMP.cac)||{};
-  const kpis=blocoKpis();
+  const kpis=blocoKpis()+avisoFalha('os indicadores','kpi');
+  if(ERROS.desemp) return kpis+avisoFalha('o desempenho','desemp');
   if(!V.length&&!O.length){
     return kpis || '<div class="vazio"><span class="i">📈</span><b>Sem dados de desempenho em '+esc(mesLabel())+'.</b><br>'+
       'Depende de obras com financeiro lançado no período.</div>';
@@ -2715,7 +2758,7 @@ function desenhaBanco(conta){
          (m.duplicata?'<span class="mdup">⚠️ já lançado em '+fmtD(m.duplicata.data)+
             ' como "'+esc(String(m.duplicata.descricao||'').slice(0,34))+'"</span>':'')+
          (m.cls&&m.cls.motivo&&!m.duplicata?'<span class="mmot">'+esc(m.cls.motivo)+'</span>':'')+'</div>'+
-       '<div class="mv '+(m.valor<0?'neg':'pos')+'">'+moeda(m.valor)+'</div>'+
+       '<div class="mv '+(m.valor<0?'neg':'pos')+'">'+moeda2(m.valor)+'</div>'+
        '<div class="mc">'+
          (m.gravado
           ? '<button class="bmini ok" onclick="abrirClass('+idx+')">✅ lançado</button>'
@@ -2790,12 +2833,12 @@ function painelConferir(m,i){
       h+='<div class="confi"><div>'+
          (d.obra?'<b>'+esc(d.obra)+'</b>'+(d.contrato?' · #'+esc(d.contrato):''):'<b>—</b>')+
          (d.conta?'<span>'+esc(d.conta)+'</span>':'')+'</div>'+
-         '<div class="cv">'+moeda(d.valor)+'</div></div>';
+         '<div class="cv">'+moeda2(d.valor)+'</div></div>';
     });
     h+='</div>';
     if(m.destino.length>1){
       const soma=m.destino.reduce(function(a,d){return a+Number(d.valor)},0);
-      h+='<div class="dica">Dividido em '+m.destino.length+' obras · total '+moeda(soma)+'</div>';
+      h+='<div class="dica">Dividido em '+m.destino.length+' obras · total '+moeda2(soma)+'</div>';
     }
   } else {
     h+='<div class="dica">Não gerou lançamento no resultado — é movimentação entre contas.</div>';
@@ -2849,7 +2892,7 @@ function painelClass(m,i){
   if(m.modo==='avulso'){
     h+='<div class="natbox '+(entrada?'ent':'sai')+'">'+
        '<span class="ni">'+(entrada?'💰':'💸')+'</span>'+
-       '<span class="nt"><b>'+(entrada?'Entrou':'Saiu')+' '+moeda(Math.abs(m.valor))+'</b>'+
+       '<span class="nt"><b>'+(entrada?'Entrou':'Saiu')+' '+moeda2(Math.abs(m.valor))+'</b>'+
        (entrada?' — vai ser lançado como <b>receita</b>'
                :' — vai ser lançado como <b>despesa</b>')+'</span></div>';
     h+='<div class="dica">Serviço para quem não tem obra no sistema — cliente antigo, '+
@@ -2971,8 +3014,7 @@ function painelClass(m,i){
     h+='<div class="ratfoot">'+
        '<button class="bmini" onclick="poeLinha('+i+')">+ dividir em outra linha</button>'+
        '<span id="rf'+i+'" class="'+(Math.abs(falta)<0.02?'ok':'falta')+'">'+
-       (Math.abs(falta)<0.02 ? '✅ fecha com '+moeda(Math.abs(m.valor))
-                             : 'faltam '+moeda(falta)+' de '+moeda(Math.abs(m.valor)))+'</span>'+
+       textoRateio(falta,Math.abs(m.valor))+'</span>'+
        '</div>';
     h+='<div class="dica">Deixe o campo da obra vazio para lançar aquela parte como '+
        '<b>custo fixo</b> — serve para quando o Pix junta comissão e ajuda de custo.</div>';
@@ -3063,6 +3105,13 @@ function mudaValor(i,j,txt){
   atualizaRateio(i);
 }
 
+/* O rodape da divisao, com centavos (o extrato e exato: "faltam R$ 0" escondia R$ 0,39) e sem
+   "faltam -R$ 10" quando as linhas passam do valor. */
+function textoRateio(falta,total){
+  if(Math.abs(falta)<0.02) return '✅ fecha com '+moeda2(total);
+  return falta>0 ? 'faltam '+moeda2(falta)+' de '+moeda2(total)
+                 : 'passou '+moeda2(-falta)+' de '+moeda2(total);
+}
 function atualizaRateio(i){
   const m=BMOV[i];
   if(!m.rateio) return;
@@ -3072,8 +3121,7 @@ function atualizaRateio(i){
   if(el){
     const ok=Math.abs(falta)<0.02;
     el.className = ok?'ok':'falta';
-    el.textContent = ok ? '✅ fecha com '+moeda(Math.abs(m.valor))
-                        : 'faltam '+moeda(falta)+' de '+moeda(Math.abs(m.valor));
+    el.textContent = textoRateio(falta,Math.abs(m.valor));
   }
   atualizaBotao();
 }
