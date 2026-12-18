@@ -1094,6 +1094,8 @@ decisão. O Vitor aprovou os nove que listei: *"Pode sim"*. Vieram junto os erro
 lançado", o mês trocado com dois cliques, o km em branco e os centavos. A regra do resultado não mudou (abaixo, "Ficou
 para o Vitor"). O banco está em `migrations/2026-12-18_financeiro_desfazer_recebimento_fila.sql`. O `desfazer_lancamento` e a
 assinatura nova do `receber_do_extrato` foram ao ar às 13h42 de 18/12; a fila e a tela vão ao ar depois das 18h de 18/12.
+Depois, o Vitor pediu também a data da parcela recebida à mão (*"Pode corrigir a data da parcela recebida à mão também"*):
+o banco foi ao ar às 14h43 de 18/12 (`migrations/2026-12-18_parcela_recebida_a_mao_data.sql`), e a tela vai junto com o resto.
 ⚠️ O financeiro não tem a trava de aba velha do painel (armadilha 31): a aba aberta antes segue com a tela de antes até o F5.
 Nela, o recebimento e o "Desfazer" funcionam, porque a correção desses dois mora no banco.
 
@@ -1114,6 +1116,24 @@ Nela, o recebimento e o "Desfazer" funcionam, porque a correção desses dois mo
   obra (em 2026, 9,31% e 5%): *"O imposto e a comissão estão em branco e contam zero neste resultado. Pelos parâmetros,
   seriam R$ 1.107,89 de imposto e R$ 595,00 de comissão: R$ 1.702,89 a menos."* Ele tem o botão "Usar os parâmetros", e cada
   linha oferece "usar R$ X" e "não teve". Na análise eram 43 fichas sem imposto e 43 sem comissão.
+- **A parcela recebida à mão leva a data do recebimento.** A casada com o extrato ganhava a data do movimento, mas a marcada
+  no botão "✓ recebida" da ficha não ganhava data nenhuma: das 36 parcelas recebidas em 18/12, as 4 marcadas à mão (4631,
+  4657, 4985 e 5042) estavam sem data, e sem a data o recebimento não aparece na linha do tempo da obra. Hoje:
+  - marcar "✓ recebida" abre o campo *"Recebida em"* com a data de hoje, que a pessoa troca pelo dia em que o dinheiro entrou.
+    Desmarcar tira a data, e marcar de novo volta a que estava;
+  - a tela e o banco (`obra_financeiro_salvar`) recusam a data que ainda não chegou, a de antes de 2020 e a parcela recebida
+    sem data, com o motivo. A exceção são as 4 de antes, que podem continuar sem data: ninguém inventa a data delas, e a
+    ficha diz *"Recebida sem a data: se souber, escreva o dia em que o dinheiro entrou."*;
+  - na casada, a data continua a do extrato, só para ler;
+  - a aba aberta antes da publicação não manda a data, e o banco faz como antes: a data que estava fica, e a marcada nela
+    fica sem data;
+  - a parcela ocupa uma linha no computador, com o cabeçalho *Valor · Vencimento · Recebida em*, e duas no celular: 139 px de
+    altura, eram 203.
+- **O Salvar grava o km da obra que não tem km.** A trava do financeiro exige a distância (0 se é em Araçatuba), e o campo
+  fica na própria ficha, no Orçamento da obra. Só o "Calcular previsto" gravava o km, então o Salvar das 13 fichas sem km
+  dava *"Para salvar, preencha: distância em km"* mesmo com o km escrito. Hoje o Salvar grava o km escrito na obra sem km.
+  Trocar o km de quem já tem continua no "Calcular previsto", porque muda o orçado. Sem km, a tela diz onde preencher e põe
+  o cursor no campo. A 4657, uma das 4 recebidas sem data, é uma das 13.
 - **Menores:**
   - "Dividir em N vezes" mantém também a parcela recebida à mão (sumia no Salvar, com a data), e o dia 31 vira o último dia
     do mês;
@@ -1182,7 +1202,14 @@ Nela, o recebimento e o "Desfazer" funcionam, porque a correção desses dois mo
 
   Nada ficou gravado, e no ar as funções têm o md5 das testadas;
 - a tela no Chromium com o supabase-js de verdade: 49 de 49 (a de antes passa 2) e a ficha 40 de 40. Da revisão da análise,
-  só ficaram os defeitos abaixo.
+  só ficaram os defeitos abaixo;
+- a data do recebimento:
+  - no Postgres 16 local, 25 de 25, e os 34 testes da ficha de 18/12 de manhã seguem passando. O Salvar de antes passa 11 dos
+    25 e falha exatamente na data;
+  - em produção, num bloco desfeito no fim: a 4631 salva pela aba de antes fica sem data, e com a data ganha a data e o
+    recebimento na linha do tempo. A data de amanhã é recusada com o motivo, e a 4914, casada, fica com a data do extrato;
+  - no ar, a função tem o md5 da testada, e só a equipe logada a chama;
+  - na tela, 44 de 44 no Chromium (as telas de antes passam 10), e os testes da ficha (40) e das correções (49) seguem passando.
 
 **Ficou para o Vitor:** a regra do resultado:
 - o recebimento conciliado vira receita 01.1.06 por cima da venda;
@@ -1191,13 +1218,8 @@ Nela, o recebimento e o "Desfazer" funcionam, porque a correção desses dois mo
 - a alíquota, com o contador;
 - a lista Obra a obra e o Desempenho, que leem só a ficha.
 
-**Ficou para depois:**
-- a parcela marcada como recebida à mão não ganha a data: precisa mudar a `obra_financeiro_salvar`. Em 18/12, 4 das 36
-  recebidas estavam sem data;
-- no celular:
-  - as tabelas do Fluxo, do Desempenho, da Calculadora e dos Parâmetros passam da largura da tela (até 525 px numa tela
-    de 390);
-  - cada parcela ocupa 203 px de altura na gaveta.
+**Ficou para depois:** no celular, as tabelas do Fluxo, do Desempenho, da Calculadora e dos Parâmetros passam da largura da
+tela (até 525 px numa tela de 390).
 
 ### Pós-venda
 ⚠️ **Geração mora em `usina_geracao` (por usina), não em `geracao` (por obra).**
@@ -3327,7 +3349,7 @@ Pedidos novos do mesmo dia (Vitor):
 | `equipe_destino(equipe)` | para onde vai o aviso da equipe de campo: o grupo dela; sem grupo, o telefone com 55 (só equipe ativa); nulo se nenhum. Os três crons e o `notificar-grupo` (`{equipe_id}`) perguntam a ela. Só service_role (06/12) |
 | `get_kpis_financeiro(ini, fim)` | R$/Wp e execução × faturamento, **com a cobertura junto** — quantas obras sustentam cada número e o que falta para as outras |
 | `obra_custos_realizados(obra)` | o realizado da obra vindo do extrato, campo a campo; diz também se o extrato cobre o período da obra |
-| `obra_financeiro_salvar(obra, ficha, parcelas)` | o Salvar da ficha do financeiro numa transação só (18/12): grava os valores (o 0 digitado entra em `sem_custo`, o em branco vai nulo, o negativo é recusado), atualiza a parcela que já existe pelo id, cria a nova, apaga a que saiu e recusa apagar ou mudar o valor e a baixa da parcela casada com o extrato. Com `parcelas` nulo, não mexe nas parcelas: é o que a ficha manda quando elas não carregaram (18/12). Só financeiro |
+| `obra_financeiro_salvar(obra, ficha, parcelas)` | o Salvar da ficha do financeiro numa transação só (18/12): grava os valores (o 0 digitado entra em `sem_custo`, o em branco vai nulo, o negativo é recusado), atualiza a parcela que já existe pelo id, cria a nova, apaga a que saiu e recusa apagar ou mudar o valor e a baixa da parcela casada com o extrato. Com `parcelas` nulo, não mexe nas parcelas: é o que a ficha manda quando elas não carregaram (18/12). Desde as 14h43 de 18/12 grava a data do recebimento da parcela marcada à mão (`recebida_em` de cada parcela). Recusa a data que ainda não chegou ou antes de 2020, e a recebida sem data, menos a que já estava recebida sem data. Sem a chave (a aba de antes), vale a data que estava; na casada, a do extrato. Só financeiro |
 | `get_desvios(ini, fim)` | o orçado × real do Resumo do mês. Desde 18/12 só compara o item com valor lançado na ficha (o orçado da estrutura entra com o kit), devolve `orcado_fora` e `obras_sem_lancamento`, e não conta obra cancelada |
 | `receber_do_extrato(movimento, obra, parcela_id, criar_nova)` | o recebimento do extrato numa obra (18/12): baixa a parcela escolhida (uuid; aberta, desta obra e sem vínculo) ou, sem escolha, a única de mesmo valor; com `criar_nova`, cria uma parcela já recebida. O vínculo já vai com a parcela, e o lançamento no resultado é o do `casar_na_hora` (com a evidência). A assinatura de antes (`p_parcela bigint`) chama esta sem parcela (armadilha 74). Só financeiro |
 | `desfazer_lancamento(movimento)` | desfaz o lançamento de um movimento do extrato: apaga os lançamentos dele no resultado e o vínculo, reabre a parcela que ele baixou e apaga só a que ele criou (18/12: antes apagava a parcela antes do vínculo e dava erro em todo recebimento com parcela criada pelo extrato). Devolve `lancamentos_apagados`, `parcelas_reabertas` e `parcelas_apagadas`. Só financeiro |
@@ -5063,8 +5085,7 @@ Conferido no banco em **22/09/2026**.
         97% a 99,7% em outubro), e usam outro mês.
 
       Dois passos são do Vitor: importar o extrato de 07/10 em diante e combinar com o contador a regra do resultado
-      (competência no resultado, caixa no fluxo). Ficaram para depois, sem decisão: a data da parcela marcada como recebida
-      à mão e as tabelas largas no celular (§4).
+      (competência no resultado, caixa no fluxo). Ficaram para depois, sem decisão, as tabelas largas no celular (§4).
 - [ ] **O extrato e a ficha novos: ver a primeira semana** (vai ao ar depois das 18h de 18/12). Conferir:
       - o primeiro recebimento com a parcela escolhida (`dre_lancamentos` com *"parcela escolhida"* na descrição) e o
         primeiro com uma parcela nova criada;
@@ -5072,7 +5093,9 @@ Conferido no banco em **22/09/2026**.
       - se as obras com o kit pago no banco (`get_fila_financeiro`, situação `banco`) ganharam o kit na ficha pelo "Trazer
         o que o banco pagou";
       - se alguém usou o "Usar os parâmetros" do imposto e da comissão (`obra_financeiro.imposto_valor` preenchido depois
-        de 18/12).
+        de 18/12);
+      - a primeira parcela marcada à mão com a data (`obra_parcelas` recebida, com `recebida_em` e sem vínculo no extrato).
+        As 4 recebidas sem data (4631, 4657, 4985 e 5042) esperam alguém preencher na ficha, e a 4657 pede antes o km da obra.
 - [ ] Completar distância em km e valor. De **71 obras**: **58 sem km**,
       **23 sem valor**, 22 sem os dois — **59 com pelo menos um furo**.
       Toda obra tem ficha financeira criada; o que falta é preencher.
