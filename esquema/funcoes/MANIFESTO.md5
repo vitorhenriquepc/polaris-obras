@@ -1,4 +1,4 @@
-9a8fb5a96ea28768779330aa05c2deda  _permissoes.sql
+12faa167ddfcb553a0823e2385303715  _permissoes.sql
 4c83f09263c527b5bd700b5d658789da  auto_lida.sql
 5dbba18cd4757eb2441590c3c878a409  buscar_duplicata.sql
 21bcf535247eff4618f395159a487e6d  calibrar_fatores.sql
@@ -10,7 +10,7 @@ cc3bb3a01bf78c8df7b6e39a063070b8  classificar_lote.sql
 3a45266c181ae045f02ad4fd01d82bcf  conferir_saude_base.sql
 68a31899cdc9b0b5ce98850078e84510  decidir_mensagem.sql
 44c9aea58c6ad1c9c3fe7425bdbe0cf6  descartar_movimento.sql
-c90d11619d69ff5da3d8eb7dfad85d7f  desfazer_lancamento.sql
+4a1c057d6ce859c97dc51fd93d923923  desfazer_lancamento.sql
 6e066dab59a8772964c0830fa754fc3c  dias_anormais.sql
 d832af557c5711c6954dd15e2c158f4f  espelha_preco_na_ficha.sql
 93c6b6f4169a54d792aab155dcbe8704  fracao_polaris.sql
@@ -44,7 +44,7 @@ c4684b90483adb5dc630141c6b810355  marcar_todas_lidas.sql
 a677439a3558cbb81f1337eb1ebc28a4  pontua_nome.sql
 6f35546627e22460198e27a57d698e77  previsao_estimada.sql
 37efe2c9fb2d08a3aca39cf527e21536  queda_geracao.sql
-626ae185ffc9957bf42facf50045fd66  receber_do_extrato.sql
+790ed5a0886d8cb216d9587435f07a53  receber_do_extrato.sql
 96190da202d7460b2b4d445f4dd72628  recorde_do_dia.sql
 875d7eb59ab9d90e659ea383dc723d05  registrar_google_enviado.sql
 124a9582db75688bf2815cb6bac6a60a  regua_decidir.sql
