@@ -882,6 +882,23 @@ pedido com a enquete de 3 opções saiu às 10h28, pela fila (a cópia voltou do
 (`avaliou_origem = 'enquete'`), a confirmação saiu no grupo 22 s depois, e a pós-venda foi avisada às 10h46. A enquete
 apareceu no celular do cliente e aceitou o voto. Falta a equipe conferir a avaliação no Google antes de entregar.
 
+### O anúncio do tráfego pago: Meta ou Google
+Recomendação aprovada pelo Vitor na noite de 18/12 (*"Já tem as aprovações das suas recomendações"*), da conversa de 04/12
+sobre o tráfego pago (§10). Pela planilha dos leads da IA, o Google converte cerca de 3 vezes mais que o Meta, e o card não
+dizia qual dos dois trouxe o cliente. No ar às 19h42 de 18/12 (#121).
+- Com a origem "Tráfego pago", o card pergunta *"Qual anúncio trouxe o cliente?"* (Meta, com Instagram e Facebook, ou
+  Google), gravado em `obras.origem_detalhe` (`meta` ou `google`). Com outra origem, o campo some e o anúncio sai.
+- É obrigatório no card novo e no card que passa a ser tráfego agora. O card antigo de tráfego sem a informação salva como
+  antes: nem sempre se sabe qual foi. Um valor fora da lista continua aparecendo e não se perde no salvar. O "Puxar cadastro"
+  copia o anúncio junto com a origem.
+- As 25 vendas do tráfego que a planilha achou pelo telefone ganharam o anúncio do primeiro contato
+  (`migrations/2026-12-18_origem_trafego_meta_google.sql`): 16 do Meta (R$ 221.600) e 9 do Google (R$ 146.490). Ficaram sem
+  as 7 que a planilha não achou (4205, 4274, 4459, 4571, 4875, 4985 e 5172, R$ 117.240): quem sabe é o vendedor de cada uma.
+- Só a tela grava: o banco não exige o campo. A `get_metricas_origem` ainda junta Meta e Google numa linha só, "Tráfego pago".
+- Testado no Chromium com o supabase-js de verdade: 23 de 23 (o card novo e o antigo, a troca de origem, o valor fora da
+  lista). O painel da `main` não tem o campo. Os testes atuais do painel passaram (47, 66, 77, 5 e 34), e o site serviu o
+  painel igual à `main`, com a sintaxe validada e os testes repetidos contra o arquivo publicado.
+
 ### Obra cancelada: sai de tudo, não se apaga
 Cliente que desistiu **se cancela, não se exclui** (23/10, BARBARA EDEN BINE 4756 —
 o Vitor pediu "excluir do sistema"). Excluir não dava e não devia: a obra tinha
@@ -1223,8 +1240,12 @@ lugar de *"O banco já pagou o kit"* nas 11 obras dessa situação.
 - a alíquota, com o contador;
 - a lista Obra a obra e o Desempenho, que leem só a ficha.
 
-**Ficou para depois:** no celular, as tabelas do Fluxo, do Desempenho, da Calculadora e dos Parâmetros passam da largura da
-tela (até 525 px numa tela de 390).
+**No celular, desde as 19h23 de 18/12 (#120):** as tabelas largas (o Fluxo, o Desempenho, a Calculadora e os Parâmetros, até
+577 px numa tela de 390) rolam de lado dentro de uma caixa (`rolarTabelas`), com a dica *"↔ arraste a tabela para o lado para
+ver todas as colunas"* embaixo das que passam da tela. Antes, a página escondia o que passava da largura
+(`html{overflow-x:hidden}`), e as colunas da direita não tinham como ser vistas: no Fluxo eram 14 células escondidas. Testado no
+Chromium a 390 px (nenhuma célula escondida) e a 1.300 px (nada muda, nenhuma dica). Os testes do financeiro (40, 49, 44 e 30)
+passaram, repetidos contra o arquivo publicado, igual à `main`.
 
 ### A busca do Obra a obra acha também a obra já lançada
 Pedido do Vitor às 15h04 de 18/12 (*"Quando eu coloco o RINALDO DE CASTRO para lançar novamente no sistema não consigo filtra
@@ -2302,7 +2323,10 @@ envio ao grupo falha, o aviso vai no privado, como antes. O código é o `avisar
 **mesmo arquivo** nas quatro funções: mudou um, copie para os outros. A menção segue a Z-API
 ("Mencionar membro"): `@<número>` no texto e `mentioned: [<número>]` no corpo. O aviso de 1 h
 ao vendedor e os outros 13 avisos da pós-venda continuam no privado. O número de final 0335,
-que está no grupo sem cadastro e lê esses avisos, é da empresa (Vitor, 04/12).
+que está no grupo sem cadastro e lê esses avisos, é da empresa (Vitor, 04/12). Quem usa é a Lívia: desde a noite de
+18/12 ele está no cadastro dela, como segundo número (`equipe.telefones_extra`; Vitor: *"pode aprovar esse número
+sim"*; `migrations/2026-12-18_livia_segundo_numero.sql`). Por ele ela aprova e confirma ação no grupo, e a resposta dela
+no grupo do cliente fecha a espera. As 5 mensagens dela na 5171 e as 8 do grupo do pós-venda passaram a ser da equipe.
 
 **Desde a noite de 07/12, a segunda fase** (Vitor: *"pode continuar com a segunda etapa já"*).
 As outras 13 funções que avisam a equipe passaram a usar o mesmo `avisar_equipe.ts`, cópia
@@ -2336,7 +2360,7 @@ erro do `fetch` traz a URL inteira da Z-API, com o id da instância e o token, e
 `***`. Ela limpa o erro do helper e a resposta inteira de cada uma das 18 funções que usam o helper
 (a `json()` de cada uma passa por ela), porque o erro de um envio direto, sem o helper, também volta
 na resposta. São 18 pastas com a mesma cópia (md5 6445ec01…; a 18ª é a `resumo-mensal`; desde 15/12, 19, com a
-`wifi-resposta`): mudou uma,
+`wifi-resposta`; desde 18/12, 20, com a `aviso-conta-2027`): mudou uma,
 copie para as outras. No teste, a versão de antes deixava 8 letras do token passarem, e a nova, nenhuma;
 o JSON da resposta continua válido e o aviso sai igual. Publicadas em 12/12, a primeira às 12h33 (a
 `alerta-pendencias` v13) e a última depois das 20h (o `webhook-whatsapp-v2` v18). Nas 18, o que foi enviado
@@ -3084,6 +3108,10 @@ de hoje do Gilberto e o Completo para o porte dele (28) (`migrations/2026-12-16_
 Ficam 25 perguntas ligadas. **Na prova, a falha pode ser da pergunta:** antes de mexer na Isabela por causa de uma
 reprovação, leia a resposta.
 
+**A conferência e a v11 (noite de 18/12):** entraram as perguntas das obras sem usina (31), dos cards e das fichas
+incompletos (30) e do ECR (29), e as perguntas 1 e 24 ganharam a regra contra código interno: 28 ligadas. A rodada 7 passou
+em 27 de 28, e a falha era da pergunta (§10, "Isabela treinável, fase 1").
+
 ### O modelo das funções de IA do dia a dia: Haiku 5.5 desde 11/12
 Pedido do Vitor em 11/12 (*"pode fazer o teste do modelo novo nas outras funções e bora colocar isso
 para rodar"*; `migrations/2026-12-11_ia_modelo_haiku_5_5.sql`). Quatro funções leem o modelo da
@@ -3428,6 +3456,8 @@ Pedidos novos do mesmo dia (Vitor):
 | `wifi_resposta_tratada(mensagem, motivo, simular)` | a resposta do Wi-Fi já tratada ganha `metodo = 'wifi'` e sai da escada da Isabela (`atendimento_candidatos`). Recusa mensagem da equipe e a nossa. Só service_role (15/12) |
 | `instalador_wifi(slug, token, conectou, motivo, sinal)` | o «Conectou o inversor no Wi-Fi?» da página do instalador, sem login (o token da obra é a senha) (15/12) |
 | `zapi_status_resumo()` | o resumo do aviso de «lido» da Z-API guardado em `zapi_status`: quantos avisos, por status e por tipo de conversa, e quantas das nossas mensagens (as cópias que voltaram pelo webhook) tiveram algum «lido». A ação `estado` da `zapi-status` devolve ele. Só service_role (16/12) |
+| `isabela_t_conferencia(a)` | a ferramenta `conferencia` da Isabela: os pontos da conferência das 7h30 (`conferir_saude`) e, em listas, o que forma cada um, pelo mesmo critério (até 60 por lista), com o total de cada lista em `totais`, o zero também. Só service_role (18/12) |
+| `aviso2027_lista()` · `aviso2027_preparar(simular)` · `aviso2027_marcar(id, status, envio, erro)` | o aviso da conta de 2027: quem recebe (com o texto e o dia) e quem fica de fora, só lendo · grava a lista de envio (`aviso_2027`) só com `config.aviso2027_liberado` = 1 · o que a `aviso-conta-2027` grava depois de cada envio. Só service_role (18/12) |
 | `isabela_revisao_dados(de, ate)` · `isabela_revisao_licao_abrir(texto)` | a semana da Isabela para a revisão: as perguntas de verdade, os sinais de problema (com o que a equipe escreveu depois), as lacunas, as ações, as lições, o glossário e a última prova · a conversa de cada lição proposta, para o *sim* em cima dela confirmar só ela. Só service_role (11/12) |
 
 ---
@@ -3456,7 +3486,8 @@ tarifa · domingo 11h30 limpa órfãos ·
 **a qualquer hora, quando o cliente vota na enquete do brinde e do Google: o webhook aplica o voto e, 20 s depois, a Isabela confirma no grupo e a pós-venda é avisada** (§4, "O brinde e o Google por enquete") ·
 **a qualquer hora, quando o cliente responde com a pergunta do Wi-Fi aberta: a `wifi-resposta` lê a rede, registra se a senha (escondida) veio e avisa a pós-venda, um aviso só, 30 s depois de o cliente parar de escrever** (gatilho `trg_wifi_mensagem`; §4, "A rede Wi-Fi da obra", "O Wi-Fi com a rede e a senha" e "Um aviso só por resposta do Wi-Fi") ·
 **a qualquer hora, de 16/12 a 30/12: a Z-API avisa o status de cada mensagem que sai (enviada, recebida, lida), e a `zapi-status` guarda, só para medir** (§4, "O aviso de «lido» da Z-API") ·
-**sexta, das 15h às 15h55: a prova fixa da Isabela; sexta às 16h05: a revisão da semana no grupo do pós-venda** (`isabela-prova` e `isabela-revisao`, dia útil; §4, "A Isabela treinável")
+**sexta, das 15h às 15h55: a prova fixa da Isabela; sexta às 16h05: a revisão da semana no grupo do pós-venda** (`isabela-prova` e `isabela-revisao`, dia útil; §4, "A Isabela treinável") ·
+**04/01 e 06/01/2027, das 9h30 às 10h25: o aviso da conta de 2027** (`aviso-conta-2027`; o agendamento ainda não existe: entra só com o "pode disparar" do Vitor, §10)
 
 Desde 03/12 a conferência das 7h30, as pendências das 8h, o aviso das 10h40 e a régua das 11h
 vão ao **grupo do pós-venda**, com menção à Lívia (`config.avisos_destino`, §4 "Quem recebe o
@@ -3596,6 +3627,7 @@ Prefira criar parâmetro a chumbar número no código.
 | `isabela_grupo_continua_min` | 10 (desde 11/12) | por quantos minutos depois de falar com a Isabela a pergunta solta da mesma pessoa ainda é para ela (`isabela_grupo_continua`). Em 0, só o nome, o @ e a resposta em cima de uma mensagem dela a chamam |
 | `enquete_brinde_ativa` · `enquete_confirma_seg` | **1** (desde 21h08 de 16/12) · 20 | a enquete do brinde e do Google embaixo do pedido de avaliação e do lembrete do brinde (§4, "O brinde e o Google por enquete"); em 0, o texto de antes, e os votos das enquetes que já saíram continuam valendo · os segundos depois do voto até a confirmação ao cliente e o aviso à pós-venda (de 0 a 60), para a troca de voto valer uma confirmação só |
 | `zapi_status_guardar` · `zapi_status_ate` | **1** · 30/12 às 16h27 (desde 16/12) | o aviso de «lido» da Z-API é guardado em `zapi_status` enquanto a primeira for 1 e agora for antes da segunda. Quem grava as duas é a `zapi-status` (`ligar` e `desligar`); em 0, ela responde ok à Z-API e não guarda (§4, "O aviso de «lido» da Z-API") |
+| `aviso2027_liberado` | **0** (desde 18/12) | a trava do aviso da conta de 2027: em 0, `aviso2027_preparar(false)` recusa e a `aviso-conta-2027` responde "travado". Só o "pode disparar" do Vitor põe em 1 |
 | `espaco_alerta_pct` · `espaco_arquivos_gb` · `espaco_banco_gb` | 80 · 100 · 8 (desde 16/12) | a conferência das 7h30 avisa quando os arquivos (fotos e relatórios) ou o banco passam desse tanto por cento do que o plano do Supabase inclui (o Pro: 100 GB de arquivos e 8 GB de disco). Mudou o plano, mude os limites (armadilha 50) |
 
 ⚠️ A `config` tem RLS: a tela só enxerga `agenda_token`, `grupo_fixos`,
@@ -3992,6 +4024,10 @@ número. Os dois estão calibrados: o `perf_ratio` (0,78) e o `economia_por_kwh`
 
     Antes de exibir um zero, pergunte se ele é medição ou ausência (armadilha
     16). Antes de **recusar** um zero, pergunte a mesma coisa.
+
+    ⚠️ **E a conferência que conta o que a trava recusaria ficou para trás até 18/12:** a `conferir_travas` ainda
+    lia o 0 km como falta, e dizia 51 fichas incompletas quando eram 14. Quem conta o que uma trava recusaria tem
+    de usar a mesma regra da trava.
 
 25. **Trocar um índice único por um PARCIAL quebra todo `ON CONFLICT` que o
     inferia** — e eu fiz isso comigo mesmo no mesmo dia. A migração da régua de
@@ -5153,6 +5189,13 @@ Conferido no banco em **22/09/2026**.
       Pastor Reginaldo, Birigui 20. O 4985, de Birigui, estava com 1 km e foi para 20. O 4631
       ganhou a cidade (já tinha 20 km). Outras 9 sem cidade seguem com 0 km, e o endereço delas
       não diz a cidade (8 manutenções e a Zuleica, 4618).
+      ⚠️ **A conferência das 7h30 ainda contava o 0 km como falta** (achado em 18/12, armadilha 24): o ponto *"fichas
+      financeiras incompletas"* (`conferir_travas`) testava `coalesce(distancia_km, 0) <= 0`, e a trava do financeiro aceita o
+      zero desde 22/09. Dizia 51, e 38 delas eram de Araçatuba com 0 km. Desde a noite de 18/12 segue a trava: falta só o km em
+      branco ou negativo (`migrations/2026-12-18_conferencia_km_zero_vale.sql`). São 14: 13 obras de outras cidades sem km
+      (4008, 4336 e 4657 de Sabino; 4373 e 4582 de Bilac; 4151 e 4571 de Birigui; 4263, 4312, 4324, 4367, 4620 e 4641, uma em
+      cada cidade) e a ficha sem contrato do Bassetto, sem o valor. Nas cidades com mais de uma obra o km não bate (Sabino tem
+      80, 123, 124 e 125; Bilac, de 20 a 30): é a equipe que diz o certo.
 - [x] ~~3 cards incompletos: 4420, 4483 e 4563, os três sem o vendedor e, por isso, sem o km.~~ **Completos em 17/12**
       (Vitor: *"os 3 cardes geralda joao paulo e ata são de araçatuba"* e *"vendedor da geralda é o Emerson do joao paulo
       e da ata é o Vitor"*; `migrations/2026-12-17_tres_cards_vendedor_km.sql`, simulado antes). Os três ficaram com o
@@ -5793,6 +5836,13 @@ Conferido no banco em **22/09/2026**.
         conferência das 7h30.
 
       **Em 17/12 são 5, todas ativas:** Humberto Keller (4970), Vivian (5067), José Vicente (4875), Guilherme (5056) e Wilson Neves (5034, ativado em 17/12). Na simulação do vinculador de 17/12, nenhuma está no SolarView com o contrato no nome, então nenhuma liga sozinha: é cadastrar lá. As duas de Birigui (4631 e 4985) e o barracão da Igreja seguem sem nenhum dia de geração em dezembro, com o SolarView dizendo "operando".
+
+      **Em 18/12 à noite as cinco e a CELIA (5049) foram ligadas**, depois que o Vitor subiu as usinas no SolarView
+      (`migrations/2026-12-18_usinas_novas_solarview.sql`, simulado antes): 4875, 4970, 5034, 5049, 5056 e 5067. Lidas em
+      seguida: nenhuma gera antes da instalação, a geração começa de 09/12 a 18/12, e o melhor dia fica entre 3,3 e 5,4
+      kWh/kWp (a 5056, em Bilac, faz o mesmo que as vizinhas nos dias nublados). Na 5034 o SolarView traz outro nome de
+      titular, com o contrato no nome. O status de cada uma chega na leitura das 9h15. Na conferência das 7h30, nenhuma
+      obra ativa fica sem usina. Falta: as duas de Birigui e o barracão da Igreja, que seguem sem a geração no SolarView.
 - [x] ~~**O termo de aceite pedido na ativação nunca é cobrado.**~~ **No ar desde
       02/12** (item 7): o `foto-obra` v18 pede o OK junto do relatório, e a janela só
       abre com relatório. O que estava escrito:
@@ -6182,6 +6232,8 @@ Conferido no banco em **22/09/2026**.
       meses de usina ligada, como os de 03/12 e 06/12, e a nossa revisão de 6 meses (`d180_manutencao`) sai na mesma
       semana. Falta o Vitor desligar lá (decisão 7 da proposta das mensagens curtas, abaixo).
       **Conferido em 17/12:** nenhuma desde 14/12 (2 mensagens em cada dia: 03/12, 06/12, 13/12 e 14/12). Falta o Vitor dizer se desligou no SolarView.
+      **Vitor, 18/12: tirou a automação do SolarView.** Se outra mensagem dessas aparecer no privado depois de 18/12, a
+      origem é outra.
 - [x] **O vigia dos crons: conferir a primeira semana** (03/12, armadilha 55).
       `select job, resultado, count(*) from cron_chamada group by 1, 2` não pode ter
       `desistiu` nem `sem_registro` sem explicação. Até 10h55 de 03/12 eram 8 chamadas
@@ -6230,7 +6282,8 @@ Conferido no banco em **22/09/2026**.
       - confirmar que as contas e o pixel estão no nome da Polaris;
       - medir por canal, em janelas de 90 dias.
 
-      Falta o ok do Vitor para deixar Meta ou Google obrigatório no card. A Meta tem servidor
+      **Desde as 19h42 de 18/12 o card pergunta o anúncio** (§4, "O anúncio do tráfego pago"): 16 vendas do Meta e 9 do
+      Google foram gravadas pela planilha, e 7 ficaram sem. A Meta tem servidor
       MCP oficial, que lê e altera as campanhas; o do Google só lê. A ideia de baixar a comissão
       do tráfego de 5% para 3% (uns R$ 1.160 por mês) ficou para depois. Antes, a origem tem de
       ser marcada na entrada do lead, porque com comissão menor o vendedor ganha mais marcando
@@ -6437,17 +6490,27 @@ Conferido no banco em **22/09/2026**.
         `equipe.telefones_extra` da Lívia, como o segundo número do Jefferson (§4, "Quem recebe o quê"). Antes, o Vitor
         diz se só ela usa o 0335, porque quem estiver com ele passa a aprovar mensagem para cliente.
 
-      Falta:
-      - o 0335 no cadastro da Lívia, com o OK do Vitor;
-      - dizer no texto fixo da `isabela-grupo` que código interno (`obra_id`, `usina_id`) não vai na resposta, e que
-        obra sem contrato vai só pelo nome. Publicar e passar na prova;
-      - o que a revisão pôs para construir:
-        - uma ferramenta que liste os itens da conferência das 7h30: o Vitor pediu os 3 cards incompletos em 17/12 e
-          as obras sem usina em 18/12, e ela só via o total;
-        - a lei do ECR no glossário. A Ana perguntou em 14/12, e os fatos conferidos em 17/12 estão no item do aviso
-          da conta de 2027;
-        - mostrar a queda de comunicação junto da saúde da usina: *"107% do esperado"* e *"sem comunicação desde
-          25/11"* pareceram contraditórios.
+      **Feito na noite de 18/12** (Vitor: *"Já tem as aprovações das suas recomendações"*):
+      - o 0335 no cadastro da Lívia (§4, "Quem recebe o quê");
+      - a `isabela-grupo` v11: o texto fixo diz que código interno não vai na resposta e que obra sem contrato vai só pelo
+        nome (regra 14);
+      - a ferramenta `conferencia` (`isabela_t_conferencia`, `migrations/2026-12-18_isabela_conferencia_saude_ecr.sql`): os
+        pontos das 7h30 e, em listas, o que forma cada um (até 60 por lista), com o total de cada lista, o zero também
+        (`..._isabela_conferencia_totais.sql`);
+      - a usina (`isabela_t_usina`) diz quantos dos últimos 30 dias ficaram sem leitura, e a saúde traz `leia_assim`: o "101%"
+        conta só os dias de sol com leitura;
+      - o ECR e o Fio B de 2027 no glossário (18 termos, para revisar em 31/03/2027);
+      - na prova, três perguntas novas (as obras sem usina, os cards e as fichas incompletos e o ECR) e a regra contra
+        código interno nas perguntas 1 e 24: 28 ligadas.
+
+      A rodada 7, com a v11, passou em 27 de 28 (US$ 0,43). A pergunta 1 (*"alguma usina com geração baixa?"*) voltou ao
+      modelo de base, a US$ 0,004 (era US$ 0,14). A falha era da pergunta 31: as seis obras sem usina foram ligadas no meio da
+      rodada, a lista ficou vazia, e a ferramenta não dizia o zero. Com o total, ela passou. A regra de "não pode dizer" das
+      perguntas 30 e 31 reprovava *"não encontrei nenhuma"* e *"não conseguia"*: hoje pega só *"não tenho como"*, *"não
+      consigo"* e *"não consegui"* (`\mnao (tenho como|consigo|consegui)\M`).
+      ⚠️ A pergunta 24 (a Tays) ainda subiu para o modelo forte uma vez, com o 607 barrado, e na simulação logo depois o
+      modelo de base respondeu sem o código. Se repetir na prova de 25/12 (que não roda: é feriado) ou na seguinte, o
+      conserto é tirar da resposta o pedaço de código (`#` e 8 letras de 0 a f) antes de conferir os números.
 - [x] ~~**Aba Hoje: publicar a frase nova das usinas**~~ (11/12, armadilha 63). **No ar desde 08h57 de 12/12
       (#95)**, num sábado, a pedido do Vitor (*"pode publicar ... ainda hoje e agora"*). A regra das 18h existe
       para não deixar velha a aba de quem está trabalhando, e o painel, que tem a trava de aba velha, não mudou. A
@@ -6768,12 +6831,25 @@ Conferido no banco em **22/09/2026**.
       - os primeiros avisos de cliente esperando no formato novo saíram às 09h15 (dois), 10h00 e 11h00, de 6 a 7 linhas,
         com menção. Um deles é de quem escreve no privado da Isabela desde 10/12 sem resposta.
 
-      Ficaram para depois:
-      - o aviso do Wi-Fi tem 8 linhas, e a última, o que fazer, se repete em todos;
-      - os avisos do resumo do mês (*"Resumo do mês enviado"*, com o nome cortado) e da autoleitura (*"(hoje e o dia)"*,
-        sem o acento) também podem ficar mais curtos, mas saem poucas vezes por mês;
-      - em 3 casos (4791, 5160 e 5044) o aviso de cliente esperando saiu quando a equipe já tinha respondido. Vale ver
-        quanto tempo a escada leva para notar a resposta.
+      **Na noite de 18/12, mais três:**
+      - o aviso do Wi-Fi (`wifi_texto_equipe`, `migrations/2026-12-18_wifi_aviso_mais_curto.sql`): a senha e a regra da marca
+        numa linha, e no fim *"👉 Converse com o cliente e marque no card (📶 Rede Wi-Fi do local) quando conferir a rede e a
+        senha."* A linha longa de antes se repetia em todo aviso. Simulado nas 10 obras com Wi-Fi: 5 linhas, uns 90
+        caracteres a menos, os outros tipos iguais e nada muda na máscara (armadilha 67);
+      - o resumo do mês (`resumo-mensal` v6): o nome com o contrato (*"Maria Teresinha #4950"*) e a lista inteira (cortava em
+        15 e virava *"N clientes"*);
+      - a autoleitura (`autoleitura-aviso` v7): *"📷 Autoleitura: 1 lembrete enviado ao cliente (a leitura é hoje)"* ou
+        *"(véspera da leitura)"*, com acento e sem a assinatura. A véspera não diz "amanhã": a leitura de segunda tem o
+        lembrete na sexta.
+
+      As duas funções foram conferidas contra o repositório, levam 403 com token errado e rodaram no modo simular.
+
+      ⚠️ **Os "3 casos" de aviso depois da resposta não se sustentam** (conferido na noite de 18/12): dos 37 avisos de cliente
+      esperando de 10/12 a 18/12, em nenhum a equipe tinha respondido antes. As mensagens "da equipe" no meio eram
+      automáticas (o aviso da noite, o resumo, a mensagem de etapa). A 4791 era uma pergunta de 04/12 sem resposta, que o
+      modelo novo passou a ver em 11/12. Na 5160, em 14/12, a cliente escreveu às 09h29, depois das automáticas. A 5044 não
+      teve aviso. Achado no caminho: em 90 dias, 2 mensagens da equipe chegaram sem o telefone, só com o LID (armadilha 54), e
+      foram gravadas como de cliente. É raro, e fica anotado.
 - [ ] **Avaliação no Google: ver as primeiras respostas ao pedido curto** (no ar em 16/12; §4, "NPS e avaliação no
       Google"). Quando um cliente escrever no grupo que avaliou (ou qual brinde quer):
       - se a equipe respondeu e registrou na ficha a avaliação (`nps.avaliou_google_em`) e o brinde (`nps.brinde`);
@@ -7058,9 +7134,25 @@ Conferido no banco em **22/09/2026**.
       da calculadora). O manual da equipe ganhou a resposta pronta *"A economia vai ser a da proposta?"*: não prometer o
       número da proposta e refazer a conta com a primeira conta de luz depois de a usina ligar.
 
+      **O envio foi montado na noite de 18/12, só em simulação** (`migrations/2026-12-18_aviso_conta_2027_envio.sql`, edge
+      function `aviso-conta-2027` v1):
+      - `aviso_2027_modelo` guarda os 4 textos aprovados, com `{ola}` (*"Olá, \*Maria\*!"* ou, sem nome, *"Olá!"*). Conferidos
+        letra por letra contra o que foi ao grupo do pós-venda em 17/12;
+      - `aviso2027_lista()` monta a lista: 114 grupos, 57 em 04/01 e 57 em 06/01, ninguém com régua no mesmo dia, 4 empresas
+        sem nome, a Tays e o Renato com o nome. Ficam de fora 6 grupos (a Fatima, o Bruno, o Júnior e os 2 que saíram das
+        mensagens). O grupo sai inteiro se uma obra dele saiu das mensagens ou é do Júnior;
+      - **três travas**: `config.aviso2027_liberado` nasce em 0; a lista de envio (`aviso_2027`) nasce vazia, e
+        `aviso2027_preparar(false)` recusa com a chave em 0 (*"O aviso de 2027 está travado: só o Vitor libera"*); e a edge
+        function só manda em 04/01 e 06/01/2027, das 9h às 10h59;
+      - o envio passa pela reserva do `notificar-grupo` (`envio_grupo_reservar`): não repete texto em 24 h, não manda para
+        grupo de obra cancelada, e a conferência de entrega vê cada envio. No fim de cada rodada vai um aviso ao grupo do
+        pós-venda (tipo `regua_disparo`) com o que saiu, o que falhou e quanto falta;
+      - testada no Node com o banco e a Z-API de mentira: 16 de 16. No ar, a simulação lista os 114, e o envio de verdade
+        responde *"travado"*. Nada foi mandado, e o agendamento não existe.
+
       **Falta:**
-      - montar o envio (uma tabela com o texto de cada grupo e uma função que só simula até o "pode disparar");
-      - a simulação de 30/12, com a lista e os textos, e o "pode disparar" do Vitor;
+      - a simulação de 30/12, com a lista e os textos, e o "pode disparar" do Vitor. Com ele: a chave em 1,
+        `aviso2027_preparar(false)` e o agendamento de 5 em 5 minutos, das 9h30 às 10h25 de 04/01 e 06/01;
       - na manhã de 04/01, conferir se saiu liminar contra o ECR.
 
       O site serviu a página igual à `main` às 14h14, com a sintaxe validada no arquivo publicado. O teste do Chromium contra
