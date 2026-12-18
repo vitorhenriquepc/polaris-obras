@@ -6869,10 +6869,11 @@ Conferido no banco em **22/09/2026**.
       Achados do levantamento:
       - o SolarView disse «não injetando» na Maria #4916 em 14, 15 e 17/12 e na manhã de 18/12, com geração zero, e
         nenhuma regra avisa (só «datalogger offline» e «operando» têm regra);
-      - 8 usinas caíram juntas em 25/11 (temporal), e 6 voltaram juntas na leitura das 8h45 de 13/12: causa comum, não o
-        roteador de cada cliente;
-      - dos 6 pontos da conferência de 18/12, nenhum é da pós-venda, e 4 se repetem todo dia por motivo conhecido (o
-        extrato parado desde 06/10 e o que o Vitor mandou desconsiderar).
+      - 8 usinas caíram juntas em 25/11 (temporal), e 5 delas voltaram juntas na leitura das 8h45 de 13/12 (com a Solange,
+        sem internet desde outubro): causa comum, não o roteador de cada cliente;
+      - dos 6 pontos da conferência de 18/12, nenhum é para a pós-venda resolver: 1 pede alguém (14 fichas: 13 sem km e 1
+        sem o valor) e 5 se repetem todo dia por motivo conhecido (o extrato parado desde 06/10, o que o Vitor mandou
+        desconsiderar e a fazenda do Júnior sem API).
 - [ ] **Aviso aos clientes sobre a conta de 2027 (Fio B de 75% e ECR): esperando o Vitor aprovar os textos** (17/12). O Vitor trouxe um
       plano de disparo, com uma página para o cliente e um manual interno (artifacts privados), e pediu análise antes de
       mandar. Nada foi mandado. O que se confirmou na web:
