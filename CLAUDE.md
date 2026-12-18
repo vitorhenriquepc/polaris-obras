@@ -1093,11 +1093,15 @@ A análise do financeiro de 18/12 (https://claude.ai/artifact/6h1za2hDgzXbyg2sgy
 decisão. O Vitor aprovou os nove que listei: *"Pode sim"*. Vieram junto os erros de leitura que a tela mostrava como "nada
 lançado", o mês trocado com dois cliques, o km em branco e os centavos. A regra do resultado não mudou (abaixo, "Ficou
 para o Vitor"). O banco está em `migrations/2026-12-18_financeiro_desfazer_recebimento_fila.sql`. O `desfazer_lancamento` e a
-assinatura nova do `receber_do_extrato` foram ao ar às 13h42 de 18/12; a fila e a tela vão ao ar depois das 18h de 18/12.
+assinatura nova do `receber_do_extrato` foram ao ar às 13h42 de 18/12.
 Depois, o Vitor pediu também a data da parcela recebida à mão (*"Pode corrigir a data da parcela recebida à mão também"*):
-o banco foi ao ar às 14h43 de 18/12 (`migrations/2026-12-18_parcela_recebida_a_mao_data.sql`), e a tela vai junto com o resto.
+o banco foi ao ar às 14h43 de 18/12 (`migrations/2026-12-18_parcela_recebida_a_mao_data.sql`).
+A tela foi ao ar às 15h01 de 18/12 (#118), e a fila às 15h02, antes das 18h, a pedido do Vitor (*"Pode publicar agora"*). O
+site serviu o `financeiro.html` igual à `main`, byte a byte, às 15h01, com a sintaxe validada no arquivo publicado e os testes
+do Chromium repetidos contra ele (49, 40 e 44, sem falha). No ar, a `get_fila_financeiro` tem o md5 da testada.
 ⚠️ O financeiro não tem a trava de aba velha do painel (armadilha 31): a aba aberta antes segue com a tela de antes até o F5.
-Nela, o recebimento e o "Desfazer" funcionam, porque a correção desses dois mora no banco.
+Nela, o recebimento e o "Desfazer" funcionam, porque a correção desses dois mora no banco. A fila mostra a palavra "banco" no
+lugar de *"O banco já pagou o kit"* nas 11 obras dessa situação.
 
 **A ficha:**
 - **O custo fixo é o do mês da obra.** O resultado descontava a parte do custo fixo do mês aberto na tela, e não a do mês
@@ -1184,8 +1188,9 @@ Nela, o recebimento e o "Desfazer" funcionam, porque a correção desses dois mo
   sem acento e pelo *"#contrato"*.
 - **"Falta o custo do kit" era falso em 12 das 42 obras** (`get_fila_financeiro`). O "não teve" e a trilha sem o campo do
   kit contam como completos. O kit pago no banco com a ficha em branco aparece como *"O banco já pagou R$ X de kit: falta
-  trazer para a ficha"* (situação `banco`): a lista Obra a obra lê só a ficha. Na prévia de 18/12, só lendo o banco: 11 obras passam para `banco`, a 4067 fica
-  completa e 30 seguem com o kit faltando.
+  trazer para a ficha"* (situação `banco`): a lista Obra a obra lê só a ficha. No ar às 15h02 de 18/12, das 38 obras com o
+  kit faltando, 11 passaram para `banco` e 27 seguem com o kit faltando. A 4067 já tinha saído da fila às 14h16, com R$ 1,00
+  escrito no kit (§10).
 - **A leitura que falha diz o erro.** O timeout do resumo dizia *"Sem permissão financeira"*. O das obras, do fluxo e do
   resumo dizia *"Nenhuma obra lançada"*, *"Sem movimento previsto"* e *"Nada lançado"*. Hoje cada aba diz *"Não consegui
   ler ... (o erro)"*, com "Tentar de novo".
@@ -1220,6 +1225,26 @@ Nela, o recebimento e o "Desfazer" funcionam, porque a correção desses dois mo
 
 **Ficou para depois:** no celular, as tabelas do Fluxo, do Desempenho, da Calculadora e dos Parâmetros passam da largura da
 tela (até 525 px numa tela de 390).
+
+### A busca do Obra a obra acha também a obra já lançada
+Pedido do Vitor às 15h04 de 18/12 (*"Quando eu coloco o RINALDO DE CASTRO para lançar novamente no sistema não consigo filtra
+ele novamente e editar os valores preenchidos"*). A busca da aba Obra a obra só procurava na lista "Ainda não lançadas". O
+RINALDO (4519) foi salvo com o kit em 17/12, às 17h01, e saiu dessa lista. Depois disso ele só aparecia no Obra a obra de
+novembro/2026, e a tela abre no mês de hoje. O mês da obra é o da `get_dre_obras`: a conclusão, a instalação ou o fechamento
+(a conclusão dele é 06/11). A busca dizia *"Nada encontrado com esse filtro."* Nada se perdeu: a ficha estava completa no banco.
+Hoje:
+- a busca procura também em todas as obras. As que não estão na lista aparecem embaixo, em *"Já lançadas e fora desta
+  lista"*, com o contrato e onde ficam: *"no Obra a obra de novembro/2026"*, *"deste mês, logo abaixo"*, *"obra cancelada:
+  fora do Obra a obra"*, *"ainda sem ficha no financeiro"* ou *"sem data"*, e *"dispensada"* quando é o caso;
+- cada uma tem "Abrir ficha" ("Lançar", na obra sem ficha). A de outro mês tem também "Ver o mês", que leva o Obra a obra ao
+  mês dela e marca o cartão;
+- a lista das obras é lida na primeira busca (`obras` e `obra_financeiro`, só leitura), e de novo depois de cada gravação;
+- com a lista "Ainda não lançadas" vazia, a busca continua na tela (*"🔍 Buscar obra"*). Antes, o bloco inteiro sumia;
+- a leitura que falha diz o erro, com "Tentar de novo".
+
+Testado no Chromium com o supabase-js de verdade: 30 de 30. A tela de antes passa 6 e repete o *"Nada encontrado"* do RINALDO.
+Os testes do financeiro seguem passando (49, 40 e 44). Vai ao ar depois das 18h de 18/12. Até lá, para editar uma obra já
+lançada, é ir ao mês dela no Obra a obra.
 
 ### Pós-venda
 ⚠️ **Geração mora em `usina_geracao` (por usina), não em `geracao` (por obra).**
@@ -5072,6 +5097,11 @@ Conferido no banco em **22/09/2026**.
       **Até as 14h de 18/12:** três fichas foram salvas depois das 11h54 (4973, 4663 e 5042), nenhuma com parcela casada.
       O resultado delas foi refeito como devia: os lançamentos da obra apagados e gravados de novo, com a cópia na
       `auditoria_exclusao`. Nenhuma parcela foi apagada, e a 4067 segue a única ficha com "não teve".
+
+      **Às 14h16 de 18/12** alguém da equipe salvou a 4067 duas vezes: a ART passou de R$ 110,00 para R$ 108,39, e o kit, que
+      tinha o "não teve", ganhou R$ 1,00. A fila de antes das 15h02 seguia dizendo *"Falta o custo do kit"* com o "não teve"
+      (§4), e o R$ 1,00 tira a obra da fila. Com a fila nova, o kit pode voltar a "não teve" na ficha: o lucro passa de
+      R$ 730,61 para R$ 731,61, antes do rateio.
 - [ ] **Financeiro: a regra do resultado, com o Vitor e o contador** (a análise de 18/12,
       https://claude.ai/artifact/6h1za2hDgzXbyg2sgyLP3B). Os defeitos que não dependiam de decisão foram corrigidos em 18/12
       (§4, "O extrato e a ficha: os defeitos da análise de 18/12"). O que fica muda o resultado do mês:
@@ -5086,7 +5116,7 @@ Conferido no banco em **22/09/2026**.
 
       Dois passos são do Vitor: importar o extrato de 07/10 em diante e combinar com o contador a regra do resultado
       (competência no resultado, caixa no fluxo). Ficaram para depois, sem decisão, as tabelas largas no celular (§4).
-- [ ] **O extrato e a ficha novos: ver a primeira semana** (vai ao ar depois das 18h de 18/12). Conferir:
+- [ ] **O extrato e a ficha novos: ver a primeira semana** (no ar às 15h01 de 18/12, #118). Conferir:
       - o primeiro recebimento com a parcela escolhida (`dre_lancamentos` com *"parcela escolhida"* na descrição) e o
         primeiro com uma parcela nova criada;
       - o primeiro "Desfazer" de um recebimento;
