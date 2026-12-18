@@ -6860,6 +6860,19 @@ Conferido no banco em **22/09/2026**.
       Os 14 pedidos das 10h45 de 16/12 saíram ainda no texto longo. A conferência de quem avaliou continua sendo à mão:
       o Google não avisa o sistema.
 
+- [ ] **Central do pós-venda: protótipo esperando o OK do Vitor** (18/12, https://claude.ai/artifact/FwrE1qyuRogSKGxmC4Rggt,
+      privado). Ele junta:
+      - o dia por quem resolve;
+      - as usinas em 30 dias, com «dados N de 30» ao lado do %;
+      - a conferência das 7h30 item por item, com o dono, e o que é conhecido em silêncio.
+
+      Achados do levantamento:
+      - o SolarView disse «não injetando» na Maria #4916 em 14, 15 e 17/12 e na manhã de 18/12, com geração zero, e
+        nenhuma regra avisa (só «datalogger offline» e «operando» têm regra);
+      - 8 usinas caíram juntas em 25/11 (temporal), e 6 voltaram juntas na leitura das 8h45 de 13/12: causa comum, não o
+        roteador de cada cliente;
+      - dos 6 pontos da conferência de 18/12, nenhum é da pós-venda, e 4 se repetem todo dia por motivo conhecido (o
+        extrato parado desde 06/10 e o que o Vitor mandou desconsiderar).
 - [ ] **Aviso aos clientes sobre a conta de 2027 (Fio B de 75% e ECR): esperando o Vitor aprovar os textos** (17/12). O Vitor trouxe um
       plano de disparo, com uma página para o cliente e um manual interno (artifacts privados), e pediu análise antes de
       mandar. Nada foi mandado. O que se confirmou na web:
