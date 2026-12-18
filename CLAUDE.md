@@ -1015,6 +1015,75 @@ a margem. Por isso o "Puxar do extrato" só mexe sozinho no que está **vazio**,
 divergente pergunta antes, e obra fora da janela ganha aviso próprio. Some
 quando o extrato anterior a agosto for importado (pendência no §10).
 
+### A ficha: o zero digitado vale zero, e o Salvar não quebra
+Pedido do Vitor em 18/12, com a foto da ficha da 4067 (*"esse cliente a gente já lançou os custo certos porém mostra
+prejuízo na obra ... revise essa questão do financeiro"*; `migrations/2026-12-18_ficha_zero_e_parcelas.sql` e
+`..._ficha_4067_custos.sql`). O banco foi ao ar às 11h45 de 18/12; a tela vai às 18h.
+
+**O caso.** A 4067 é retirar e reinstalar: R$ 3.500, com R$ 2.500 de mão de obra, R$ 110 de ART e R$ 160 de custo
+operacional (Vitor). A ficha dizia *"Prejuízo de R$ 14.279,80 · 408%"*. A equipe tinha digitado R$ 0 no kit, no cabo, no
+material CA, no deslocamento e em mais sete itens, às 11h13 e às 11h14 (os registros de acesso mostram os dois
+salvamentos). A tela mostrava o 0 gravado como campo em branco, e a margem o lia como "ninguém preencheu": no lugar
+entrava o orçamento de uma venda inteira, R$ 15.009,80, que o "🧮 Calcular orçado de todas as obras do mês" tinha
+gravado às 10h55. Os R$ 160 eram a sugestão da tela (16 placas × R$ 10), contada na margem sem estar gravada.
+
+**Por que não bastava ler o 0.** As colunas de custo nascem com 0 (default), então o 0 do banco não diz se alguém
+digitou. Das 97 fichas ativas em 18/12, 33 nunca foram salvas pela tela, todas com 0 em tudo (o caso do Gilson, armadilha
+16). Outras 35 foram salvas antes de 16/09, quando a tela gravava de volta o 0 que mostrava. Nas 29 salvas desde 16/09,
+os 11 zeros eram todos da 4067.
+
+O que mudou:
+- **O "não teve" é gravado.** `obra_financeiro.sem_custo` guarda os itens em que alguém digitou 0. Na ficha eles
+  aparecem como 0, com *"✓ não teve esse custo nesta obra"*, e contam zero na margem. O 0 sem a marca continua em branco
+  e no orçamento, como antes. Item com valor sai da marca, por qualquer caminho (`tg_ficha_sem_custo`); item marcado que
+  uma aba aberta antes grava como nulo volta a 0.
+- **O aviso diz quais itens são orçamento**, com o valor de cada um, e tem o botão *"Nenhum desses N itens teve custo
+  nesta obra"*. Cada linha estimada tem *"não teve"* ao lado de *"usar o previsto"*.
+- **O cabo vem com o kit.** O orçado da estrutura e do cabo (`previsto_estrutura`) só entra pela estimativa quando o kit
+  também está sem valor: o kit comprado já traz a estrutura (a dica do campo diz "módulos, inversor e estrutura"), e o
+  cabo nunca é lançado à parte. Até 18/12, 28 fichas somavam R$ 29.987 de "estimativa" que já estava no kit.
+- **A sugestão do custo operacional** diz que ainda não está gravada, e não aparece por cima do 0 digitado.
+- **"Trazer o que o banco pagou"** pergunta antes de trocar um 0 digitado, e diz *"Nada mudou na ficha"* quando a pessoa
+  desiste (dizia *"0 campo(s) preenchido(s)"*).
+- **O Salvar é uma transação só** (`obra_financeiro_salvar`). A tela gravava a ficha, apagava todas as parcelas e gravava
+  de novo:
+  - a parcela casada com o extrato (`extrato_rateio.parcela_id`) não pode ser apagada, então o Salvar das 26 obras com
+    parcela conciliada (32 parcelas) dava erro em inglês depois de já ter gravado a ficha. A 4914 tentou 4 vezes às 10h54
+    de 18/12;
+  - nas outras, apagar e regravar perdia a data do recebimento e a observação de cada parcela.
+
+  Agora a parcela que já existe é atualizada, a nova é criada e a que saiu é apagada. A casada não sai nem muda de valor
+  ou de baixa (o banco recusa, com o motivo em português), e na tela fica travada: *"🔗 recebida pelo extrato em
+  30/09/2026"*. "Dividir em N vezes" mantém a casada e divide o que falta. Valor negativo, parcela sem valor e parcela sem
+  vencimento são recusados com o motivo.
+- **O orçado × real do Resumo** (`get_desvios`) só compara o item com valor lançado na ficha (o orçado da estrutura
+  entra junto com o kit) e devolve `orcado_fora` e `obras_sem_lancamento`, que a tela mostra embaixo. Antes, item em
+  branco contava como gasto zero contra o orçado inteiro, e a homologação e o pós-venda do orçado não tinham item na
+  ficha:
+  - dezembro dizia *"custaram 19,4% abaixo do orçado"*; com o que foi lançado, 2,9% acima;
+  - agosto ia de −18,6% para −3,4%;
+  - setembro, com a ficha do Gilson zerada, dizia −100% e agora não compara.
+
+  A obra cancelada saiu da conta.
+- **A 4067** ganhou o custo operacional de R$ 160 (Vitor) e a marca nos 10 itens com 0. O DRE dela tem a receita de
+  R$ 3.500, a mão de obra de R$ 2.500, a ART de R$ 110 e o custo operacional de R$ 160: lucro de R$ 730 (20,9%) antes do
+  rateio do mês. Está sem imposto e sem comissão, como a equipe deixou.
+
+**Testado:**
+- o banco num Postgres 16 local, com as tabelas e as travas de produção: 34 de 34;
+- no ar, as três funções têm o md5 das testadas;
+- o Salvar da 4067 e o da 4914 simulados em produção num bloco desfeito no fim: a ficha, o DRE e a parcela casada saíram
+  como deviam, e apagar a casada e salvar sem login são recusados;
+- a ficha no Chromium com o supabase-js de verdade: 40 de 40. A tela de antes passa 5 dos 40, e o primeiro teste nela
+  reproduz a foto do Vitor, com o prejuízo de R$ 14.279,80 mesmo com o banco já corrigido.
+
+**Ficaram como estavam:**
+- a 4367 e a 4659, salvas antes de 16/09 com 0 num item orçado: o 0 pode ser o default de antes, então continua no
+  orçamento até alguém marcar;
+- as fichas nunca salvas: a 4678, a 5034 e a 5044 têm orçado e nada lançado;
+- a lista de obras do financeiro (`get_dre_obras`), o DRE e os indicadores continuam lendo só a ficha, com o em branco
+  como zero.
+
 ### Pós-venda
 ⚠️ **Geração mora em `usina_geracao` (por usina), não em `geracao` (por obra).**
 A `geracao` existe para entrada manual e está **vazia**. Até 15/09 a tela lia
@@ -3143,6 +3212,8 @@ Pedidos novos do mesmo dia (Vitor):
 | `equipe_destino(equipe)` | para onde vai o aviso da equipe de campo: o grupo dela; sem grupo, o telefone com 55 (só equipe ativa); nulo se nenhum. Os três crons e o `notificar-grupo` (`{equipe_id}`) perguntam a ela. Só service_role (06/12) |
 | `get_kpis_financeiro(ini, fim)` | R$/Wp e execução × faturamento, **com a cobertura junto** — quantas obras sustentam cada número e o que falta para as outras |
 | `obra_custos_realizados(obra)` | o realizado da obra vindo do extrato, campo a campo; diz também se o extrato cobre o período da obra |
+| `obra_financeiro_salvar(obra, ficha, parcelas)` | o Salvar da ficha do financeiro numa transação só (18/12): grava os valores (o 0 digitado entra em `sem_custo`, o em branco vai nulo, o negativo é recusado), atualiza a parcela que já existe pelo id, cria a nova, apaga a que saiu e recusa apagar ou mudar o valor e a baixa da parcela casada com o extrato. Só financeiro |
+| `get_desvios(ini, fim)` | o orçado × real do Resumo do mês. Desde 18/12 só compara o item com valor lançado na ficha (o orçado da estrutura entra com o kit), devolve `orcado_fora` e `obras_sem_lancamento`, e não conta obra cancelada |
 | `dia_util_ate(data)` | o último dia útil em `data` ou antes — é o que antecipa o aviso de fim de semana para a sexta |
 | `usina_adicionar(json, simular)` | acrescenta uma usina a um cliente que já existe. **Só soma no total da obra se ela for cliente de plano** — em obra de venda a potência é o projeto vendido, e mexer ali muda o tamanho de uma venda que já aconteceu |
 | `get_brinde_google()` | **quem avaliou no Google e quem recebeu o brinde**, lido direto de `nps` — inclui obra de manutenção, que a Lista não vê. Devolve `entregue_no_cadastro` para separar retirada de verdade de marcação em lote |
@@ -4692,6 +4763,21 @@ número. Os dois estão calibrados: o `perf_ratio` (0,78) e o `economia_por_kwh`
     criar uma função numa página, procure o nome no arquivo inteiro:**
     `grep -oE "^\s*(async\s+)?function\s+\w+" painel.html | sort | uniq -d` tem de voltar vazio.
 
+72. **Quando a tela muda o que um valor gravado quer dizer, o valor gravado não muda junto.** Em 16/09 (armadilha 16) a
+    ficha do financeiro passou a mostrar o 0 gravado como campo em branco e a lê-lo como "ninguém preencheu", porque as
+    colunas de custo nascem com 0. Dali em diante, quem digitava 0 para dizer "a obra não teve esse custo" via o campo
+    voltar em branco e o orçamento entrar no lugar. A 4067 apareceu com prejuízo de R$ 14.279,80 em 18/12, com a equipe
+    tendo digitado os zeros duas vezes, e o banco não tinha como separar o 0 digitado do 0 de nascença (§4, "A ficha: o
+    zero digitado vale zero"). **Quando um número precisa dizer duas coisas (zero e "não sei"), grave a intenção à parte
+    (`sem_custo`), e não confie no default da coluna.**
+
+73. **"Apaga tudo e grava de novo" quebra quando outra tabela aponta para a linha.** O Salvar do financeiro apagava todas
+    as parcelas da obra e gravava de novo. Desde que a conciliação casa o recebimento com a parcela
+    (`extrato_rateio.parcela_id`, 15/09), a parcela casada não pode ser apagada, e o Salvar de 26 obras dava erro em inglês
+    depois de já ter gravado a ficha. Nas outras, a data do recebimento e a observação iam embora a cada salvamento, sem
+    erro nenhum. **Para gravar uma lista, atualize o que já existe pelo id, numa transação só, e diga em português o que
+    não pode mudar.**
+
 ---
 
 ## 10. Estado e pendências
@@ -4815,6 +4901,15 @@ Conferido no banco em **22/09/2026**.
       hora, é R$ 0,73). Com o Fio B subindo: 2027 (75%) compensado 0,699 e 30% = 0,779; 2028
       (90%) 0,667 e 0,756, com a tarifa de hoje. O lembrete de fevereiro (`tarifa-lembrete`,
       degrau do Fio B) cobra a troca. A conta não entra no repositório.
+- [ ] **A ficha do financeiro nova: publicar e ver a primeira semana** (18/12; §4, "A ficha: o zero digitado vale zero").
+      O banco está no ar desde as 11h45 de 18/12; a tela vai às 18h. Até lá, a ficha aberta mostra a 4067 com o
+      prejuízo de antes (a tela velha não lê a marca do "não teve"), e o Salvar das 26 obras com parcela conciliada
+      continua dando erro. Depois de publicar, conferir:
+      - que a 4067 abre com lucro de R$ 730,00 (20,9%);
+      - o primeiro Salvar de uma obra com parcela conciliada (a 4914 é uma) passando sem erro;
+      - a primeira ficha marcada com "não teve" pela equipe (`select count(*) from obra_financeiro where cardinality(sem_custo) > 0`).
+
+      A 4367 e a 4659 (fichas de antes de 16/09 com 0 num item orçado) continuam no orçamento até alguém marcar.
 - [ ] Completar distância em km e valor. De **71 obras**: **58 sem km**,
       **23 sem valor**, 22 sem os dois — **59 com pelo menos um furo**.
       Toda obra tem ficha financeira criada; o que falta é preencher.
@@ -5478,6 +5573,8 @@ Conferido no banco em **22/09/2026**.
         Polaris não instalou, então fica sem monitoramento: `obras.sem_monitoramento` preenchido às
         09h18 (`migrations/2026-12-10_respostas_do_vitor.sql`), e ela saiu do aviso das 10h40 e da
         conferência das 7h30.
+
+      **Em 17/12 são 5, todas ativas:** Humberto Keller (4970), Vivian (5067), José Vicente (4875), Guilherme (5056) e Wilson Neves (5034, ativado em 17/12). Na simulação do vinculador de 17/12, nenhuma está no SolarView com o contrato no nome, então nenhuma liga sozinha: é cadastrar lá. As duas de Birigui (4631 e 4985) e o barracão da Igreja seguem sem nenhum dia de geração em dezembro, com o SolarView dizendo "operando".
 - [x] ~~**O termo de aceite pedido na ativação nunca é cobrado.**~~ **No ar desde
       02/12** (item 7): o `foto-obra` v18 pede o OK junto do relatório, e a janela só
       abre com relatório. O que estava escrito:
@@ -5495,12 +5592,13 @@ Conferido no banco em **22/09/2026**.
       aceite; 7 clientes aceitaram assim). Sem lembrete depois. A janela do OK
       passa a abrir no envio do relatório, não na etapa 8. Texto proposto em
       17/10, **esperando o OK do Vitor** antes de publicar.
-- [ ] **Provar com tráfego real** o webhook v5 (nenhuma cópia gravada) e a v4
+- [x] **Provar com tráfego real** o webhook v5 (nenhuma cópia gravada) e a v4
       (mensagens da Tays e do Júnior entrando). **Até 16/10 12h:** 22
       mensagens reais desde a v4, 18 depois da v5, **nenhuma cópia gravada** e
       uma trava por mensagem; o grupo do Júnior gravou na obra certa (4674, três
       mensagens do Vitor às 7h50). Falta a Tays escrever — e uma cópia de verdade
       chegar e ser barrada: a trava não deixa rastro do que barrou.
+      **Conferido em 17/12:** desde 15/10 entraram 39 mensagens da Tays, a última em 07/12. Fechado.
 - [x] ~~**Grupo ligado a duas obras some para a Isabela.**~~ **Corrigido em
       15/10 às 18:49** (webhook v4 + `obra_do_grupo`, ver §4). Os da Tays (a
       obra dela + a da visita) e do Júnior (posto + eletroposto 4674) caíam no
@@ -5699,6 +5797,7 @@ Conferido no banco em **22/09/2026**.
       Leituras" da próxima conta. A leitura alterna entre o cliente e a CPFL, e o
       lembrete só sai para as do cliente. (Antes este item dizia que faltavam datas no
       meio. Não faltavam: as do meio eram da CPFL.)
+      **Em 17/12 só havia uma data lançada para a frente** (18/12, a do Marasca). Depois dela, nenhum lembrete sai até alguém lançar as datas das contas de dezembro.
 - [x] ~~**Alerta de espaço e login honesto** (armadilha 50): avisar quando o Storage
       passar de 80% do plano, e a tela de login dizer "sistema fora do ar" quando o erro
       não for de senha.~~ **Feito em 16/12:** o alerta na conferência das 7h30 (no ar às 16h33) e o login nas duas
@@ -5832,11 +5931,12 @@ Conferido no banco em **22/09/2026**.
       fica como está, com as quatro decisões em aberto, e nada foi construído. É o começo do
       comercial: a visita vira uma oportunidade antes da venda, com 8 fotos guiadas
       obrigatórias, e o card da obra nasce dela. Quem instala vê as fotos no link da obra.
-- [ ] **Conferir o `via_api` nas primeiras mensagens nossas** (02/12): a Z-API não
+- [x] **Conferir o `via_api` nas primeiras mensagens nossas** (02/12): a Z-API não
       documenta o `fromApi`. Se ele vier `true` também no que alguém digita no WhatsApp
       da Isabela, a resposta digitada deixaria de fechar a espera. Na noite de 02/12 para
       03/12, as 12 mensagens que saíram pela API vieram com `true`, inclusive as duas do
       SolarZ. Falta ver uma digitada à mão vir com `false`.
+      **Conferido em 17/12:** as 3 mensagens digitadas à mão no WhatsApp da Isabela desde 03/12 (07/12, `metodo = 'equipe'`) vieram com `via_api = false`, e as 373 que saíram pela API, com `true`. Fechado.
 - [x] **A primeira sugestão de resposta de verdade** (03/12, 10h15, ao Emerson, vendedor da
       Rosilei 4373). *"...Pelo nosso monitoramento, o sistema de Bilac está gerando
       normalmente... Sobre o que foi falado na instalação a respeito das manutenções
@@ -5863,13 +5963,15 @@ Conferido no banco em **22/09/2026**.
       (4429), as mesmas duas mensagens (cerca de 735 e 345 caracteres), no privado e pela API. São clientes com 6
       meses de usina ligada, como os de 03/12 e 06/12, e a nossa revisão de 6 meses (`d180_manutencao`) sai na mesma
       semana. Falta o Vitor desligar lá (decisão 7 da proposta das mensagens curtas, abaixo).
-- [ ] **O vigia dos crons: conferir a primeira semana** (03/12, armadilha 55).
+      **Conferido em 17/12:** nenhuma desde 14/12 (2 mensagens em cada dia: 03/12, 06/12, 13/12 e 14/12). Falta o Vitor dizer se desligou no SolarView.
+- [x] **O vigia dos crons: conferir a primeira semana** (03/12, armadilha 55).
       `select job, resultado, count(*) from cron_chamada group by 1, 2` não pode ter
       `desistiu` nem `sem_registro` sem explicação. Até 10h55 de 03/12 eram 8 chamadas
       reais, todas `http_200`. **Conferido em 09/12:** nenhum `desistiu` nem `sem_registro` de
       verdade (só os do cron de teste de 03/12). Três `refeita`: a radiação de 06/12 e 07/12 e
       a régua de 08/12. A da régua **tinha chegado**, e a régua rodou duas vezes (12 mensagens
       em vez de 6, nenhuma repetida; armadilha 55).
+      **Conferido em 17/12:** desde os 160 s (10/12), 312 chamadas, todas com resposta 200, e nenhuma refeita. Fechado.
 - [x] **Aplicar `migrations/2026-12-09_cron_tempo_limite_160s.sql`** (armadilha 55). **Aplicada em
       10/12 às 17h51** (Vitor: *"pode aumentar de 30 para 160 segundos"*): 19 crons vigiados esperam
       160 s, e os outros 9 já esperavam de 180 a 600 s. Antes disso, em 09/12, a régua rodou duas
@@ -5897,6 +5999,7 @@ Conferido no banco em **22/09/2026**.
       público: têm taxa de ganho e faturamento. As planilhas exportadas do Ploomes têm dado
       de cliente e ficam no computador do Vitor. Com o mapa, o próximo passo é a proposta do
       módulo comercial, junto com a visita técnica que está em espera.
+      **Saiu:** o mapa do Ploomes em 05/12 (https://claude.ai/artifact/FC1uStyvDqsp7SueNGCiy5) e o plano do comercial, versão 2, em 07/12 (https://claude.ai/artifact/6U7SAsf749pjmWGNn9sf8x), com 13 decisões e uma recomendação em cada. Até 17/12 não há registro de nenhuma decidida.
 - [ ] **Tráfego pago e comissão** (reunião do Vitor com o financeiro, 04/12). O custo hoje é
       R$ 2.000 de gestão e R$ 4.000 de anúncio (R$ 2.000 no Meta e R$ 2.000 no Google). Pelo
       sistema, de março a novembro o tráfego trouxe 32 das 112 vendas e R$ 521.730 dos
@@ -6319,7 +6422,7 @@ Conferido no banco em **22/09/2026**.
       ⚠️ «Responda 1 ou 2» não pode sair nos 10 dias depois da pesquisa de satisfação: ali o `nps-resposta` lê um
       número sozinho como nota.
 
-- [ ] **Trabalho de 16/12** (lista mandada ao Vitor na noite de 15/12; ele: *"se tiver alguma recomendação sua já
+- [x] **Trabalho de 16/12** (lista mandada ao Vitor na noite de 15/12; ele: *"se tiver alguma recomendação sua já
       pode realizar sem eu precisar aprovação"*). Na ordem, as telas só depois das 18h:
       1. às 10h50, a conferência da manhã: a cobrança das fotos das 8h, a lista das 8h, a véspera da 4950 às 9h, a
          geração baixa das 10h20 e o aviso das 10h40 (está marcada com `send_later`);
@@ -6347,6 +6450,7 @@ Conferido no banco em **22/09/2026**.
 
       Tudo da lista foi ao ar em 16/12. Na mesma noite, fora da lista, a enquete do brinde e do Google (§4, "O brinde e o
       Google por enquete").
+      Fechado em 17/12: tudo da lista foi ao ar.
 - [x] ~~**Ler o voto da enquete nos grupos de cliente**~~ **Feito na noite de 16/12**, junto com a enquete do brinde e do
       Google (Vitor: *"Todas as ações estão aprovadas"*): o webhook v22 lê o voto e a cópia, e o voto fica fora da escada
       (§4, "O brinde e o Google por enquete"). Uma enquete na régua (a revisão de 6 meses, no lugar do *AGENDAR* ou
@@ -6368,6 +6472,7 @@ Conferido no banco em **22/09/2026**.
       é curta"). Até as 11h de 17/12 nenhuma obra tinha mudado de etapa desde a publicação, e nada tinha saído pelo painel
       (`envios_grupo` vazio): a primeira ainda não aconteceu, e nenhuma aba velha mandou o texto de antes. Conferir a
       cópia (`Sistema/Polaris`) da próxima: a notícia na primeira linha, com o primeiro nome.
+      **A primeira de verdade foi a da ativação do Wilson Neves (5034), às 16h06 de 17/12** (o texto da etapa 8), e a cópia voltou do grupo 6 s depois. As remarcações da 5172 e da 3605 (17h31 e 17h49) saíram no texto curto. As das etapas 0 a 5 (`msg_curta`) ainda não saíram.
 - [ ] **O «lido» da Z-API: analisar e desligar em 30/12** (ligado às 16h27 de 16/12; §4, "O aviso de «lido» da Z-API").
       A gravação para sozinha às 16h27 de 30/12, mas o webhook de status continua apontado para a `zapi-status` até
       alguém chamar `{acao: 'desligar'}`. Em grupo vem «lido», um por pessoa, com o LID de quem leu (16/12). Na análise:
@@ -6503,11 +6608,11 @@ Conferido no banco em **22/09/2026**.
       **O visual novo da página está no ar desde as 13h50 de 17/12** (#115). Pedido do Vitor: *"preciso de algo mais premium
       com excelencia para os cliente coloque algumas animações fonte melhores"*. O que mudou:
       - as fontes: títulos em Instrument Serif, com itálico nas palavras de destaque, e texto e números em Instrument Sans,
-        as duas do Google Fonts;
+        as duas do Google Fonts (trocadas às 14h14, abaixo);
       - as cores: as do logo (azul-marinho, verde e amarelo), com fundo claro nas seções;
       - as animações: o sol nascendo atrás de painéis na abertura, o banco de energia alternando dia e noite, os números
         contando, a linha do tempo enchendo, o gráfico do dia desenhando e as perguntas abrindo. Um botão "Calcular a minha
-        conta" acompanha a leitura. Com movimento reduzido no celular, tudo aparece parado;
+        conta" acompanha a leitura. Com movimento reduzido no celular, tudo aparecia parado até as 14h14 (abaixo);
       - o gráfico é uma ilustração e diz isso na própria figura. As três cores passaram no validador de daltonismo e
         contraste do guia de gráficos;
       - o conteúdo é o mesmo, com uma comparação nova, tirada da mesma conta da calculadora: o kWh que volta da rede em
@@ -6519,6 +6624,183 @@ Conferido no banco em **22/09/2026**.
       não há rolagem lateral. Ao Vitor foram um vídeo de 1 minuto rolando a página no celular e as fotos. ⚠️ Duas classes de
       estilo com o mesmo nome já tinham estragado a calculadora (`.ok` e `.dica`): antes de criar uma classe, procure o nome
       no arquivo.
+
+      **Fontes novas e animações no celular desde as 14h14 de 17/12** (#116). O Vitor não gostou da fonte (*"eu acho bonita
+      aquela da netflix ou algo semelhante"*) e escolheu, entre 5 opções aplicadas na própria página, a 3: títulos em Bebas
+      Neue (letras altas e estreitas, em maiúsculas, estilo pôster) e texto e números em Montserrat. A fonte da Netflix é
+      própria e não é livre; as cinco opções eram parecidas e gratuitas, do Google Fonts. O conteúdo e a calculadora não
+      mudaram.
+
+      ⚠️ **No celular dele, as animações não apareceram.** A causa mais provável é o ajuste de reduzir movimento do celular
+      (no iPhone, Reduzir Movimento; no Android, Remover animações): com ele ligado, a página desligava todas as animações.
+      Agora ela continua animando sem deslocar nada: os blocos aparecem, os números contam, o gráfico se desenha e o banco
+      passa do dia para a noite. O sol não sobe e as palavras não deslizam. **Confirmado às 14h20:** no iPhone do Vitor as
+      animações apareceram. Como a mudança só vale para celular com o movimento reduzido, o iPhone dele está com esse ajuste
+      ligado, e é a versão mais suave que ele vê. Com o ajuste desligado, aparece a versão completa, com o sol subindo.
+
+      No grupo do pós-venda, para o Vitor encaminhar à equipe comercial testar, cada envio com um aviso de teste na frente:
+      - às 14h19, o link da página;
+      - às 14h21, a versão curta da mensagem completa, sem o nome (*"Olá! Um aviso antes de a mudança chegar na sua
+        conta."*). Ao cliente, ela vai com o nome.
+
+      As duas cópias voltaram do grupo iguais ao texto.
+
+      **Às 14h22 a calculadora foi para o fim da mensagem** (Vitor: *"essa parte da mensagem da calculadora deveria estar
+      mais pro final falando para o cliente click para ver"*). Ficou logo antes do *"Qualquer dúvida"*, como convite, com o
+      link na linha de baixo: *"👉 Clique no link e veja quanto muda na sua conta. É só ter a última conta de luz em mãos:"*.
+      O resto do texto não mudou. A versão nova foi ao grupo do pós-venda às 14h22, com o aviso de teste na frente, e voltou
+      igual ao texto. Às 14h25 foi também com o nome (*"Olá, Vitor!"*), como o cliente recebe, e voltou igual.
+
+      **O texto e a página foram aprovados por volta das 14h26 de 17/12** (Vitor: *"Deixe o nome grifado e pode aprovar o texto e o site
+      para disparar a mensagem depois"*). O nome vai em negrito; a empresa sem "chamar de" lê só *"Olá!"*. É este, com `{ola}`
+      = `Olá, *Maria*!` ou `Olá!` (a regra está em `texto(nome)`, no rascunho da sessão, fora do repositório):
+
+      ```text
+      ⚡ *Sua conta de luz muda a partir de janeiro*
+
+      {ola} Um aviso antes de a mudança chegar na sua conta.
+
+      Desde 1º de janeiro, valem duas mudanças da lei:
+      1️⃣ o *Fio B*, a taxa de uso da rede, passou de 60% para *75%*;
+      2️⃣ entrou um encargo novo, o *ECR*, que diminui o crédito da energia que volta da rede.
+
+      📅 A conta lida em janeiro já vem mais alta, e a de fevereiro, com o mês inteiro na regra nova.
+
+      ⚠️ Não é decisão da CPFL nem da Polaris. Vale para quem tem energia solar instalada de 2023 para cá.
+
+      ✅ O que mais ajuda, sem custo: *usar a energia no horário do sol*. Ela vale quase o dobro da que vai para a rede.
+
+      👉 *Clique no link e veja quanto muda na sua conta.* É só ter a última conta de luz em mãos:
+      https://obras.polarisenergiasolar.com/conta-2027.html
+
+      Qualquer dúvida, é só responder aqui.
+
+      *Equipe Polaris Energia Solar* ☀️
+      ```
+
+      **As recomendações do disparo foram aprovadas por volta das 14h30 de 17/12** (Vitor: *"pode seguir com as recomendações"*):
+      - **fora do aviso:** a Fatima (3067) e o Bruno (3655), porque não se sabe quando os sistemas foram ligados; o Renato
+        Watanabe (4582) e o João Rillo (4220), que saíram das mensagens; e o Júnior, por decisão do Vitor;
+      - **o horário:** metade na segunda 04/01 e metade na quarta 06/01, às 9h30, uma mensagem a cada 10 s (05/01 é o dia do
+        resumo do mês). Quem tem mensagem da régua no dia vai na outra metade: a régua de 04/01 tem 9 pedidos da foto da conta,
+        os de 01/01 (feriado) a 03/01 somados aos do dia;
+      - **a régua da semana:** os pedidos de indicação que sairiam de 04/01 a 08/01 ficaram para 11/01
+        (`migrations/2026-12-17_regua_indicacao_segura_semana_do_aviso.sql`). Foram 10, e não os 6 que eu tinha contado:
+        entram os de 01/01 e 02/01, que a régua mandaria na segunda. Destes, 7 sairiam e 3 têm o bloqueio de marketing. A
+        fila de 11/01 fica com 12, abaixo das 15 por dia;
+      - **o manual da equipe** (https://claude.ai/artifact/GQj99HzxWxkRVWTsT6JBze, do Vitor) foi atualizado às 14h39.
+        Antes dizia que a conta sobe 20% a 30% e mandava multiplicar o kWh *injetado* por R$ 0,17. Agora diz R$ 0,20 por kWh
+        que volta da rede em crédito (R$ 0,17 do ECR e R$ 0,03 do Fio B), como a página. Também ganhou o aviso de janeiro
+        com o texto aprovado, a tabela por perfil em R$ 40/80/120/160 e as respostas novas (usina ainda não ligada, como
+        calcular). O "51% para 37%" saiu, no lugar de *"de cada R$ 100, ficam uns R$ 80 a R$ 85"*;
+      - **os três textos diferentes**, no modelo aprovado, foram ao grupo do pós-venda às 14h34, depois de um aviso de
+        teste, e o Vitor os aprovou às 14h41 (*"pode aprovar os três textos"*). As cópias voltaram iguais e ficam em
+        `grupo_posvenda_mensagens`:
+        - Tays: o crédito do rancho vai para o açougue, então pede as duas contas e não manda à calculadora;
+        - ATA (o Renato): só o sistema de julho/2026 muda; o de 2021 da academia e o da casa ficam na regra antiga, até
+          2045. Pede a conta da academia;
+        - obras em andamento: a usina ainda vai ser ligada.
+
+      Os três, com `{ola}` como no texto padrão:
+
+      Tays:
+
+      ```text
+      ⚡ *A conta de luz de vocês muda a partir de janeiro*
+
+      {ola} Um aviso antes de a mudança chegar nas contas do açougue e do rancho.
+
+      Desde 1º de janeiro, valem duas mudanças da lei:
+      1️⃣ o *Fio B*, a taxa de uso da rede, passou de 60% para *75%*;
+      2️⃣ entrou um encargo novo, o *ECR*, que diminui o crédito da energia que volta da rede.
+
+      🔁 No caso de vocês, pesa mais na energia do rancho que vai em crédito para o açougue, porque ela passa toda pela rede.
+
+      📅 A conta lida em janeiro já vem mais alta, e a de fevereiro, com o mês inteiro na regra nova.
+
+      ⚠️ Não é decisão da CPFL nem da Polaris. Vale para quem tem energia solar instalada de 2023 para cá.
+
+      ✅ O que mais ajuda, sem custo: *usar a energia no horário do sol*. Ela vale quase o dobro da que vai para a rede.
+
+      👉 Com o crédito do rancho, a calculadora da página não pega o caso de vocês. *Mande aqui a última conta do açougue e a do rancho* que a gente calcula com vocês quanto muda.
+
+      📖 Explicamos as mudanças aqui: https://obras.polarisenergiasolar.com/conta-2027.html
+
+      Qualquer dúvida, é só responder aqui.
+
+      *Equipe Polaris Energia Solar* ☀️
+      ```
+
+      ATA:
+
+      ```text
+      ⚡ *A conta de luz da academia muda a partir de janeiro*
+
+      {ola} Um aviso antes de a mudança chegar na conta.
+
+      Desde 1º de janeiro, valem duas mudanças da lei:
+      1️⃣ o *Fio B*, a taxa de uso da rede, passou de 60% para *75%*;
+      2️⃣ entrou um encargo novo, o *ECR*, que diminui o crédito da energia que volta da rede.
+
+      🏋️ No seu caso, muda só a parte do sistema que instalamos em julho de 2026. O sistema de 2021 da academia e o da sua casa continuam na regra antiga, garantida até 2045.
+
+      📅 A conta lida em janeiro já vem mais alta, e a de fevereiro, com o mês inteiro na regra nova.
+
+      ⚠️ Não é decisão da CPFL nem da Polaris.
+
+      ✅ O que mais ajuda, sem custo: *usar a energia no horário do sol*. Ela vale quase o dobro da que vai para a rede.
+
+      👉 Com sistemas em regras diferentes, a calculadora da página não pega o seu caso. *Mande aqui a última conta da academia* que a gente calcula com você quanto muda.
+
+      📖 Explicamos as mudanças aqui: https://obras.polarisenergiasolar.com/conta-2027.html
+
+      Qualquer dúvida, é só responder aqui.
+
+      *Equipe Polaris Energia Solar* ☀️
+      ```
+
+      Obras em andamento:
+
+      ```text
+      ⚡ *A energia solar muda a partir de janeiro*
+
+      {ola} Um aviso sobre a sua usina, que ainda vai ser ligada.
+
+      Desde 1º de janeiro, valem duas mudanças da lei:
+      1️⃣ o *Fio B*, a taxa de uso da rede, passou de 60% para *75%*;
+      2️⃣ entrou um encargo novo, o *ECR*, que diminui o crédito da energia que volta da rede.
+
+      🔌 Elas valem também para o seu sistema, desde o primeiro dia ligado. A economia continua, só que menor na energia que passa pela rede.
+
+      ⚠️ Não é decisão da CPFL nem da Polaris. Vale para todo sistema de energia solar pedido de 2023 para cá.
+
+      ✅ O que mais ajuda, sem custo: *usar a energia no horário do sol*. Ela vale quase o dobro da que vai para a rede.
+
+      👉 *Clique no link e entenda o que muda:*
+      https://obras.polarisenergiasolar.com/conta-2027.html
+
+      Qualquer dúvida, é só responder aqui.
+
+      *Equipe Polaris Energia Solar* ☀️
+      ```
+
+      **As propostas das obras em andamento não contavam com o ECR** (Vitor, 14h45: *"não contavam, pode deixar a
+      mensagem padrão"*). O texto delas fica como foi aprovado, sem a linha da proposta. Numa casa típica, com 30% da
+      energia usada na hora, a economia fica uns 15% abaixo da proposta (R$ 0,66 contra R$ 0,78 por kWh gerado, na conta
+      da calculadora). O manual da equipe ganhou a resposta pronta *"A economia vai ser a da proposta?"*: não prometer o
+      número da proposta e refazer a conta com a primeira conta de luz depois de a usina ligar.
+
+      **Falta:**
+      - montar o envio (uma tabela com o texto de cada grupo e uma função que só simula até o "pode disparar");
+      - a simulação de 30/12, com a lista e os textos, e o "pode disparar" do Vitor;
+      - na manhã de 04/01, conferir se saiu liminar contra o ECR.
+
+      O site serviu a página igual à `main` às 14h14, com a sintaxe validada no arquivo publicado. O teste do Chromium contra
+      o site passou nos dois modos:
+      - as fontes carregam, e nada passa da largura, nem os rótulos dos desenhos;
+      - a calculadora dá os mesmos números;
+      - com movimento reduzido, o título aparece aos poucos, os números contam, o banco troca de dia para noite e o gráfico
+        se desenha.
 
 Próximos módulos: garantia e nota fiscal · tela de indicação com o funil novo ·
 comercial (o mapa do Ploomes está a caminho; ver acima).
