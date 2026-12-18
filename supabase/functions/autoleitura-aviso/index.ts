@@ -97,7 +97,7 @@ Deno.serve(async (req: Request) => {
     for (const f of fila) {
       const pessoais = fones(f.telefone);
       if (!f.texto || (!f.grupo && !pessoais.length)) {
-        falhas.push(`${f.cliente} — sem destino ou sem texto`); continue;
+        falhas.push(`${f.cliente}: sem destino ou sem texto`); continue;
       }
       const chegou: string[] = [];
       const naoChegou: string[] = [];
@@ -119,9 +119,9 @@ Deno.serve(async (req: Request) => {
         await admin.from('uc_leitura_prevista').update({ [coluna]: hoje }).eq('id', f.leitura_id);
         enviados++;
         detalhes.push(`${f.cliente} (${chegou.join(' + ')})`);
-        if (naoChegou.length) falhas.push(`${f.cliente} — nao saiu no ${naoChegou.join(' nem no ')}`);
+        if (naoChegou.length) falhas.push(`${f.cliente}: não saiu no ${naoChegou.join(' nem no ')}`);
       } else {
-        falhas.push(`${f.cliente} — a Z-API recusou todos os canais`);
+        falhas.push(`${f.cliente}: a Z-API recusou todos os canais`);
       }
       await new Promise((res) => setTimeout(res, 3000));
     }
@@ -134,11 +134,14 @@ Deno.serve(async (req: Request) => {
       const { data: resp } = await admin.from('equipe')
         .select('telefone').eq('resp_posvenda', true).eq('ativo', true).maybeSingle();
       if (resp?.telefone) {
-        const quando = tipo === 'dia' ? 'hoje e o dia' : 'e amanha';
-        const msg = `📷 *Autoleitura — ${enviados} aviso${enviados === 1 ? '' : 's'} (${quando})*\n\n`
+        // 18/12: mais curto e com acento, sem a assinatura, como os outros avisos do grupo desde 16/12.
+        // Dizia "(hoje e o dia)" e "(e amanha)". A véspera não diz "amanhã": a leitura de segunda tem o
+        // lembrete na sexta (dia_util_ate).
+        const quando = tipo === 'dia' ? 'a leitura é hoje' : 'véspera da leitura';
+        const plural = enviados === 1 ? '' : 's';
+        const msg = `📷 *Autoleitura:* ${enviados} lembrete${plural} enviado${plural} ao cliente (${quando})\n`
           + (detalhes.length ? detalhes.map((d) => `• ${d}`).join('\n') : '_nenhum enviado_')
-          + (falhas.length ? `\n\n⚠️ ${falhas.length} com problema:\n` + falhas.map((d) => `• ${d}`).join('\n') : '')
-          + `\n\n*Polaris — Pos-venda* ☀️`;
+          + (falhas.length ? `\n⚠️ ${falhas.length} com problema:\n` + falhas.map((d) => `• ${d}`).join('\n') : '');
         const { data: cfgDest } = await admin.from('config').select('chave, valor')
           .in('chave', ['avisos_destino', 'posvenda_grupo_id']);
         const C: Record<string, string> = {};

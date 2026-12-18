@@ -76,6 +76,9 @@ Deno.serve(async (req) => {
       canais.push(r.canais);
     };
     const nome2 = (s: string) => String(s || '').split(' ').slice(0, 2).join(' ');
+    // 18/12: o nome curto vem com o contrato ("Maria Teresinha #4950"), como na lista das 8h: só as duas
+    // primeiras palavras não diziam qual era a Maria Aparecida.
+    const quem = (o: any) => nome2(o?.cliente) + (o?.contrato ? ` #${o.contrato}` : '');
     const ddmm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
     const motivos = (i: any) => ((i.motivos || []) as string[]).join('; ');
     // a rodada das 9h00; as de 9h05 a 9h55 só enfileiram o que faltava e mandam o resto
@@ -98,6 +101,14 @@ Deno.serve(async (req) => {
       enfileirados = itens.filter((i) => !i.pulado);
       naoVai = itens.filter((i) => i.decisao === 'nao_envia');
       const mes = r?.mes ? NOMES[parseInt(String(r.mes).slice(5, 7), 10) - 1] : '';
+      // 18/12: o contrato junto do nome, como na lista das 8h (a fila não traz o contrato)
+      const contratoDe: Record<string, string> = {};
+      const idsObra = [...new Set(itens.map((i) => i.obra_id).filter(Boolean))];
+      if (idsObra.length) {
+        const { data: ob } = await admin.from('obras').select('id, contrato').in('id', idsObra);
+        (ob || []).forEach((x: any) => { if (x.contrato) contratoDe[x.id] = x.contrato; });
+      }
+      const quemI = (i: any) => nome2(i.cliente) + (contratoDe[i.obra_id] ? ` #${contratoDe[i.obra_id]}` : '');
       if (enfileirados.length || naoVai.length) {
         const auto = enfileirados.filter((i) => i.aprovado === true);
         const decidir = enfileirados.filter((i) => i.aprovado !== true);
@@ -111,21 +122,21 @@ Deno.serve(async (req) => {
         }
         if (decidir.length) {
           partes.push(`👀 *Para vocês decidirem (${decidir.length}):*\n`
-            + decidir.map((i) => `• ${nome2(i.cliente)} — ${motivos(i) || 'confira'}`).join('\n')
+            + decidir.map((i) => `• ${quemI(i)} — ${motivos(i) || 'confira'}`).join('\n')
             + `\n_Aprovando até as 9h de ${ddmm(envio)}, ${decidir.length > 1 ? 'saem' : 'sai'} junto. Pós-venda → Hoje._`);
         }
         if (atencao.length) {
           partes.push(`⚠️ *Saíram pela regra, mas vale olhar (abaixo de ${C.resumo_auto_atencao_pct || '85'}%):*\n`
-            + atencao.map((i) => `• ${nome2(i.cliente)} — ${i.desempenho}% do esperado`).join('\n'));
+            + atencao.map((i) => `• ${quemI(i)} — ${i.desempenho}% do esperado`).join('\n'));
         }
         if (visita.length) {
           partes.push(`🔧 *Sugestão de visita* (dois meses abaixo de ${C.resumo_auto_atencao_pct || '85'}%, sem causa anotada):\n`
-            + visita.map((i) => `• ${nome2(i.cliente)} — `
+            + visita.map((i) => `• ${quemI(i)} — `
               + (i.visita as any[]).map((v) => `${v.apelido} ${v.desempenho_ant}% e ${v.desempenho}%`).join('; ')).join('\n'));
         }
         if (naoVai.length) {
           partes.push(`📞 *Não vai, ligar para o cliente:*\n`
-            + naoVai.map((i) => `• ${nome2(i.cliente)} — ${motivos(i)}`).join('\n'));
+            + naoVai.map((i) => `• ${quemI(i)} — ${motivos(i)}`).join('\n'));
         }
         if (!auto.length && decidir.length && C.resumo_auto_ativo !== '1') {
           partes.push('_A aprovação automática está desligada (resumo_auto_ativo): todos esperam vocês._');
@@ -154,7 +165,7 @@ Deno.serve(async (req) => {
     }
 
     const { data: fila, error: ef } = await admin.from('regua_contatos')
-      .select('id, obra_id, texto_custom, status_aprovacao, aprovada_por, data_programada, adiado_para, data_limite, obras(cliente, whatsapp_grupo_id, optout_em)')
+      .select('id, obra_id, texto_custom, status_aprovacao, aprovada_por, data_programada, adiado_para, data_limite, obras(cliente, contrato, whatsapp_grupo_id, optout_em)')
       .eq('modelo', 'resumo_mensal').eq('status', 'pendente')
       .lte('data_programada', hoje).gte('data_limite', hoje).order('id');
     if (ef) return json({ erro: 'fila: ' + ef.message }, 500);
@@ -167,9 +178,9 @@ Deno.serve(async (req) => {
     for (const c of (fila || []) as any[]) {
       const o = c.obras || {};
       if ((c.adiado_para || c.data_programada) > hoje) continue;
-      if (c.status_aprovacao !== 'aprovada') { esperando.push(nome2(o.cliente)); continue; }
+      if (c.status_aprovacao !== 'aprovada') { esperando.push(quem(o)); continue; }
       if (!o.whatsapp_grupo_id || String(o.whatsapp_grupo_id).startsWith('http') || o.optout_em || !c.texto_custom) {
-        bloqueados.push(nome2(o.cliente)); continue;
+        bloqueados.push(quem(o)); continue;
       }
       prontos.push(c);
     }
@@ -194,11 +205,11 @@ Deno.serve(async (req) => {
       if (c.aprovada_por === 'regra automática') {
         const it = conferidos.get(Number(c.id));
         // sem conseguir conferir, não manda: fica para a próxima rodada
-        if (!it) { bloqueados.push(`${nome2(o.cliente)} (não consegui conferir a regra${erroConferir ? ': ' + erroConferir : ''})`); continue; }
-        if (!it.enviar) { voltaram.push(`${nome2(o.cliente)} — ${motivos(it) || 'mudou de lado'}`); continue; }
+        if (!it) { bloqueados.push(`${quem(o)} (não consegui conferir a regra${erroConferir ? ': ' + erroConferir : ''})`); continue; }
+        if (!it.enviar) { voltaram.push(`${quem(o)} — ${motivos(it) || 'mudou de lado'}`); continue; }
         texto = it.texto || texto;
       }
-      if (simular) { enviados.push(nome2(o.cliente)); continue; }
+      if (simular) { enviados.push(quem(o)); continue; }
       if (!ZI || !ZT || !ZC) return json({ erro: 'Z-API não configurada.' }, 500);
       if (enviados.length) {
         const espera = pausaMs * (0.8 + Math.random() * 0.4);
@@ -207,9 +218,9 @@ Deno.serve(async (req) => {
       }
       const r = await fetch(`${base}/send-text`, { method: 'POST', headers: zH,
         body: JSON.stringify({ phone: o.whatsapp_grupo_id, message: texto }) });
-      if (!r.ok) { bloqueados.push(`${nome2(o.cliente)} (Z-API ${r.status})`); continue; }
+      if (!r.ok) { bloqueados.push(`${quem(o)} (Z-API ${r.status})`); continue; }
       await admin.rpc('regua_marcar_enviado', { p_id: c.id, p_texto: texto });
-      enviados.push(nome2(o.cliente));
+      enviados.push(quem(o));
     }
 
     // "falta aprovar" e "sem grupo" só na rodada das 9h00: nas outras seria o mesmo aviso
@@ -220,7 +231,8 @@ Deno.serve(async (req) => {
     const ultimaRodada = agora.getUTCMinutes() >= 55;
     const faltamSair = restantes + adiados;
     if (enviados.length || avisarEsperando.length || avisarBloq.length || voltaram.length) {
-      const lista = (ns: string[]) => ns.length <= 15 ? ns.map((n) => `• ${n}`).join('\n') : `${ns.length} clientes`;
+      // 18/12: a lista vai inteira (cortava em 15 e virava "N clientes"), como os outros avisos desde 16/12
+      const lista = (ns: string[]) => ns.map((n) => `• ${n}`).join('\n');
       await avisaEquipe(
         (enviados.length ? `📬 *Resumo do mês enviado*\n${lista(enviados)}\n`
            + (faltamSair ? `_Mais ${faltamSair} ${ultimaRodada ? 'às 9h do próximo dia útil' : 'na próxima leva, em 5 minutos'}._\n` : '') : '')
