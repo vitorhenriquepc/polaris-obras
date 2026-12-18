@@ -258,6 +258,12 @@ border:1px solid rgba(245,166,35,.3);border-radius:5px;padding:2px 7px;margin-le
   margin-top:7px;font-size:11px;font-weight:600;color:var(--muted)}
 .ciac.ok{color:var(--green-l)}
 .ciac.dif{color:var(--gold)}
+.ciac[hidden]{display:none}
+.vd .vdb{margin-top:9px;padding:6px 12px;font-size:12px}
+.parc-conc{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 2px;
+  border-bottom:1px solid var(--border);font-size:13px;font-weight:700}
+.parc-conc .num{font-variant-numeric:tabular-nums}
+.parc-conc small{font-size:11px;font-weight:600;color:var(--green-l)}
 .cib{background:var(--card2);border:1px solid var(--border);color:var(--txt);
   border-radius:8px;padding:3px 10px;font-family:inherit;font-size:11px;
   font-weight:700;cursor:pointer;white-space:nowrap}
@@ -729,6 +735,13 @@ function blocoDesvio(){
   if(n(DESV.sem_telhado)>0)
     h+='<div class="dica">⚠️ '+n(DESV.sem_telhado)+' obra(s) sem tipo de telhado — '+
        'o orçado dessas usou fibrocimento como padrão.</div>';
+  // desde 18/12 so entra o item com valor lançado na ficha: dizer quanto ficou de fora
+  if(n(DESV.orcado_fora)>0)
+    h+='<div class="dica">Só entra na comparação o item com valor lançado na ficha. Ficou de fora '+
+       moeda(DESV.orcado_fora)+' do orçado, de itens sem valor'+
+       (n(DESV.obras_sem_lancamento)>0?' e de '+n(DESV.obras_sem_lancamento)+
+         (n(DESV.obras_sem_lancamento)===1?' obra ainda sem nenhum custo lançado':' obras ainda sem nenhum custo lançado'):'')+
+       '.</div>';
   return h+'</div>';
 }
 function passo(k,cor,titulo,sub,valor,pc){
@@ -985,6 +998,48 @@ function previstoDoCampo(campo){
   return (isFinite(v)&&v>0)?v:null;
 }
 
+/* ---------- O ZERO DIGITADO VALE ZERO (18/12) ----------
+   A 4067 (retirar e reinstalar) mostrava "Prejuizo de R$ 14.279,80": a equipe digitou 0
+   no kit, no cabo, no material CA e no deslocamento, e a tela lia o 0 gravado como campo
+   em branco, trocando-o pelo orcamento de uma venda inteira. O 0 do banco nao serve de
+   prova (as colunas nascem com 0), entao o "nao teve" e gravado a parte: obra_financeiro
+   .sem_custo, os itens em que alguem digitou 0. Aqui ele aparece como 0 e conta como
+   sem custo; o 0 sem a marca continua em branco e no orcamento, como antes. */
+function semCusto(campo){
+  const s=EDIT&&EDIT.fin&&EDIT.fin.sem_custo;
+  return !!(s && s.indexOf && s.indexOf(campo)>=0);
+}
+// o que aparece no campo ao desenhar a ficha
+function valorInicial(campo){
+  const g=EDIT.fin[campo];
+  if(g!=null && Number(g)!==0) return String(g);
+  if(semCusto(campo)) return '0';
+  if(campo==='custo_operacional' && EDIT.sugereOper) return EDIT.sugereOper.toFixed(2);
+  return '';
+}
+/* O que vale para a margem em cada item, numa regra so (a linha e o total leem daqui):
+   o que alguem digitou (0 inclusive: "nao teve"), depois o que o banco pagou, e so por
+   ultimo o orcamento. O orcamento da estrutura e do cabo vem junto com o do kit, e o kit
+   comprado ja traz a estrutura (a dica do campo diz "modulos, inversor e estrutura"):
+   com o kit lancado, o cabo em branco nao entra de novo pelo orcamento. Ate 18/12 ele
+   entrava, e toda venda normal mostrava uns R$ 846 de "estimativa" que ja estavam no kit. */
+function estadoItem(campo){
+  const el=document.getElementById('e_'+campo);
+  const txt=(el?String(el.value):valorInicial(campo)).trim();
+  const prev=previstoDoCampo(campo), banco=realDoCampo(campo);
+  const v=txt===''?NaN:Number(txt.replace(',','.'));
+  const base={prev:prev, banco:banco};
+  if(isFinite(v) && v!==0) return Object.assign({tipo:'ficha', valor:v}, base);
+  if(isFinite(v) && v===0) return Object.assign({tipo:'zero', valor:0}, base);
+  if(banco!=null) return Object.assign({tipo:'banco', valor:banco}, base);
+  if(prev!=null){
+    if(campo==='cabo' && estadoItem('valor_kit').tipo!=='previsto')
+      return Object.assign({tipo:'no_kit', valor:0}, base);
+    return Object.assign({tipo:'previsto', valor:prev}, base);
+  }
+  return Object.assign({tipo:'nada', valor:0}, base);
+}
+
 // A lista de itens de custo da obra, na ordem em que a pessoa pensa neles.
 // Encargos ficam por ultimo porque nao sao compra: saem do preco.
 function itensDeCusto(){
@@ -1017,43 +1072,89 @@ function itensDeCusto(){
 }
 
 function linhaCusto(it){
-  const F=EDIT.fin;
   const prev=previstoDoCampo(it.campo);
   const banco=realDoCampo(it.campo);
-  let val=(F[it.campo]!=null && Number(F[it.campo])!==0)?F[it.campo]:'';
-  if(it.campo==='custo_operacional' && val==='' && EDIT.sugereOper) val=EDIT.sugereOper.toFixed(2);
-  const ficha=Number(String(val).replace(',','.'));
-  const temFicha=isFinite(ficha)&&ficha>0;
+  const val=valorInicial(it.campo);
 
-  let h='<div class="ci'+((prev==null&&banco==null)?' so-ficha':'')+'" id="ci_'+it.campo+'">'+
+  return '<div class="ci'+((prev==null&&banco==null)?' so-ficha':'')+'" id="ci_'+it.campo+'">'+
     '<div class="ci-n">'+esc(it.rotulo)+(it.dica?'<small>'+esc(it.dica)+'</small>':'')+'</div>'+
     '<div class="ci-v prev'+(prev==null?' sem':'')+'"><span class="ci-lb">previsto</span>'+
       '<span>'+(prev==null?'—':moeda2(prev))+'</span></div>'+
     '<div class="ci-v banco'+(banco==null?' sem':'')+'"><span class="ci-lb">no banco</span>'+
       '<span>'+(banco==null?'—':moeda2(banco))+'</span></div>'+
     '<div class="ci-f"><span class="ci-lb">na ficha</span>'+
-      '<input type="number" step="0.01" inputmode="decimal" id="e_'+it.campo+'" '+
-      'value="'+val+'" oninput="recalcFin()" placeholder="0,00"></div>';
-
-  // uma acao por linha, e so quando ha o que fazer
-  if(banco!=null && temFicha && Math.abs(ficha-banco)<0.02){
-    h+='<div class="ciac ok">✓ confere com o que o banco pagou</div>';
-  } else if(banco==null && temFicha && prev!=null && Math.abs(ficha-prev)<0.02){
-    h+='<div class="ciac dif"><span>⚠ este valor é o <b>orçamento</b>, não um pagamento — '+
-       'o banco ainda não tem nada neste item</span></div>';
-  } else if(banco!=null && temFicha){
-    const d=banco-ficha;
-    h+='<div class="ciac dif"><span>⚠ o banco pagou <b>'+moeda2(banco)+'</b> — '+
-       (d>0?moeda2(d)+' a mais':moeda2(-d)+' a menos')+' que a ficha</span>'+
-       '<button type="button" class="cib" onclick="puxaCampo(\''+it.campo+'\')">trocar pelo banco</button></div>';
-  } else if(banco!=null){
-    h+='<div class="ciac ok"><span>✓ contando os <b>'+moeda2(banco)+'</b> que o banco pagou</span>'+
-       '<button type="button" class="cib" onclick="puxaCampo(\''+it.campo+'\')">trazer para a ficha</button></div>';
-  } else if(prev!=null && !temFicha){
-    h+='<div class="ciac"><span>sem lançamento no banco — entra na margem como <b>estimativa</b></span>'+
-       '<button type="button" class="cib prev" onclick="puxaPrevisto(\''+it.campo+'\')">usar o previsto</button></div>';
+      '<input type="number" step="0.01" min="0" inputmode="decimal" id="e_'+it.campo+'" '+
+      'value="'+esc(val)+'" oninput="mudouCampo(\''+it.campo+'\')" placeholder="em branco"></div>'+
+    acaoLinha(it.campo)+'</div>';
+}
+// uma acao por linha, e so quando ha o que fazer. Tem id para ser trocada enquanto
+// se digita, sem redesenhar o campo (e sem tirar o cursor dele).
+function acaoLinha(campo){
+  const s=estadoItem(campo);
+  const id=' id="ac_'+campo+'"';
+  const bt=function(fn,rot,cls){ return '<button type="button" class="cib'+(cls?' '+cls:'')+'" '+
+    'onclick="'+fn+'(\''+campo+'\')">'+rot+'</button>'; };
+  if(s.tipo==='zero'){
+    if(s.banco!=null)
+      return '<div class="ciac dif"'+id+'><span>⚠ a ficha diz que não teve, mas o banco pagou <b>'+
+             moeda2(s.banco)+'</b> neste item</span>'+bt('puxaCampo','trocar pelo banco')+'</div>';
+    return '<div class="ciac ok"'+id+'><span>✓ não teve esse custo nesta obra</span></div>';
   }
-  return h+'</div>';
+  if(s.tipo==='ficha'){
+    if(s.valor<0)
+      return '<div class="ciac dif"'+id+'><span>⚠ valor negativo: custo é sempre positivo. '+
+             'Se não teve, escreva 0.</span></div>';
+    if(s.banco!=null && Math.abs(s.valor-s.banco)<0.02)
+      return '<div class="ciac ok"'+id+'>✓ confere com o que o banco pagou</div>';
+    if(s.banco==null && s.prev!=null && Math.abs(s.valor-s.prev)<0.02)
+      return '<div class="ciac dif"'+id+'><span>⚠ este valor é o <b>orçamento</b>, não um pagamento — '+
+             'o banco ainda não tem nada neste item</span></div>';
+    if(s.banco!=null){
+      const d=s.banco-s.valor;
+      return '<div class="ciac dif"'+id+'><span>⚠ o banco pagou <b>'+moeda2(s.banco)+'</b> — '+
+             (d>0?moeda2(d)+' a mais':moeda2(-d)+' a menos')+' que a ficha</span>'+
+             bt('puxaCampo','trocar pelo banco')+'</div>';
+    }
+    return '<div class="ciac"'+id+' hidden></div>';
+  }
+  if(s.tipo==='banco')
+    return '<div class="ciac ok"'+id+'><span>✓ contando os <b>'+moeda2(s.banco)+'</b> que o banco pagou</span>'+
+           bt('puxaCampo','trazer para a ficha')+'</div>';
+  if(s.tipo==='no_kit')
+    return '<div class="ciac"'+id+'><span>o orçado da estrutura e do cabo vem com o kit: '+
+           'com o kit lançado, não entra de novo</span></div>';
+  if(s.tipo==='previsto')
+    return '<div class="ciac"'+id+'><span>sem valor na ficha nem no banco — entra na margem pelo <b>orçamento</b></span>'+
+           bt('puxaPrevisto','usar o previsto','prev')+bt('naoTeve','não teve')+'</div>';
+  return '<div class="ciac"'+id+' hidden></div>';
+}
+function atualizaAcao(campo){
+  const velho=document.getElementById('ac_'+campo); if(!velho) return;
+  const tmp=document.createElement('div');
+  tmp.innerHTML=acaoLinha(campo);
+  if(tmp.firstChild) velho.replaceWith(tmp.firstChild);
+}
+// o cabo depende do kit (ver estadoItem): mexeu no kit, a linha do cabo muda junto
+function mudouCampo(campo){
+  atualizaAcao(campo);
+  if(campo==='valor_kit') atualizaAcao('cabo');
+  recalcFin();
+}
+function naoTeve(campo){
+  const el=document.getElementById('e_'+campo); if(!el) return;
+  el.value='0';
+  mudouCampo(campo);
+}
+// o botao do aviso: todos os itens que estao entrando pelo orcamento viram "nao teve"
+function naoTeveCusto(){
+  const C=somaCustos();
+  C.estimados.forEach(function(e){
+    const el=document.getElementById('e_'+e.campo); if(el) el.value='0';
+  });
+  C.estimados.forEach(function(e){ atualizaAcao(e.campo); });
+  atualizaAcao('cabo');
+  recalcFin();
+  toastFin('Marcados como sem custo. Salve para gravar.');
 }
 
 function blocoCustos(){
@@ -1089,16 +1190,29 @@ function puxaPrevisto(campo){
    os dois. Assim nada digitado a mao se perde tambem. */
 function sincronizaFicha(){
   if(!EDIT||!EDIT.fin) return;
+  // o 0 digitado vira "nao teve" tambem no modelo, senao o redesenho o mostraria em branco
+  const sem=(EDIT.fin.sem_custo||[]).slice();
   itensDeCusto().forEach(function(it){
-    const el=document.getElementById('e_'+it.campo);
-    if(el) EDIT.fin[it.campo] = (el.value==='' ? null : parseFloat(el.value));
+    const el=document.getElementById('e_'+it.campo); if(!el) return;
+    const t=String(el.value).trim();
+    const v=(t==='' ? null : parseFloat(t));
+    EDIT.fin[it.campo]=v;
+    const i=sem.indexOf(it.campo);
+    if(v===0){ if(i<0) sem.push(it.campo); }
+    else if(i>=0) sem.splice(i,1);
   });
+  EDIT.fin.sem_custo=sem;
 }
 function poeNoCampo(campo, v){
   const el=document.getElementById('e_'+campo); if(!el) return false;
   el.value=v.toFixed(2);
-  if(EDIT&&EDIT.fin) EDIT.fin[campo]=v;
+  if(EDIT&&EDIT.fin){
+    EDIT.fin[campo]=v;
+    const s=EDIT.fin.sem_custo; const i=s?s.indexOf(campo):-1;
+    if(v>0 && i>=0) s.splice(i,1);
+  }
   redesenhaLinha(campo);
+  if(campo==='valor_kit') atualizaAcao('cabo');
   return true;
 }
 // so a linha mexida, para nao perder o foco de quem esta digitando em outra
@@ -1122,12 +1236,15 @@ function puxaTudoDoExtrato(){
   Object.keys(R).forEach(function(campo){
     const el=document.getElementById('e_'+campo); if(!el) return;
     const v=Number(R[campo]); if(!(v>0)) return;
-    const atual=Number(String(el.value).replace(',','.'));
-    if(!isFinite(atual)||atual===0) vazios.push(campo);
+    // so o campo em branco e vazio: o 0 digitado ("nao teve") diverge do banco e pergunta
+    const t=String(el.value).trim();
+    const atual=Number(t.replace(',','.'));
+    if(t==='' || !isFinite(atual)) vazios.push(campo);
     else if(Math.abs(atual-v)>=0.02) divergentes.push(campo);
   });
   if(!vazios.length && !divergentes.length){ toastFin('Ja esta tudo igual ao extrato'); return; }
   vazios.forEach(puxaCampo);
+  let trocados=vazios.length;
   if(divergentes.length){
     const lista=divergentes.map(function(c){
       const el=document.getElementById('e_'+c);
@@ -1140,9 +1257,13 @@ function puxaTudoDoExtrato(){
         'anterior que o extrato não tem. Sobrescrever apaga esse valor.'
       : '';
     if(confirm('Estes campos já têm valor diferente do extrato:\n\n'+lista+aviso+
-               '\n\nSubstituir pelo valor do extrato?')) divergentes.forEach(puxaCampo);
+               '\n\nSubstituir pelo valor do extrato?')){
+      divergentes.forEach(puxaCampo);
+      trocados+=divergentes.length;
+    }
   }
-  toastFin(vazios.length+' campo(s) preenchido(s) com o que o banco pagou');
+  toastFin(trocados ? trocados+(trocados===1?' campo preenchido':' campos preenchidos')+' com o que o banco pagou'
+                    : 'Nada mudou na ficha');
   renderFin();
 }
 function toastFin(m){ if(typeof toast==='function') toast(m); else alert(m); }
@@ -1168,10 +1289,19 @@ async function abrirFin(id){
     if(rr && rr.data) real=rr.data;
   }catch(e){}
   EDIT={fin:r.data||{obra_id:id}, obra:o.data, campos:campos, real:real};
-  PARC=(pp.data||[]).map(function(x){return {numero:x.numero,valor:x.valor,
-    vencimento:x.vencimento,recebida:x.recebida};});
+  if(!Array.isArray(EDIT.fin.sem_custo)) EDIT.fin.sem_custo=[];
+  // parcela casada com o extrato: o valor e a baixa vem do banco, entao ela fica travada
+  // na tela (o Salvar apagava e regravava todas, e a casada nao pode ser apagada)
+  let casadas={};
+  try{
+    const cr=await sb.from('extrato_rateio').select('parcela_id').eq('obra_id',id).not('parcela_id','is',null);
+    (cr.data||[]).forEach(function(x){ casadas[x.parcela_id]=1; });
+  }catch(e){}
+  PARC=(pp.data||[]).map(function(x){return {id:x.id, numero:x.numero, valor:x.valor,
+    vencimento:x.vencimento, recebida:x.recebida, recebida_em:x.recebida_em, conciliada:!!casadas[x.id]};});
   const F0=EDIT.fin;
-  if((F0.custo_operacional==null||F0.custo_operacional===0) && o.data.qtd_modulos>0 && PARAMS.length){
+  if((F0.custo_operacional==null||Number(F0.custo_operacional)===0) && !semCusto('custo_operacional') &&
+     o.data.qtd_modulos>0 && PARAMS.length){
     EDIT.sugereOper = n(o.data.qtd_modulos)*n(PARAMS[0].custo_operacional_placa);
   }
   renderFin();
@@ -1235,7 +1365,8 @@ function renderFin(){
        ' — preço sem os 2% de provisão. O campo fica em branco de propósito.</div>';
   if(EDIT.sugereOper)
     h+='<div class="dica">💡 Custo operacional sugerido: '+n(O.qtd_modulos)+' módulos × '+
-       moeda2(PARAMS[0].custo_operacional_placa)+' = <b>'+moeda2(EDIT.sugereOper)+'</b>. Pode alterar.</div>';
+       moeda2(PARAMS[0].custo_operacional_placa)+' = <b>'+moeda2(EDIT.sugereOper)+'</b>. '+
+       'Ainda não está gravado: vale quando você salvar. Pode alterar (0 se a obra não teve).</div>';
   h+='<button class="bmini" style="width:100%;margin-top:8px" onclick="sugerirFin()">'+
      'Sugerir imposto e comissão pelos parâmetros</button></div>';
 
@@ -1335,6 +1466,14 @@ function renderParc(){
     fechaComPreco(tot)+'</div>';
   for(let i=0;i<PARC.length;i++){
     const p=PARC[i];
+    if(p.conciliada){
+      // casada com o extrato: so para ler. Desfazer e no extrato, nao aqui.
+      h+='<div class="parc-conc"><span style="color:var(--muted);min-width:36px">'+p.numero+'ª</span>'+
+        '<span class="num">'+moeda2(n(p.valor))+'</span>'+
+        '<span style="color:var(--muted);font-weight:600">venc. '+(p.vencimento?dataBR(p.vencimento):'—')+'</span>'+
+        '<small>🔗 recebida pelo extrato'+(p.recebida_em?' em '+dataBR(p.recebida_em):'')+'</small></div>';
+      continue;
+    }
     h+='<div class="lin" style="align-items:center">'+
       '<div style="font-size:12px;font-weight:800;color:var(--muted);min-width:36px">'+p.numero+'ª</div>'+
       '<div class="cp"><input type="number" step="0.01" placeholder="Valor" value="'+(p.valor!=null?p.valor:'')+'" '+
@@ -1384,18 +1523,26 @@ function addParcela(){
   renderParc();
 }
 function gerarParcelas(){
-  const q=parseInt(prompt('Dividir em quantas parcelas?','2'),10);
+  // a parcela casada com o extrato fica; divide o que falta
+  const fixas=PARC.filter(function(p){ return p.conciliada; });
+  const jaEntrou=fixas.reduce(function(a,p){ return a+n(p.valor); },0);
+  const preco=n(gv('e_preco_negociado'));
+  if(!(preco>0)){ toast('Informe o preço negociado primeiro'); return; }
+  const total=Math.round((preco-jaEntrou)*100)/100;
+  if(!(total>0)){ toast('As parcelas recebidas pelo extrato já somam o preço'); return; }
+  const q=parseInt(prompt(fixas.length
+    ? 'Já entraram '+moeda2(jaEntrou)+' pelo extrato. Dividir os '+moeda2(total)+' que faltam em quantas parcelas?'
+    : 'Dividir em quantas parcelas?','2'),10);
   if(!(q>0&&q<=36)){ if(q) toast('Informe um número entre 1 e 36'); return; }
-  const total=n(gv('e_preco_negociado'));
-  if(!(total>0)){ toast('Informe o preço negociado primeiro'); return; }
   const base=Math.floor(total/q*100)/100;
   const hoje=new Date();
-  PARC=[];
+  PARC=fixas.slice();
   for(let i=0;i<q;i++){
     const d=new Date(hoje.getFullYear(),hoje.getMonth()+i,hoje.getDate());
     const v = (i===q-1) ? Math.round((total-base*(q-1))*100)/100 : base;
-    PARC.push({numero:i+1, valor:v, vencimento:iso(d), recebida:false});
+    PARC.push({valor:v, vencimento:iso(d), recebida:false});
   }
+  renumerar();
   renderParc();
 }
 function gv(id){const e=document.getElementById(id);if(!e)return null;
@@ -1410,32 +1557,40 @@ function gv(id){const e=document.getElementById(id);if(!e)return null;
    ficha do Gilson (4678) mostrava ate 16/09. */
 function somaCustos(){
   const itens=itensDeCusto();
-  let ficha=0, usado=0, estimado=0, confirmado=0, itensEstimados=0, itensSemNada=0;
+  let ficha=0, usado=0, estimado=0, confirmado=0, itensEstimados=0, itensSemNada=0, semCustoN=0;
+  const estimados=[];
   itens.forEach(function(it){
-    const el=document.getElementById('e_'+it.campo);
-    if(!el) return;
-    const v=n(el.value);
-    const prev=previstoDoCampo(it.campo);
-    const banco=realDoCampo(it.campo);
-    // ordem de confianca: o que alguem digitou, depois o que o banco PAGOU,
+    if(!document.getElementById('e_'+it.campo)) return;
+    // ordem de confianca: o que alguem digitou (0 inclusive), depois o que o banco PAGOU,
     // e so por ultimo o orcamento. Dinheiro confirmado nunca perde para palpite.
-    if(v>0){
-      ficha+=v; usado+=v;
-      if(banco!=null && Math.abs(v-banco)<0.02) confirmado+=v;
-      else if(banco==null && prev!=null && Math.abs(v-prev)<0.02){
+    const s=estadoItem(it.campo);
+    if(s.tipo==='ficha'){
+      ficha+=s.valor; usado+=s.valor;
+      if(s.banco!=null && Math.abs(s.valor-s.banco)<0.02) confirmado+=s.valor;
+      else if(s.banco==null && s.prev!=null && Math.abs(s.valor-s.prev)<0.02){
         // igual ao previsto e sem lastro no banco: continua sendo orcamento
-        estimado+=v; itensEstimados++;
+        estimado+=s.valor; itensEstimados++;
+        estimados.push({campo:it.campo, rotulo:it.rotulo, valor:s.valor});
       }
-    } else if(banco!=null){
-      usado+=banco; confirmado+=banco;
-    } else if(prev!=null){
-      usado+=prev; estimado+=prev; itensEstimados++;
-    } else {
+    } else if(s.tipo==='zero'){
+      semCustoN++;
+    } else if(s.tipo==='banco'){
+      usado+=s.banco; confirmado+=s.banco;
+    } else if(s.tipo==='previsto'){
+      usado+=s.prev; estimado+=s.prev; itensEstimados++;
+      estimados.push({campo:it.campo, rotulo:it.rotulo, valor:s.prev});
+    } else if(s.tipo==='nada'){
       itensSemNada++;
     }
   });
   return {ficha:ficha, usado:usado, estimado:estimado, confirmado:confirmado,
-          itensEstimados:itensEstimados, itensSemNada:itensSemNada};
+          itensEstimados:itensEstimados, itensSemNada:itensSemNada,
+          estimados:estimados, semCusto:semCustoN};
+}
+// "a, b e c"
+function juntaE(lista){
+  if(lista.length<2) return lista.join('');
+  return lista.slice(0,-1).join(', ')+' e '+lista[lista.length-1];
 }
 
 function recalcFin(){
@@ -1472,13 +1627,19 @@ function recalcFin(){
        '<div class="vdc">Preço <b>'+moeda2(p)+'</b> − custos <b>'+moeda2(C.usado)+'</b>'+
        (rat>0?' − rateio do mês <b>'+moeda2(rat)+'</b>':'')+'</div>';
 
-    // a parte que o numero acima nao conta sozinho
+    // a parte que o numero acima nao conta sozinho: QUAIS itens sao orcamento, com o valor
+    // de cada um, e o jeito de dizer que a obra nao teve esse custo (o 0 digitado vale 0)
     if(C.estimado>0){
+      const lista=C.estimados.map(function(e){ return esc(e.rotulo)+' ('+moeda2(e.valor)+')'; });
+      const varios=C.estimados.length>1;
       h+='<div class="vde">⚠️ <span><b>'+moeda2(C.estimado)+'</b> desse custo ('+
-         pct(C.estimado/C.usado)+') ainda é <b>orçamento</b>, não gasto real'+
-         (C.confirmado>0?' — só '+pct(C.confirmado/C.usado)+' confere com o banco':'')+
-         '. São '+C.itensEstimados+(C.itensEstimados===1?' item':' itens')+
-         ' sem lançamento no extrato.</span></div>';
+         pct(C.estimado/C.usado)+') é <b>orçamento</b>, não gasto: '+juntaE(lista)+
+         (varios?'. Nenhum deles tem':'. Ele não tem')+' valor na ficha nem no extrato'+
+         (C.confirmado>0?'; '+pct(C.confirmado/C.usado)+' do custo confere com o banco':'')+
+         '. Se a obra não teve '+(varios?'algum deles':'esse custo')+', escreva 0 no item.</span></div>';
+      h+='<button type="button" class="cib vdb" onclick="naoTeveCusto()">'+
+         (varios?'Nenhum desses '+C.estimados.length+' itens teve custo nesta obra'
+                :'A obra não teve esse custo')+'</button>';
     } else if(C.usado>0 && C.confirmado>0){
       h+='<div class="vde" style="color:var(--green-l)">✓ <span><b>'+
          pct(C.confirmado/C.usado)+'</b> do custo confere com o que o banco pagou.</span></div>';
@@ -1488,9 +1649,15 @@ function recalcFin(){
          '</b>, quando o extrato começa. O que o banco mostra aqui é só um pedaço — '+
          'o resto foi pago antes e ainda não foi importado.</span></div>';
     }
-    if(C.usado===0){
+    if(C.usado===0 && C.semCusto===0){
       h+='<div class="vde"><span>Nenhum custo lançado ainda. Este número é o preço inteiro, '+
          'não o lucro.</span></div>';
+    } else if(C.usado===0){
+      h+='<div class="vde"><span>A ficha diz que esta obra não teve custo nenhum. '+
+         'Se teve, escreva o valor no item.</span></div>';
+    } else if(C.semCusto>0){
+      h+='<div class="vde" style="color:var(--muted)"><span>'+C.semCusto+
+         (C.semCusto===1?' item com R$ 0 conta':' itens com R$ 0 contam')+' como sem custo nesta obra.</span></div>';
     }
   }
   box.innerHTML=h+'</div>';
@@ -1516,43 +1683,28 @@ function sugerirFin(){
 }
 async function salvarFin(){
   const b=document.getElementById('bFin'); b.disabled=true; b.textContent='Salvando...';
-  const payload={obra_id:EDIT.obra.id, atualizado_em:new Date().toISOString()};
-  // grava tudo que existe na tela: os fixos e os da trilha
-  const todos=['preco_negociado','imposto_valor','comissao_valor',
-    'valor_kit','material_ca','material_eletrico','cabo','instalacao','deslocamento',
-    'art','seguro','frete','custo_operacional','provisao_posvenda',
-    'estrutura_carport','carregador','obra_civil','pecas'];
-  todos.forEach(function(c){
-    if(document.getElementById('e_'+c)) payload[c]=gv('e_'+c);
-  });
-  const recT=PARC.filter(function(p){return p.recebida;}).length;
-  payload.status_pagamento = PARC.length===0 ? 'aberto'
-                           : (recT===PARC.length ? 'quitado' : 'parcelado');
   const solta=function(){ b.disabled=false; b.textContent='Salvar'; };
-  const r=await sb.from('obra_financeiro').upsert(payload,{onConflict:'obra_id'});
-  // antes o return aqui deixava o botao preso em "Salvando..." para sempre
+  /* A ficha e as parcelas numa transacao so (obra_financeiro_salvar, 18/12). Antes eram
+     tres chamadas: gravava a ficha, apagava TODAS as parcelas e gravava de novo. A
+     parcela casada com o extrato nao pode ser apagada, entao o Salvar das 26 obras com
+     parcela conciliada dava erro em ingles depois de ja ter gravado a ficha (a 4914
+     tentou 4 vezes em 18/12), e nas outras o apagar e regravar perdia a data do
+     recebimento. Agora a parcela que ja existe e atualizada, a que saiu e apagada (menos
+     a casada, que o banco recusa com o motivo), e o 0 digitado vira "nao teve".
+     Gravar tudo o que existe na tela: os fixos e os da trilha. O em branco vai nulo. */
+  const ficha={};
+  ['preco_negociado','imposto_valor','comissao_valor',
+   'valor_kit','material_ca','material_eletrico','cabo','instalacao','deslocamento',
+   'art','seguro','frete','custo_operacional','provisao_posvenda',
+   'estrutura_carport','carregador','obra_civil','pecas'].forEach(function(c){
+    if(document.getElementById('e_'+c)) ficha[c]=gv('e_'+c);
+  });
+  const parcelas=PARC.map(function(p){
+    return {id:p.id||null, valor:p.valor, vencimento:p.vencimento||null, recebida:!!p.recebida};
+  });
+  const r=await sb.rpc('obra_financeiro_salvar',{p_obra:EDIT.obra.id, p_ficha:ficha, p_parcelas:parcelas});
+  // nada foi gravado: as parcelas e os valores continuam na tela para corrigir e salvar de novo
   if(r.error){ solta(); toast('Não salvou: '+r.error.message); return; }
-
-  /* Parcelas: apaga e regrava. As duas chamadas corriam SEM CONFERIR ERRO --
-     e a armadilha 8 do CLAUDE.md diz que ja houve perda de dados exatamente
-     assim. Se o insert falhasse depois do delete, as parcelas iam embora e a
-     tela ainda dizia "salvo".
-     Agora: o delete que falha para tudo antes de apagar de verdade, e o insert
-     que falha grita e NAO fecha a ficha -- as parcelas continuam na tela, entao
-     da para tentar de novo sem redigitar. */
-  const del=await sb.from('obra_parcelas').delete().eq('obra_id',EDIT.obra.id);
-  if(del.error){ solta(); toast('Não consegui atualizar as parcelas: '+del.error.message); return; }
-  if(PARC.length){
-    const ins=await sb.from('obra_parcelas').insert(PARC.map(function(p){
-      return {obra_id:EDIT.obra.id, numero:p.numero, valor:p.valor,
-              vencimento:p.vencimento||null, recebida:!!p.recebida};}));
-    if(ins.error){
-      solta();
-      toast('ATENÇÃO: as parcelas não foram gravadas ('+ins.error.message+
-            '). Elas ainda estão na tela — clique em Salvar de novo.');
-      return;
-    }
-  }
 
   const og=document.getElementById('eOrigem').value||null;
   const vd=document.getElementById('eVend').value||null;

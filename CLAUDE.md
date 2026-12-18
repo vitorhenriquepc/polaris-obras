@@ -1015,6 +1015,75 @@ a margem. Por isso o "Puxar do extrato" só mexe sozinho no que está **vazio**,
 divergente pergunta antes, e obra fora da janela ganha aviso próprio. Some
 quando o extrato anterior a agosto for importado (pendência no §10).
 
+### A ficha: o zero digitado vale zero, e o Salvar não quebra
+Pedido do Vitor em 18/12, com a foto da ficha da 4067 (*"esse cliente a gente já lançou os custo certos porém mostra
+prejuízo na obra ... revise essa questão do financeiro"*; `migrations/2026-12-18_ficha_zero_e_parcelas.sql` e
+`..._ficha_4067_custos.sql`). O banco foi ao ar às 11h45 de 18/12; a tela vai às 18h.
+
+**O caso.** A 4067 é retirar e reinstalar: R$ 3.500, com R$ 2.500 de mão de obra, R$ 110 de ART e R$ 160 de custo
+operacional (Vitor). A ficha dizia *"Prejuízo de R$ 14.279,80 · 408%"*. A equipe tinha digitado R$ 0 no kit, no cabo, no
+material CA, no deslocamento e em mais sete itens, às 11h13 e às 11h14 (os registros de acesso mostram os dois
+salvamentos). A tela mostrava o 0 gravado como campo em branco, e a margem o lia como "ninguém preencheu": no lugar
+entrava o orçamento de uma venda inteira, R$ 15.009,80, que o "🧮 Calcular orçado de todas as obras do mês" tinha
+gravado às 10h55. Os R$ 160 eram a sugestão da tela (16 placas × R$ 10), contada na margem sem estar gravada.
+
+**Por que não bastava ler o 0.** As colunas de custo nascem com 0 (default), então o 0 do banco não diz se alguém
+digitou. Das 97 fichas ativas em 18/12, 33 nunca foram salvas pela tela, todas com 0 em tudo (o caso do Gilson, armadilha
+16). Outras 35 foram salvas antes de 16/09, quando a tela gravava de volta o 0 que mostrava. Nas 29 salvas desde 16/09,
+os 11 zeros eram todos da 4067.
+
+O que mudou:
+- **O "não teve" é gravado.** `obra_financeiro.sem_custo` guarda os itens em que alguém digitou 0. Na ficha eles
+  aparecem como 0, com *"✓ não teve esse custo nesta obra"*, e contam zero na margem. O 0 sem a marca continua em branco
+  e no orçamento, como antes. Item com valor sai da marca, por qualquer caminho (`tg_ficha_sem_custo`); item marcado que
+  uma aba aberta antes grava como nulo volta a 0.
+- **O aviso diz quais itens são orçamento**, com o valor de cada um, e tem o botão *"Nenhum desses N itens teve custo
+  nesta obra"*. Cada linha estimada tem *"não teve"* ao lado de *"usar o previsto"*.
+- **O cabo vem com o kit.** O orçado da estrutura e do cabo (`previsto_estrutura`) só entra pela estimativa quando o kit
+  também está sem valor: o kit comprado já traz a estrutura (a dica do campo diz "módulos, inversor e estrutura"), e o
+  cabo nunca é lançado à parte. Até 18/12, 28 fichas somavam R$ 29.987 de "estimativa" que já estava no kit.
+- **A sugestão do custo operacional** diz que ainda não está gravada, e não aparece por cima do 0 digitado.
+- **"Trazer o que o banco pagou"** pergunta antes de trocar um 0 digitado, e diz *"Nada mudou na ficha"* quando a pessoa
+  desiste (dizia *"0 campo(s) preenchido(s)"*).
+- **O Salvar é uma transação só** (`obra_financeiro_salvar`). A tela gravava a ficha, apagava todas as parcelas e gravava
+  de novo:
+  - a parcela casada com o extrato (`extrato_rateio.parcela_id`) não pode ser apagada, então o Salvar das 26 obras com
+    parcela conciliada (32 parcelas) dava erro em inglês depois de já ter gravado a ficha. A 4914 tentou 4 vezes às 10h54
+    de 18/12;
+  - nas outras, apagar e regravar perdia a data do recebimento e a observação de cada parcela.
+
+  Agora a parcela que já existe é atualizada, a nova é criada e a que saiu é apagada. A casada não sai nem muda de valor
+  ou de baixa (o banco recusa, com o motivo em português), e na tela fica travada: *"🔗 recebida pelo extrato em
+  30/09/2026"*. "Dividir em N vezes" mantém a casada e divide o que falta. Valor negativo, parcela sem valor e parcela sem
+  vencimento são recusados com o motivo.
+- **O orçado × real do Resumo** (`get_desvios`) só compara o item com valor lançado na ficha (o orçado da estrutura
+  entra junto com o kit) e devolve `orcado_fora` e `obras_sem_lancamento`, que a tela mostra embaixo. Antes, item em
+  branco contava como gasto zero contra o orçado inteiro, e a homologação e o pós-venda do orçado não tinham item na
+  ficha:
+  - dezembro dizia *"custaram 19,4% abaixo do orçado"*; com o que foi lançado, 2,9% acima;
+  - agosto ia de −18,6% para −3,4%;
+  - setembro, com a ficha do Gilson zerada, dizia −100% e agora não compara.
+
+  A obra cancelada saiu da conta.
+- **A 4067** ganhou o custo operacional de R$ 160 (Vitor) e a marca nos 10 itens com 0. O DRE dela tem a receita de
+  R$ 3.500, a mão de obra de R$ 2.500, a ART de R$ 110 e o custo operacional de R$ 160: lucro de R$ 730 (20,9%) antes do
+  rateio do mês. Está sem imposto e sem comissão, como a equipe deixou.
+
+**Testado:**
+- o banco num Postgres 16 local, com as tabelas e as travas de produção: 34 de 34;
+- no ar, as três funções têm o md5 das testadas;
+- o Salvar da 4067 e o da 4914 simulados em produção num bloco desfeito no fim: a ficha, o DRE e a parcela casada saíram
+  como deviam, e apagar a casada e salvar sem login são recusados;
+- a ficha no Chromium com o supabase-js de verdade: 40 de 40. A tela de antes passa 5 dos 40, e o primeiro teste nela
+  reproduz a foto do Vitor, com o prejuízo de R$ 14.279,80 mesmo com o banco já corrigido.
+
+**Ficaram como estavam:**
+- a 4367 e a 4659, salvas antes de 16/09 com 0 num item orçado: o 0 pode ser o default de antes, então continua no
+  orçamento até alguém marcar;
+- as fichas nunca salvas: a 4678, a 5034 e a 5044 têm orçado e nada lançado;
+- a lista de obras do financeiro (`get_dre_obras`), o DRE e os indicadores continuam lendo só a ficha, com o em branco
+  como zero.
+
 ### Pós-venda
 ⚠️ **Geração mora em `usina_geracao` (por usina), não em `geracao` (por obra).**
 A `geracao` existe para entrada manual e está **vazia**. Até 15/09 a tela lia
@@ -3143,6 +3212,8 @@ Pedidos novos do mesmo dia (Vitor):
 | `equipe_destino(equipe)` | para onde vai o aviso da equipe de campo: o grupo dela; sem grupo, o telefone com 55 (só equipe ativa); nulo se nenhum. Os três crons e o `notificar-grupo` (`{equipe_id}`) perguntam a ela. Só service_role (06/12) |
 | `get_kpis_financeiro(ini, fim)` | R$/Wp e execução × faturamento, **com a cobertura junto** — quantas obras sustentam cada número e o que falta para as outras |
 | `obra_custos_realizados(obra)` | o realizado da obra vindo do extrato, campo a campo; diz também se o extrato cobre o período da obra |
+| `obra_financeiro_salvar(obra, ficha, parcelas)` | o Salvar da ficha do financeiro numa transação só (18/12): grava os valores (o 0 digitado entra em `sem_custo`, o em branco vai nulo, o negativo é recusado), atualiza a parcela que já existe pelo id, cria a nova, apaga a que saiu e recusa apagar ou mudar o valor e a baixa da parcela casada com o extrato. Só financeiro |
+| `get_desvios(ini, fim)` | o orçado × real do Resumo do mês. Desde 18/12 só compara o item com valor lançado na ficha (o orçado da estrutura entra com o kit), devolve `orcado_fora` e `obras_sem_lancamento`, e não conta obra cancelada |
 | `dia_util_ate(data)` | o último dia útil em `data` ou antes — é o que antecipa o aviso de fim de semana para a sexta |
 | `usina_adicionar(json, simular)` | acrescenta uma usina a um cliente que já existe. **Só soma no total da obra se ela for cliente de plano** — em obra de venda a potência é o projeto vendido, e mexer ali muda o tamanho de uma venda que já aconteceu |
 | `get_brinde_google()` | **quem avaliou no Google e quem recebeu o brinde**, lido direto de `nps` — inclui obra de manutenção, que a Lista não vê. Devolve `entregue_no_cadastro` para separar retirada de verdade de marcação em lote |
@@ -4692,6 +4763,21 @@ número. Os dois estão calibrados: o `perf_ratio` (0,78) e o `economia_por_kwh`
     criar uma função numa página, procure o nome no arquivo inteiro:**
     `grep -oE "^\s*(async\s+)?function\s+\w+" painel.html | sort | uniq -d` tem de voltar vazio.
 
+72. **Quando a tela muda o que um valor gravado quer dizer, o valor gravado não muda junto.** Em 16/09 (armadilha 16) a
+    ficha do financeiro passou a mostrar o 0 gravado como campo em branco e a lê-lo como "ninguém preencheu", porque as
+    colunas de custo nascem com 0. Dali em diante, quem digitava 0 para dizer "a obra não teve esse custo" via o campo
+    voltar em branco e o orçamento entrar no lugar. A 4067 apareceu com prejuízo de R$ 14.279,80 em 18/12, com a equipe
+    tendo digitado os zeros duas vezes, e o banco não tinha como separar o 0 digitado do 0 de nascença (§4, "A ficha: o
+    zero digitado vale zero"). **Quando um número precisa dizer duas coisas (zero e "não sei"), grave a intenção à parte
+    (`sem_custo`), e não confie no default da coluna.**
+
+73. **"Apaga tudo e grava de novo" quebra quando outra tabela aponta para a linha.** O Salvar do financeiro apagava todas
+    as parcelas da obra e gravava de novo. Desde que a conciliação casa o recebimento com a parcela
+    (`extrato_rateio.parcela_id`, 15/09), a parcela casada não pode ser apagada, e o Salvar de 26 obras dava erro em inglês
+    depois de já ter gravado a ficha. Nas outras, a data do recebimento e a observação iam embora a cada salvamento, sem
+    erro nenhum. **Para gravar uma lista, atualize o que já existe pelo id, numa transação só, e diga em português o que
+    não pode mudar.**
+
 ---
 
 ## 10. Estado e pendências
@@ -4815,6 +4901,15 @@ Conferido no banco em **22/09/2026**.
       hora, é R$ 0,73). Com o Fio B subindo: 2027 (75%) compensado 0,699 e 30% = 0,779; 2028
       (90%) 0,667 e 0,756, com a tarifa de hoje. O lembrete de fevereiro (`tarifa-lembrete`,
       degrau do Fio B) cobra a troca. A conta não entra no repositório.
+- [ ] **A ficha do financeiro nova: publicar e ver a primeira semana** (18/12; §4, "A ficha: o zero digitado vale zero").
+      O banco está no ar desde as 11h45 de 18/12; a tela vai às 18h. Até lá, a ficha aberta mostra a 4067 com o
+      prejuízo de antes (a tela velha não lê a marca do "não teve"), e o Salvar das 26 obras com parcela conciliada
+      continua dando erro. Depois de publicar, conferir:
+      - que a 4067 abre com lucro de R$ 730,00 (20,9%);
+      - o primeiro Salvar de uma obra com parcela conciliada (a 4914 é uma) passando sem erro;
+      - a primeira ficha marcada com "não teve" pela equipe (`select count(*) from obra_financeiro where cardinality(sem_custo) > 0`).
+
+      A 4367 e a 4659 (fichas de antes de 16/09 com 0 num item orçado) continuam no orçamento até alguém marcar.
 - [ ] Completar distância em km e valor. De **71 obras**: **58 sem km**,
       **23 sem valor**, 22 sem os dois — **59 com pelo menos um furo**.
       Toda obra tem ficha financeira criada; o que falta é preencher.
