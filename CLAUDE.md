@@ -6407,6 +6407,47 @@ Conferido no banco em **22/09/2026**.
         dela (armadilha 62);
       - as fases 2 a 4 (obras, financeiro e comercial, e um dia o cliente) esperam decisão do Vitor, com as mesmas
         peças: ferramentas de leitura, glossário, prova fixa e revisão.
+
+      **A primeira sexta, 18/12:**
+      - **a prova das 15h passou em 25 de 25**, das 15h00 às 15h15, por US$ 0,39 (a de 16/12 custou US$ 0,26). A
+        diferença é de duas perguntas que subiram para o modelo forte:
+        - *"alguma usina com geração baixa?"*: US$ 0,14, contra US$ 0,0035 em 16/12;
+        - *"como foi o mês de novembro da Tays?"*: US$ 0,10, contra US$ 0,0015.
+
+        Nas duas, o modelo de base pôs na resposta o número 607, barrado pela conferência. Quase certamente é o começo do
+        código interno da obra da Tays (`obra_id` c607…): a obra dela não tem número de contrato, e o modelo usou o
+        código no lugar do *"#contrato"*. A conferência tira das ferramentas o código inteiro, mas não o pedaço que vai
+        na resposta. O 607 já tinha sido barrado na simulação de 11/12. As duas respostas finais estavam certas;
+      - **a revisão das 16h05 foi ao grupo do pós-venda** (a cópia voltou às 16h05m27) e custou US$ 0,05. Ela contou 8
+        perguntas de verdade na semana, com mediana de 14 s, e 3 subiram para o modelo forte. Não propôs lição para o
+        *sim*, o que está certo: não houve erro no jeito de responder. Trouxe 4 itens do que construir. Dois pontos dela
+        estão errados, e a causa é nossa:
+        - *"a primeira resposta sobre o José Olioni saiu cortada no fim"*: não saiu. A resposta tem 842 caracteres, e a
+          cópia no grupo também. A `isabela_revisao_dados` manda à revisão só os primeiros 800 caracteres de cada
+          resposta, sem dizer que cortou. Desde 16h28 de 18/12 o texto cortado leva a marca *"[…] (cortado aqui só
+          para esta revisão; a resposta inteira tem 842 caracteres)"*, também na pergunta e nas mensagens da equipe
+          (`migrations/2026-12-18_isabela_revisao_corte_marcado.sql`). Conferido depois: fora as três marcas, a função
+          é a mesma, e os dados da semana saem iguais;
+        - *"Lívia 1, Livia de Paula 1"*: é a mesma pessoa, com dois números (abaixo);
+      - **a Lívia usa o número de final 0335, o da empresa, e o sistema não sabe que é ela.** Por ele, com o nome "Lívia"
+        no WhatsApp, ela mandou 8 mensagens no grupo do pós-venda e 5 no grupo do cliente da 5171, de 09/12 a 14/12.
+        As 5 foram gravadas como mensagem do cliente (`da_equipe = false`). Nenhum aviso falso saiu, porque a IA da
+        escada leu a conversa e viu que eram respostas. Mas a resposta por esse número não fecha a espera do cliente, e
+        por ele ela não aprova nem confirma ação no grupo (`equipe_por_fone` não acha ninguém). O conserto é o 0335 em
+        `equipe.telefones_extra` da Lívia, como o segundo número do Jefferson (§4, "Quem recebe o quê"). Antes, o Vitor
+        diz se só ela usa o 0335, porque quem estiver com ele passa a aprovar mensagem para cliente.
+
+      Falta:
+      - o 0335 no cadastro da Lívia, com o OK do Vitor;
+      - dizer no texto fixo da `isabela-grupo` que código interno (`obra_id`, `usina_id`) não vai na resposta, e que
+        obra sem contrato vai só pelo nome. Publicar e passar na prova;
+      - o que a revisão pôs para construir:
+        - uma ferramenta que liste os itens da conferência das 7h30: o Vitor pediu os 3 cards incompletos em 17/12 e
+          as obras sem usina em 18/12, e ela só via o total;
+        - a lei do ECR no glossário. A Ana perguntou em 14/12, e os fatos conferidos em 17/12 estão no item do aviso
+          da conta de 2027;
+        - mostrar a queda de comunicação junto da saúde da usina: *"107% do esperado"* e *"sem comunicação desde
+          25/11"* pareceram contraditórios.
 - [x] ~~**Aba Hoje: publicar a frase nova das usinas**~~ (11/12, armadilha 63). **No ar desde 08h57 de 12/12
       (#95)**, num sábado, a pedido do Vitor (*"pode publicar ... ainda hoje e agora"*). A regra das 18h existe
       para não deixar velha a aba de quem está trabalhando, e o painel, que tem a trava de aba velha, não mudou. A
