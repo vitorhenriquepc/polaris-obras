@@ -329,6 +329,10 @@ border-radius:11px;padding:11px;margin-bottom:7px;text-align:left;width:100%;fon
 .fitem.parcial{border-left:3px solid var(--gold)}
 .fitem.aberto{border-left:3px solid var(--muted)}
 .fitem.banco{border-left:3px solid var(--green-l)}
+.fitem.lancada{border-left:3px solid #3d6b8f}
+.fsub{font-size:10.5px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin:12px 0 7px}
+.fsub.erro{color:var(--red);text-transform:none;letter-spacing:0;font-size:12px;line-height:1.5}
+.ob.destaque{box-shadow:0 0 0 2px var(--gold)}
 .mut{color:var(--muted)}
 .fitem .cn{flex:1;min-width:0}
 .fitem .cn b{display:block;font-size:13.5px;line-height:1.3}
@@ -508,11 +512,16 @@ let FILA=null, EDIT=null, FILA_TODAS=false, RESUMO=null, ABRIR=null, ATALHO=null
 // a leitura de cada bloco que falhou (a mensagem do erro), e a vez da leitura mais nova
 let ERROS={}, CARREGANDO=0;
 let FILA_F='todas', FILA_Q='';
-// redesenha só a fila, para o campo de busca não perder o foco a cada tecla
-function redesenhaFila(){
+// a busca nas obras já lançadas (blocoBusca): a lista de todas as obras, lida na primeira busca;
+// DESTACA é a obra marcada no Obra a obra pelo "Ver o mês"
+let BUSCA_OB=null, BUSCA_ERRO=null, BUSCA_PROM=null, BUSCA_SEQ=0, DESTACA=null;
+// redesenha só a fila, para o campo de busca não perder o foco a cada tecla. Com soSeTinhaFoco, o
+// foco só volta ao campo se estava nele (o resultado da busca nas obras já lançadas chega depois)
+function redesenhaFila(soSeTinhaFoco){
   const el=document.querySelector('.fila');
   if(!el){ render(); return; }
   const inp=el.querySelector('#filaQ');
+  const tinha=!!inp && document.activeElement===inp;
   const pos=inp?inp.selectionStart:null;
   const tmp=document.createElement('div');
   tmp.innerHTML=blocoFila();
@@ -520,7 +529,7 @@ function redesenhaFila(){
   if(!sub){ render(); return; }
   el.replaceWith(sub);
   const novo=document.getElementById('filaQ');
-  if(novo){ novo.focus(); if(pos!=null) novo.setSelectionRange(pos,pos); }
+  if(novo && (tinha || !soSeTinhaFoco)){ novo.focus(); if(pos!=null) novo.setSelectionRange(pos,pos); }
 }
 let FNAT='', DRILL=null, EQUIPE=[], EQUIPE_TODOS=[], PARC=[];
 let CALC={mod:8,estr:'Cerâmico',km:0,res:null}, ESTRUTURAS=[], KITS=[];
@@ -570,6 +579,7 @@ function mesLabel(){
   return s.charAt(0).toUpperCase()+s.slice(1);
 }
 function navMes(delta){
+  DESTACA=null;
   const p=INI.split('-');
   setMes(new Date(Number(p[0]),Number(p[1])-1+delta,1));
   carregar();
@@ -610,6 +620,8 @@ async function carregar(){
   // so a ultima leitura vale: dois cliques rapidos no › punham o nome do 2o mes sobre os
   // numeros do 1o (a resposta que chegava por ultimo ganhava)
   const seq=++CARREGANDO, ini=INI, fim=FIM;
+  // a busca relê as obras depois de cada gravação (uma obra pode ter ganhado a ficha)
+  buscaEsquece();
   const r=await Promise.all([
     sb.rpc('get_dre_mensal',{p_ini:ini,p_fim:fim}),
     sb.rpc('get_dre_obras',{p_ini:ini,p_fim:fim}),
@@ -872,65 +884,145 @@ function kc(l,valor,p,cls){
 /* ---------- OBRA A OBRA ---------- */
 function blocoFila(){
   if(!FILA) return '';
-  const R=FILA.resumo||{}, it=FILA.itens||[];
-  if(!it.length) return '';
+  const it=FILA.itens||[];
   const rot={atrasado:'⚠️ Já ativada, ainda não lançada',parcial:'Falta o custo do kit',
              banco:'O banco já pagou o kit: falta trazer para a ficha',
              aberto:'Em obra — ainda não tem custo fechado'};
-  // filtros: por situação e por texto
-  const nAnd=it.filter(x=>x.situacao==='aberto').length;
-  const nCon=it.filter(x=>x.situacao!=='aberto').length;
-  let arr=it.slice();
-  if(FILA_F==='andamento') arr=arr.filter(x=>x.situacao==='aberto');
-  else if(FILA_F==='concluida') arr=arr.filter(x=>x.situacao!=='aberto');
   // sem acento dos dois lados: "joao" acha "JOÃO", e "#4067" acha o contrato
   const q=semAcento(String(FILA_Q||'').trim());
-  if(q){
-    const qc=q.replace(/^#\s*/,'');
-    arr=arr.filter(x=>semAcento(x.cliente).includes(q)
-                    || String(x.contrato||'').includes(qc));
-  }
-
-  let h='<div class="fila"><h3>📋 Ainda não lançadas — '+it.length+'</h3>';
-
-  h+='<input class="fbusca" id="filaQ" value="'+esc(FILA_Q)+'" placeholder="🔍 Buscar por nome do cliente ou contrato..." '+
+  const qc=q.replace(/^#\s*/,'');
+  const casa=function(x){
+    return semAcento(x.cliente).includes(q) || (qc!=='' && String(x.contrato||'').includes(qc));
+  };
+  const busca='<input class="fbusca" id="filaQ" value="'+esc(FILA_Q)+'" '+
+     'placeholder="🔍 Buscar obra por nome do cliente ou contrato..." '+
      'oninput="FILA_Q=this.value;redesenhaFila()">';
+  let h='<div class="fila">', achou=0;
 
-  h+='<div class="ffiltros">'+
-     '<button class="'+(FILA_F==='todas'?'on':'')+'" onclick="FILA_F=\'todas\';render()">Todas <b>'+it.length+'</b></button>'+
-     '<button class="'+(FILA_F==='andamento'?'on':'')+'" onclick="FILA_F=\'andamento\';render()">🏗️ Em obra <b>'+nAnd+'</b></button>'+
-     '<button class="'+(FILA_F==='concluida'?'on':'')+'" onclick="FILA_F=\'concluida\';render()">✅ Concluídas <b>'+nCon+'</b></button>'+
-     '</div>';
+  if(it.length){
+    // filtros: por situação e por texto
+    const nAnd=it.filter(x=>x.situacao==='aberto').length;
+    const nCon=it.filter(x=>x.situacao!=='aberto').length;
+    let arr=it.slice();
+    if(FILA_F==='andamento') arr=arr.filter(x=>x.situacao==='aberto');
+    else if(FILA_F==='concluida') arr=arr.filter(x=>x.situacao!=='aberto');
+    if(q) arr=arr.filter(casa);
+    achou=arr.length;
 
-  h+='<div class="dica" style="margin:0 0 10px">Dá para lançar mesmo com a obra em andamento — '+
-     'os valores podem ser ajustados depois.</div>';
+    h+='<h3>📋 Ainda não lançadas — '+it.length+'</h3>'+busca;
+    h+='<div class="ffiltros">'+
+       '<button class="'+(FILA_F==='todas'?'on':'')+'" onclick="FILA_F=\'todas\';render()">Todas <b>'+it.length+'</b></button>'+
+       '<button class="'+(FILA_F==='andamento'?'on':'')+'" onclick="FILA_F=\'andamento\';render()">🏗️ Em obra <b>'+nAnd+'</b></button>'+
+       '<button class="'+(FILA_F==='concluida'?'on':'')+'" onclick="FILA_F=\'concluida\';render()">✅ Concluídas <b>'+nCon+'</b></button>'+
+       '</div>';
+    h+='<div class="dica" style="margin:0 0 10px">Dá para lançar mesmo com a obra em andamento — '+
+       'os valores podem ser ajustados depois. A busca acha também a obra já lançada, para editar.</div>';
 
-  if(!arr.length){
-    // devolve o bloco, como o resto: ate 18/12 escrevia num "box" que nao existe, e o erro
-    // derrubava a aba inteira (o Obra a obra nao abria mais ate recarregar a pagina)
-    return h+'<div class="vazio" style="padding:20px"><b>Nada encontrado com esse filtro.</b></div></div>';
+    const mostra=FILA_TODAS?arr:arr.slice(0,8);
+    for(let i=0;i<mostra.length;i++){
+      const o=mostra[i];
+      const tri = (o.trilha && o.trilha!=='padrao')
+        ? '<span class="ftrilha">'+esc(o.trilha_icone||'')+' '+esc(o.trilha_nome||o.trilha)+'</span>' : '';
+      h+='<div class="fitem '+esc(o.situacao)+'"><div class="cn"><b>'+esc(o.cliente)+'</b>'+tri+
+        '<span>'+(o.contrato?'#'+esc(o.contrato)+' · ':'')+
+        (o.kwp?n(o.kwp).toFixed(2)+' kWp · ':'')+
+        (o.situacao==='banco'&&n(o.kit_banco)>0
+          ? 'O banco já pagou '+moeda(o.kit_banco)+' de kit: falta trazer para a ficha'
+          : esc(rot[o.situacao]||o.situacao))+
+        (o.valor_projeto?' · proposta '+moeda(o.valor_projeto):'')+'</span></div>'+
+        '<div class="acts">'+
+        '<button class="bmini go" onclick="abrirFin(\''+o.id+'\')">Lançar</button>'+
+        '<button class="bmini" onclick="dispensarFin(\''+o.id+'\')" title="Tirar da fila">✕</button>'+
+        '</div></div>';
+    }
+    if(arr.length>8) h+='<button class="bmini" style="width:100%;margin-top:6px" onclick="FILA_TODAS=!FILA_TODAS;render()">'+
+      (FILA_TODAS?'Mostrar menos':'Ver todas as '+arr.length)+'</button>';
+  } else {
+    // sem nada esperando lançamento, a busca continua: é por ela que se acha a obra já lançada
+    h+='<h3>🔍 Buscar obra</h3>'+busca+
+       '<div class="dica" style="margin:0 0 4px">Nenhuma obra esperando lançamento. '+
+       'Para editar uma obra já lançada, busque pelo nome ou pelo contrato.</div>';
   }
 
-  const mostra=FILA_TODAS?arr:arr.slice(0,8);
-  for(let i=0;i<mostra.length;i++){
-    const o=mostra[i];
-    const tri = (o.trilha && o.trilha!=='padrao')
-      ? '<span class="ftrilha">'+esc(o.trilha_icone||'')+' '+esc(o.trilha_nome||o.trilha)+'</span>' : '';
-    h+='<div class="fitem '+esc(o.situacao)+'"><div class="cn"><b>'+esc(o.cliente)+'</b>'+tri+
-      '<span>'+(o.contrato?'#'+esc(o.contrato)+' · ':'')+
-      (o.kwp?n(o.kwp).toFixed(2)+' kWp · ':'')+
-      (o.situacao==='banco'&&n(o.kit_banco)>0
-        ? 'O banco já pagou '+moeda(o.kit_banco)+' de kit: falta trazer para a ficha'
-        : esc(rot[o.situacao]||o.situacao))+
-      (o.valor_projeto?' · proposta '+moeda(o.valor_projeto):'')+'</span></div>'+
-      '<div class="acts">'+
-      '<button class="bmini go" onclick="abrirFin(\''+o.id+'\')">Lançar</button>'+
-      '<button class="bmini" onclick="dispensarFin(\''+o.id+'\')" title="Tirar da fila">✕</button>'+
-      '</div></div>';
+  /* A obra que já saiu desta lista também aparece na busca. Até 18/12 a busca só olhava a fila:
+     a obra lançada (o RINALDO, 4519, salvo em 17/12) saía dela e só aparecia no Obra a obra do
+     mês dela (a conclusão, a instalação ou o fechamento), e a tela abre no mês de hoje. */
+  let certo=true;
+  if(q){
+    const b=blocoBusca(it, casa);
+    h+=b.html; achou+=b.achou; certo=b.certo;
   }
-  if(arr.length>8) h+='<button class="bmini" style="width:100%;margin-top:6px" onclick="FILA_TODAS=!FILA_TODAS;render()">'+
-    (FILA_TODAS?'Mostrar menos':'Ver todas as '+arr.length)+'</button>';
+  if(!achou && certo && (q || it.length))
+    h+='<div class="vazio" style="padding:20px"><b>Nada encontrado com esse filtro.</b></div>';
   return h+'</div>';
+}
+
+// todas as obras, para a busca: lidas na primeira busca e de novo depois de cada carregar()
+function buscaCarrega(){
+  if(BUSCA_PROM) return BUSCA_PROM;
+  const seq=++BUSCA_SEQ;
+  BUSCA_PROM=Promise.all([
+    sb.from('obras').select('id,cliente,contrato,data_fechamento,data_instalacao,data_conclusao,cancelada_em').order('cliente'),
+    sb.from('obra_financeiro').select('obra_id,dispensado')
+  ]).then(function(r){
+    if(seq!==BUSCA_SEQ) return;
+    const e=(r[0].error&&(r[0].error.message||'erro sem mensagem'))||(r[1].error&&(r[1].error.message||'erro sem mensagem'));
+    if(e){ BUSCA_ERRO=e; BUSCA_OB=null; return; }
+    const fichas={};
+    (r[1].data||[]).forEach(function(f){ fichas[f.obra_id]=f; });
+    BUSCA_OB=(r[0].data||[]).map(function(o){ return Object.assign({}, o, {ficha:fichas[o.id]||null}); });
+    BUSCA_ERRO=null;
+  }, function(e){
+    if(seq===BUSCA_SEQ){ BUSCA_ERRO=(e&&e.message)||'falha de rede'; BUSCA_OB=null; }
+  }).then(function(){
+    // redesenha só se a busca continua na tela; o foco só volta ao campo se estava nele
+    if(seq===BUSCA_SEQ && ABA==='obras' && document.querySelector('.fila')) redesenhaFila(true);
+  });
+  return BUSCA_PROM;
+}
+function buscaEsquece(){ BUSCA_OB=null; BUSCA_ERRO=null; BUSCA_PROM=null; BUSCA_SEQ++; }
+function blocoBusca(it, casa){
+  if(BUSCA_ERRO)
+    return {achou:0, certo:false, html:'<div class="fsub erro">Não consegui procurar nas obras já lançadas: '+
+      esc(BUSCA_ERRO)+' <button class="bmini" onclick="buscaEsquece();redesenhaFila()">Tentar de novo</button></div>'};
+  if(!BUSCA_OB){
+    buscaCarrega();
+    return {achou:0, certo:false, html:'<div class="dica" style="margin:10px 0 4px">Procurando também nas obras já lançadas...</div>'};
+  }
+  const naFila={};
+  it.forEach(function(x){ naFila[x.id]=1; });
+  const ach=BUSCA_OB.filter(function(o){ return !naFila[o.id] && casa(o); });
+  if(!ach.length) return {achou:0, certo:true, html:''};
+  let h='<div class="fsub">Já lançadas e fora desta lista — '+ach.length+'</div>';
+  ach.slice(0,10).forEach(function(o){ h+=itemBusca(o); });
+  if(ach.length>10) h+='<div class="dica">E mais '+(ach.length-10)+': escreva mais do nome ou o contrato.</div>';
+  return {achou:ach.length, certo:true, html:h};
+}
+function itemBusca(o){
+  // o mês do Obra a obra é o da get_dre_obras: a conclusão, a instalação ou o fechamento
+  const ref=o.data_conclusao||o.data_instalacao||o.data_fechamento||null;
+  const mes=ref?String(ref).slice(0,7)+'-01':null;
+  let onde;
+  if(o.cancelada_em) onde='obra cancelada: fora do Obra a obra';
+  else if(!o.ficha) onde='ainda sem ficha no financeiro';
+  else if(!mes) onde='sem data: fora do Obra a obra';
+  else if(mes===INI) onde='no Obra a obra deste mês, logo abaixo';
+  else onde='no Obra a obra de '+mesNome(mes);
+  const irMes=!o.cancelada_em && o.ficha && mes && mes!==INI;
+  return '<div class="fitem lancada"><div class="cn"><b>'+esc(o.cliente)+'</b><span>'+
+    (o.contrato?'#'+esc(o.contrato)+' · ':'')+esc(onde)+(o.ficha&&o.ficha.dispensado?' · dispensada':'')+'</span></div>'+
+    '<div class="acts"><button class="bmini go" onclick="abrirFin(\''+o.id+'\')">'+(o.ficha?'Abrir ficha':'Lançar')+'</button>'+
+    (irMes?'<button class="bmini" onclick="irMesObra(\''+mes+'\',\''+o.id+'\')">Ver o mês</button>':'')+
+    '</div></div>';
+}
+// leva o Obra a obra para o mês da obra e marca o cartão dela
+async function irMesObra(mes, id){
+  const p=String(mes).split('-');
+  setMes(new Date(Number(p[0]), Number(p[1])-1, 1));
+  ABA='obras'; DESTACA=id||null;
+  await carregar();
+  const el=document.querySelector('.ob.destaque');
+  if(el && el.scrollIntoView) el.scrollIntoView({block:'center'});
 }
 
 function viewObras(){
@@ -974,7 +1066,7 @@ function cardObra(o){
   const wI=Math.max(0,Math.min(100,(n(o.imposto)+n(o.comissao)+n(o.operacional))/preco*100));
   const wR=Math.max(0,Math.min(100,rat/preco*100));
   const wM=Math.max(0,100-wD-wI-wR);
-  let h='<button class="ob '+cls+'" onclick="verObra(\''+o.id+'\')"><div class="top">'+
+  let h='<button class="ob '+cls+(o.id===DESTACA?' destaque':'')+'" onclick="verObra(\''+o.id+'\')"><div class="top">'+
     '<div class="nm">'+esc(o.cliente)+'</div>'+
     '<div class="mg"><div class="v" style="color:'+cor+'">'+pct(ml)+'</div><div class="k">margem líq.</div></div>'+
     '</div><div class="meta">'+
