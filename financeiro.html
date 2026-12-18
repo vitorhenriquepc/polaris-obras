@@ -260,10 +260,31 @@ border:1px solid rgba(245,166,35,.3);border-radius:5px;padding:2px 7px;margin-le
 .ciac.dif{color:var(--gold)}
 .ciac[hidden]{display:none}
 .vd .vdb{margin-top:9px;padding:6px 12px;font-size:12px}
-.parc-conc{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 2px;
-  border-bottom:1px solid var(--border);font-size:13px;font-weight:700}
-.parc-conc .num{font-variant-numeric:tabular-nums}
-.parc-conc small{font-size:11px;font-weight:600;color:var(--green-l)}
+/* As parcelas: uma linha por parcela, com o valor, o vencimento e, na recebida, o dia em que o
+   dinheiro entrou (18/12). No celular, duas linhas por parcela: antes cada campo ia numa linha
+   e a parcela ocupava 203 px. */
+.parc-h,.parc{display:grid;gap:6px 10px;align-items:center;
+  grid-template-columns:30px minmax(0,1fr) minmax(0,1.15fr) auto minmax(0,1.15fr) 34px}
+.parc{grid-template-areas:"n v d s r x";padding:8px 0;border-top:1px solid var(--border)}
+.parc-h{font-size:10px;color:var(--muted);font-weight:800;text-transform:uppercase;letter-spacing:.5px;padding:0 0 5px}
+.parc .pn{grid-area:n;font-size:12px;font-weight:800;color:var(--muted)}
+.parc .pv{grid-area:v;min-width:0}
+.parc .pd{grid-area:d;min-width:0}
+.parc .ps{grid-area:s;white-space:nowrap}
+.parc .pr{grid-area:r;min-width:0}
+.parc .px{grid-area:x}
+.parc .pt{font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+.parc .sr{grid-column:s-start/r-end;grid-row:s-start/s-end;font-size:11px;font-weight:600;color:var(--green-l)}
+.parc label{display:none}
+.parc .ph{grid-column:1/-1;font-size:11.5px;font-weight:600;color:var(--gold);line-height:1.4;margin-top:2px}
+.parc .ph[hidden]{display:none}
+@media(max-width:620px){
+  .parc-h{display:none}
+  .parc{grid-template-columns:24px minmax(0,1fr) minmax(0,1fr) 34px;grid-template-areas:"n v d x" ". s r r";
+    align-items:end}
+  .parc label{display:block;min-height:0}
+  .parc .pn{padding-bottom:12px}
+}
 .cib{background:var(--card2);border:1px solid var(--border);color:var(--txt);
   border-radius:8px;padding:3px 10px;font-family:inherit;font-size:11px;
   font-weight:700;cursor:pointer;white-space:nowrap}
@@ -307,6 +328,8 @@ border-radius:11px;padding:11px;margin-bottom:7px;text-align:left;width:100%;fon
 .fitem.atrasado{border-left:3px solid var(--red)}
 .fitem.parcial{border-left:3px solid var(--gold)}
 .fitem.aberto{border-left:3px solid var(--muted)}
+.fitem.banco{border-left:3px solid var(--green-l)}
+.mut{color:var(--muted)}
 .fitem .cn{flex:1;min-width:0}
 .fitem .cn b{display:block;font-size:13.5px;line-height:1.3}
 .fitem .cn span{font-size:11px;color:var(--muted);font-weight:600}
@@ -402,6 +425,9 @@ border-radius:18px;padding:7px 13px;font-family:inherit;font-size:12px;font-weig
 .ratlin .vlr{text-align:right;font-variant-numeric:tabular-nums}
 .ratlin .obusca::placeholder{color:var(--muted);opacity:.7}
 @media(max-width:640px){.ratlin{grid-template-columns:1fr 1fr;gap:5px}}
+.ratav{font-size:11px;font-weight:600;color:var(--muted);margin:-2px 0 8px;line-height:1.4}
+.ratav.falta{color:var(--gold)}
+.ratav.ok{color:var(--green-l)}
 .ratfoot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
 .ratfoot .ok{font-size:12px;color:#58b868;font-weight:700}
 .ratfoot .falta{font-size:12px;color:var(--gold);font-weight:700}
@@ -475,8 +501,12 @@ const LOGO_D='https://obras.polarisenergiasolar.com/logo.png';
 const LOGO_L='https://obras.polarisenergiasolar.com/logo-claro.png';
 
 let ABA='dre', INI=null, FIM=null, RATEIO='obra';
+// o extrato aberto na aba Extrato: BLISTA diz que ha lista para redesenhar, BCONTA de qual conta
+let BLISTA=false, BCONTA=null;
 let DRE=null, OBRAS=null, FLUXO=null, DESEMP=null, KPI=null, CONTAS=[], PARAMS=[], ORIGENS=[];
 let FILA=null, EDIT=null, FILA_TODAS=false, RESUMO=null, ABRIR=null, ATALHO=null, VERCONTAS=false;
+// a leitura de cada bloco que falhou (a mensagem do erro), e a vez da leitura mais nova
+let ERROS={}, CARREGANDO=0;
 let FILA_F='todas', FILA_Q='';
 // redesenha só a fila, para o campo de busca não perder o foco a cada tecla
 function redesenhaFila(){
@@ -492,7 +522,7 @@ function redesenhaFila(){
   const novo=document.getElementById('filaQ');
   if(novo){ novo.focus(); if(pos!=null) novo.setSelectionRange(pos,pos); }
 }
-let FNAT='', DRILL=null, EQUIPE=[], PARC=[];
+let FNAT='', DRILL=null, EQUIPE=[], EQUIPE_TODOS=[], PARC=[];
 let CALC={mod:8,estr:'Cerâmico',km:0,res:null}, ESTRUTURAS=[], KITS=[];
 let DESV=null, VERDESV=false, PROV_DESDE=null;
 function fnat(v,l){return '<button class="stb'+(FNAT===v?' on':'')+'" onclick="FNAT=\''+v+'\';render()">'+l+'</button>';}
@@ -517,6 +547,15 @@ function moeda(v){return n(v).toLocaleString('pt-BR',{style:'currency',currency:
 function moeda2(v){return n(v).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});}
 function pct(v){return (n(v)*100).toFixed(1).replace('.',',')+'%';}
 function dataBR(d){if(!d)return'—';const p=String(d).split('T')[0].split('-');return p[2]+'/'+p[1]+'/'+p[0];}
+// para comparar nomes: "João" e "JOAO" sao o mesmo
+function semAcento(s){return String(s==null?'':s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();}
+// '2026-09-01' -> 'setembro/2026'
+function mesNome(d){
+  if(!d) return '';
+  const p=String(d).split('-');
+  const nomes=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+  return (nomes[Number(p[1])-1]||'')+'/'+p[0];
+}
 function iso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 async function sair(){await sb.auth.signOut();location.href='login.html';}
 
@@ -561,30 +600,51 @@ async function boot(){
   const tk=await sb.from('tabela_kits').select('*').order('qtd_modulos');
   KITS=tk.data||[];
   const eq=await sb.from('equipe').select('id,nome,papel,vende,ativo');
+  EQUIPE_TODOS=eq.data||[];
   EQUIPE=(eq.data||[]).filter(function(p){return (p.papel==='Vendedor'||p.vende) && p.ativo!==false;});
   if(PARAMS.length&&PARAMS[0].rateio_base) RATEIO=PARAMS[0].rateio_base;
   await carregar();
 }
 
 async function carregar(){
+  // so a ultima leitura vale: dois cliques rapidos no › punham o nome do 2o mes sobre os
+  // numeros do 1o (a resposta que chegava por ultimo ganhava)
+  const seq=++CARREGANDO, ini=INI, fim=FIM;
   const r=await Promise.all([
-    sb.rpc('get_dre_mensal',{p_ini:INI,p_fim:FIM}),
-    sb.rpc('get_dre_obras',{p_ini:INI,p_fim:FIM}),
-    sb.rpc('get_fluxo_caixa',{p_ini:INI,p_fim:FIM}),
-    sb.rpc('get_financeiro_desempenho',{p_ini:INI,p_fim:FIM}),
+    sb.rpc('get_dre_mensal',{p_ini:ini,p_fim:fim}),
+    sb.rpc('get_dre_obras',{p_ini:ini,p_fim:fim}),
+    sb.rpc('get_fluxo_caixa',{p_ini:ini,p_fim:fim}),
+    sb.rpc('get_financeiro_desempenho',{p_ini:ini,p_fim:fim}),
     sb.rpc('get_fila_financeiro'),
-    sb.rpc('get_resumo_financeiro',{p_ini:INI,p_fim:FIM}),
-    sb.rpc('get_desvios',{p_ini:INI,p_fim:FIM}),
-    sb.rpc('get_kpis_financeiro',{p_ini:INI,p_fim:FIM})
+    sb.rpc('get_resumo_financeiro',{p_ini:ini,p_fim:fim}),
+    sb.rpc('get_desvios',{p_ini:ini,p_fim:fim}),
+    sb.rpc('get_kpis_financeiro',{p_ini:ini,p_fim:fim})
   ]);
+  if(seq!==CARREGANDO) return;
   if(r[0].error||!r[0].data){
-    document.getElementById('app').innerHTML='<div class="center"><span style="font-size:32px">🔒</span>'+
-      '<br><br><b>Sem permissão financeira.</b><br>Seu usuário precisa ser admin ou nível financeiro.</div>';
+    const e=r[0].error, msg=(e&&e.message)||'';
+    // "sem permissao" so quando e isso: o timeout e a queda de rede tambem caiam aqui
+    if(!e || /permiss|not allowed/i.test(msg) || e.code==='42501'){
+      document.getElementById('app').innerHTML='<div class="center"><span style="font-size:32px">🔒</span>'+
+        '<br><br><b>Sem permissão financeira.</b><br>Seu usuário precisa ser admin ou nível financeiro.</div>';
+    } else {
+      document.getElementById('app').innerHTML='<div class="center"><span style="font-size:32px">⚠️</span>'+
+        '<br><br><b>Não consegui carregar o financeiro de '+esc(mesLabel())+'.</b><br>'+esc(msg)+
+        '<br><br><button class="bmini go" onclick="carregar()">Tentar de novo</button></div>';
+    }
     return;
   }
+  // a leitura que falhou nao vira "nada lancado": cada aba diz o erro (avisoFalha)
+  const er=function(x){ return x&&x.error ? (x.error.message||'erro sem mensagem') : null; };
+  ERROS={obras:er(r[1]), fluxo:er(r[2]), desemp:er(r[3]), fila:er(r[4]), resumo:er(r[5]), desv:er(r[6]), kpi:er(r[7])};
   DRE=r[0].data; OBRAS=r[1].data; FLUXO=r[2].data; DESEMP=r[3].data; FILA=r[4].data; RESUMO=r[5].data; DESV=r[6].data;
   KPI=r[7]&&r[7].data?r[7].data:null;
   render();
+}
+function avisoFalha(oque, chave){
+  if(!ERROS[chave]) return '';
+  return '<div class="aviso">⚠️ <b>Não consegui ler '+oque+' de '+esc(mesLabel())+'</b> ('+esc(ERROS[chave])+'). '+
+         '<button class="bmini" onclick="carregar()">Tentar de novo</button></div>';
 }
 
 function render(){
@@ -612,6 +672,9 @@ function render(){
   else h+=viewParam();
   h+='</div>';
   document.getElementById('app').innerHTML=h;
+  // a lista do extrato e desenhada a parte (desenhaBanco): o render a apagava, e ela sumia
+  // depois de Lancar e de Desfazer (o carregar() redesenha a tela inteira)
+  if(ABA==='banco' && BLISTA) desenhaBanco();
 }
 function irAba(a){
   ABA=a; render(); window.scrollTo(0,0);
@@ -627,6 +690,7 @@ function blocoPeriodo(){
 
 /* ---------- RESUMO DO MÊS ---------- */
 function viewDRE(){
+  if(ERROS.resumo) return avisoFalha('o resumo','resumo');
   const C=(RESUMO&&RESUMO.cascata)||{};
   const rec=n(C.receita);
   if(rec===0 && n(C.estrutura)===0 && n(C.obra)===0){
@@ -682,6 +746,7 @@ function viewDRE(){
 }
 
 function blocoDesvio(){
+  if(ERROS.desv) return avisoFalha('o orçado × real','desv');
   if(!DESV || !n(DESV.obras)) return '';
   const d=n(DESV.desvio_pct), ant=DESV.desvio_pct_anterior;
   const acima = d>0;
@@ -810,6 +875,7 @@ function blocoFila(){
   const R=FILA.resumo||{}, it=FILA.itens||[];
   if(!it.length) return '';
   const rot={atrasado:'⚠️ Já ativada, ainda não lançada',parcial:'Falta o custo do kit',
+             banco:'O banco já pagou o kit: falta trazer para a ficha',
              aberto:'Em obra — ainda não tem custo fechado'};
   // filtros: por situação e por texto
   const nAnd=it.filter(x=>x.situacao==='aberto').length;
@@ -817,10 +883,12 @@ function blocoFila(){
   let arr=it.slice();
   if(FILA_F==='andamento') arr=arr.filter(x=>x.situacao==='aberto');
   else if(FILA_F==='concluida') arr=arr.filter(x=>x.situacao!=='aberto');
-  if(FILA_Q){
-    const q=FILA_Q.toLowerCase();
-    arr=arr.filter(x=>(x.cliente||'').toLowerCase().includes(q)
-                    || String(x.contrato||'').includes(q));
+  // sem acento dos dois lados: "joao" acha "JOÃO", e "#4067" acha o contrato
+  const q=semAcento(String(FILA_Q||'').trim());
+  if(q){
+    const qc=q.replace(/^#\s*/,'');
+    arr=arr.filter(x=>semAcento(x.cliente).includes(q)
+                    || String(x.contrato||'').includes(qc));
   }
 
   let h='<div class="fila"><h3>📋 Ainda não lançadas — '+it.length+'</h3>';
@@ -838,8 +906,9 @@ function blocoFila(){
      'os valores podem ser ajustados depois.</div>';
 
   if(!arr.length){
-    box.innerHTML = h+'<div class="vazio" style="padding:20px"><b>Nada encontrado com esse filtro.</b></div></div>';
-    return;
+    // devolve o bloco, como o resto: ate 18/12 escrevia num "box" que nao existe, e o erro
+    // derrubava a aba inteira (o Obra a obra nao abria mais ate recarregar a pagina)
+    return h+'<div class="vazio" style="padding:20px"><b>Nada encontrado com esse filtro.</b></div></div>';
   }
 
   const mostra=FILA_TODAS?arr:arr.slice(0,8);
@@ -849,7 +918,10 @@ function blocoFila(){
       ? '<span class="ftrilha">'+esc(o.trilha_icone||'')+' '+esc(o.trilha_nome||o.trilha)+'</span>' : '';
     h+='<div class="fitem '+esc(o.situacao)+'"><div class="cn"><b>'+esc(o.cliente)+'</b>'+tri+
       '<span>'+(o.contrato?'#'+esc(o.contrato)+' · ':'')+
-      (o.kwp?n(o.kwp).toFixed(2)+' kWp · ':'')+esc(rot[o.situacao]||o.situacao)+
+      (o.kwp?n(o.kwp).toFixed(2)+' kWp · ':'')+
+      (o.situacao==='banco'&&n(o.kit_banco)>0
+        ? 'O banco já pagou '+moeda(o.kit_banco)+' de kit: falta trazer para a ficha'
+        : esc(rot[o.situacao]||o.situacao))+
       (o.valor_projeto?' · proposta '+moeda(o.valor_projeto):'')+'</span></div>'+
       '<div class="acts">'+
       '<button class="bmini go" onclick="abrirFin(\''+o.id+'\')">Lançar</button>'+
@@ -863,7 +935,8 @@ function blocoFila(){
 
 function viewObras(){
   const T=(OBRAS&&OBRAS.totais)||{}, lista=(OBRAS&&OBRAS.obras)||[];
-  const fila=blocoFila();
+  const fila=blocoFila()+avisoFalha('a fila do que falta lançar','fila');
+  if(ERROS.obras) return fila+avisoFalha('as obras','obras');
   if(!lista.length){
     return fila+'<div class="vazio"><span class="i">🏗️</span><b>Nenhuma obra lançada em '+esc(mesLabel())+'.</b><br>'+
       'Use a fila acima para lançar, ou navegue para outro mês.</div>';
@@ -1126,6 +1199,13 @@ function acaoLinha(campo){
   if(s.tipo==='previsto')
     return '<div class="ciac"'+id+'><span>sem valor na ficha nem no banco — entra na margem pelo <b>orçamento</b></span>'+
            bt('puxaPrevisto','usar o previsto','prev')+bt('naoTeve','não teve')+'</div>';
+  // imposto e comissao em branco contam zero na margem (nao tem orcamento): diz quanto seria
+  if(s.tipo==='nada' && (campo==='imposto_valor'||campo==='comissao_valor')){
+    const sg=sugestaoEncargo(campo);
+    return '<div class="ciac dif"'+id+'><span>em branco: conta zero na margem'+
+           (sg?' — pelos parâmetros, <b>'+moeda2(sg.valor)+'</b> ('+pct(sg.taxa)+' do preço)':'')+'</span>'+
+           (sg?bt('puxaEncargo','usar '+moeda2(sg.valor)):'')+bt('naoTeve','não teve')+'</div>';
+  }
   return '<div class="ciac"'+id+' hidden></div>';
 }
 function atualizaAcao(campo){
@@ -1292,13 +1372,39 @@ async function abrirFin(id){
   if(!Array.isArray(EDIT.fin.sem_custo)) EDIT.fin.sem_custo=[];
   // parcela casada com o extrato: o valor e a baixa vem do banco, entao ela fica travada
   // na tela (o Salvar apagava e regravava todas, e a casada nao pode ser apagada)
-  let casadas={};
+  let casadas={}, erroCasadas=null;
   try{
     const cr=await sb.from('extrato_rateio').select('parcela_id').eq('obra_id',id).not('parcela_id','is',null);
+    if(cr.error) erroCasadas=cr.error.message;
     (cr.data||[]).forEach(function(x){ casadas[x.parcela_id]=1; });
-  }catch(e){}
-  PARC=(pp.data||[]).map(function(x){return {id:x.id, numero:x.numero, valor:x.valor,
-    vencimento:x.vencimento, recebida:x.recebida, recebida_em:x.recebida_em, conciliada:!!casadas[x.id]};});
+  }catch(e){ erroCasadas=e.message; }
+  /* As parcelas que nao carregaram nao podem virar "nenhuma parcela": o Salvar mandava a lista
+     vazia, e o banco apagava as que nao estao casadas com o extrato. Sem elas, a ficha salva os
+     valores e nao mexe nas parcelas (p_parcelas nulo). */
+  EDIT.parcErro = (pp.error && pp.error.message) || erroCasadas || null;
+  PARC=EDIT.parcErro ? [] : (pp.data||[]).map(function(x){return {id:x.id, numero:x.numero, valor:x.valor,
+    vencimento:x.vencimento, recebida:x.recebida, recebida_em:x.recebida_em, conciliada:!!casadas[x.id],
+    // como veio do banco: a recebida sem data de antes de 18/12 pode continuar sem data
+    orig_recebida:!!x.recebida, orig_recebida_em:x.recebida_em||null};});
+  /* O custo fixo que entra no resultado e o do MES DA OBRA (o mesmo do Obra a obra: conclusao,
+     instalacao ou fechamento), e nao o do mes aberto na tela. Ate 18/12 a ficha descontava o do
+     mes da tela: a 4067 (dezembro) aberta com setembro na tela mostrava prejuizo de R$ 6.152. */
+  const ref=o.data.data_conclusao||o.data.data_instalacao||o.data.data_fechamento||null;
+  EDIT.rateio={mes:null};
+  if(ref){
+    const mi=String(ref).slice(0,7)+'-01';
+    const mf=iso(new Date(Number(mi.slice(0,4)), Number(mi.slice(5,7)), 0));
+    EDIT.rateio.mes=mi;
+    try{
+      const rd=await sb.rpc('get_dre_mensal',{p_ini:mi,p_fim:mf});
+      if(rd.error||!rd.data) EDIT.rateio.erro=(rd.error&&rd.error.message)||'sem resposta';
+      else {
+        const RT=rd.data.rateio||{};
+        EDIT.rateio.por_obra=n(RT.por_obra); EDIT.rateio.custo_fixo=n(RT.custo_fixo_total);
+        EDIT.rateio.qtd=n(RT.qtd_obras);
+      }
+    }catch(e){ EDIT.rateio.erro=e.message; }
+  }
   const F0=EDIT.fin;
   if((F0.custo_operacional==null||Number(F0.custo_operacional)===0) && !semCusto('custo_operacional') &&
      o.data.qtd_modulos>0 && PARAMS.length){
@@ -1322,11 +1428,20 @@ function renderFin(){
     h+='<option value="'+esc(EQUIPE[i].id)+'"'+(O.vendedor_id===EQUIPE[i].id?' selected':'')+'>'+
        esc(EQUIPE[i].nome)+'</option>';
   }
+  // quem vendeu e saiu da lista (inativo) continua aparecendo: sem isto o select mostrava
+  // "Sem vendedor" e o Salvar apagava o vendedor da obra
+  if(O.vendedor_id && !EQUIPE.some(function(e){ return e.id===O.vendedor_id; })){
+    const ant=EQUIPE_TODOS.filter(function(e){ return e.id===O.vendedor_id; })[0];
+    h+='<option value="'+esc(O.vendedor_id)+'" selected>'+esc(ant?ant.nome:'vendedor de antes')+' (inativo)</option>';
+  }
   h+='</select></div><div class="cp"><label>Origem do lead</label><select id="eOrigem">'+
      '<option value="">— Não informado —</option>';
   for(let i=0;i<ORIGENS.length;i++){
     h+='<option value="'+esc(ORIGENS[i].codigo)+'"'+(O.origem_lead===ORIGENS[i].codigo?' selected':'')+'>'+
        esc(ORIGENS[i].nome)+'</option>';
+  }
+  if(O.origem_lead && !ORIGENS.some(function(x){ return x.codigo===O.origem_lead; })){
+    h+='<option value="'+esc(O.origem_lead)+'" selected>'+esc(O.origem_lead)+' (inativa)</option>';
   }
   h+='</select></div></div>'+
      '<div class="dica">Os dois gravam direto na obra — não precisa ir no painel.</div></div>';
@@ -1386,10 +1501,11 @@ function renderFin(){
      '<div id="prevBox"></div></div>';
 
   h+='<div class="reg"><h3>Recebimento</h3><div id="parcBox"></div>'+
+     (EDIT.parcErro ? '' :
      '<div class="lin" style="margin-top:8px"><button class="bmini" onclick="addParcela()">+ Adicionar parcela</button>'+
      '<button class="bmini" onclick="gerarParcelas()">Dividir em N vezes</button></div>'+
      '<div class="dica">Sem parcela cadastrada, a obra fica como <b>Em aberto</b>. '+
-     'Quando todas estiverem recebidas, vira <b>Quitado</b> sozinho.</div></div>';
+     'Quando todas estiverem recebidas, vira <b>Quitado</b> sozinho.</div>')+'</div>';
 
   h+='<button class="salvar" id="bFin" onclick="salvarFin()">Salvar</button></div>';
   document.getElementById('dw').innerHTML=h;
@@ -1437,22 +1553,44 @@ async function calcPrevistoLote(){
 }
 async function calcularPrevistoObra(){
   const estr=document.getElementById('eEstr').value;
-  const km=parseFloat(document.getElementById('eKm').value)||0;
+  const kmEl=document.getElementById('eKm');
+  const kmTxt=String(kmEl.value).trim().replace(',','.');
+  const km=parseFloat(kmTxt);
   const mods=n(EDIT.obra.qtd_modulos);
   if(!(mods>0)){toast('Obra sem quantidade de módulos — cadastre no painel de obras');return;}
+  // em branco nao e 0: 0 km quer dizer Araçatuba (armadilha 24). Ate 18/12 o branco era gravado
+  // como 0 na obra, e o deslocamento do orcado saia zerado
+  if(kmTxt==='' || isNaN(km) || km<0){
+    toast('Informe a distância em km até a obra (0 se é em Araçatuba)');
+    kmEl.focus(); return;
+  }
   const u=await sb.from('obras').update({tipo_telhado:estr, distancia_km:km}).eq('id',EDIT.obra.id);
   if(u.error){toast(u.error.message);return;}
   const r=await sb.rpc('gravar_previsto',{p_obra:EDIT.obra.id});
   if(r.error){toast('Erro: '+r.error.message);return;}
   if(r.data&&r.data.erro){toast(r.data.erro);return;}
   const f=await sb.from('obra_financeiro').select('*').eq('obra_id',EDIT.obra.id).maybeSingle();
-  if(f.data) EDIT.fin=f.data;
+  if(f.error){toast('O previsto foi calculado, mas não consegui ler de volta: feche e abra a ficha.');return;}
+  if(f.data){
+    // so o previsto vem do banco: o que esta digitado e ainda nao foi salvo fica como esta
+    sincronizaFicha();
+    Object.keys(f.data).forEach(function(k){ if(k.indexOf('previsto_')===0) EDIT.fin[k]=f.data[k]; });
+  }
   EDIT.obra.tipo_telhado=estr; EDIT.obra.distancia_km=km;
   toast('Previsto calculado');
   renderPrevisto();
+  // a coluna "previsto" de cada linha e o resultado tambem (ficavam com o orcado de antes)
+  itensDeCusto().forEach(function(it){ redesenhaLinha(it.campo); });
+  recalcFin();
 }
 function renderParc(){
   const box=document.getElementById('parcBox'); if(!box) return;
+  if(EDIT && EDIT.parcErro){
+    box.innerHTML='<div class="aviso" style="margin:0">⚠️ <b>As parcelas não carregaram</b> ('+esc(EDIT.parcErro)+'). '+
+      'Feche e abra a ficha de novo para ver e mudar as parcelas. O Salvar grava os valores da ficha '+
+      'e não mexe nas parcelas.</div>';
+    return;
+  }
   if(!PARC.length){
     box.innerHTML='<div class="dica" style="margin:0"><b>Em aberto</b> — nenhuma parcela definida ainda.</div>';
     return;
@@ -1464,28 +1602,86 @@ function renderParc(){
   let h='<div class="resumoCalc" style="margin:0 0 10px"><div class="r tot">'+
     '<span style="color:'+sit[1]+'">'+sit[0]+'</span><span>'+moeda2(tot)+'</span></div>'+
     fechaComPreco(tot)+'</div>';
+  const hoje=iso(new Date());
+  h+='<div class="parc-h"><span></span><span>Valor</span><span>Vencimento</span><span></span>'+
+     '<span>Recebida em</span><span></span></div>';
   for(let i=0;i<PARC.length;i++){
     const p=PARC[i];
     if(p.conciliada){
-      // casada com o extrato: so para ler. Desfazer e no extrato, nao aqui.
-      h+='<div class="parc-conc"><span style="color:var(--muted);min-width:36px">'+p.numero+'ª</span>'+
-        '<span class="num">'+moeda2(n(p.valor))+'</span>'+
-        '<span style="color:var(--muted);font-weight:600">venc. '+(p.vencimento?dataBR(p.vencimento):'—')+'</span>'+
-        '<small>🔗 recebida pelo extrato'+(p.recebida_em?' em '+dataBR(p.recebida_em):'')+'</small></div>';
+      // casada com o extrato: so para ler. A data e a do extrato. Desfazer e no extrato, nao aqui.
+      h+='<div class="parc"><span class="pn">'+p.numero+'ª</span>'+
+        '<div class="pv"><label>Valor</label><span class="pt">'+moeda2(n(p.valor))+'</span></div>'+
+        '<div class="pd"><label>Vencimento</label><span class="pt">'+(p.vencimento?dataBR(p.vencimento):'—')+'</span></div>'+
+        '<small class="sr">🔗 recebida pelo extrato'+(p.recebida_em?' em '+dataBR(p.recebida_em):'')+'</small></div>';
       continue;
     }
-    h+='<div class="lin" style="align-items:center">'+
-      '<div style="font-size:12px;font-weight:800;color:var(--muted);min-width:36px">'+p.numero+'ª</div>'+
-      '<div class="cp"><input type="number" step="0.01" placeholder="Valor" value="'+(p.valor!=null?p.valor:'')+'" '+
+    /* A recebida a mao leva o dia em que o dinheiro entrou (18/12). Ate entao o Salvar nao
+       mandava data nenhuma: das 36 parcelas recebidas, as 4 marcadas aqui estavam sem data. */
+    const av=avisoRec(p);
+    h+='<div class="parc"><span class="pn">'+p.numero+'ª</span>'+
+      '<div class="pv"><label for="pval_'+i+'">Valor</label><input id="pval_'+i+'" type="number" step="0.01" '+
+        'inputmode="decimal" placeholder="Valor" value="'+(p.valor!=null?p.valor:'')+'" '+
         'oninput="PARC['+i+'].valor=parseFloat(this.value)||null;renderParcResumo()"></div>'+
-      '<div class="cp"><input type="date" value="'+(p.vencimento||'')+'" '+
-        'onchange="PARC['+i+'].vencimento=this.value||null"></div>'+
-      '<button class="bmini'+(p.recebida?' go':'')+'" onclick="PARC['+i+'].recebida=!PARC['+i+'].recebida;renderParc()">'+
+      '<div class="pd"><label for="pven_'+i+'">Vencimento</label><input id="pven_'+i+'" type="date" '+
+        'value="'+(p.vencimento||'')+'" onchange="PARC['+i+'].vencimento=this.value||null"></div>'+
+      '<button class="bmini ps'+(p.recebida?' go':'')+'" onclick="marcaRecebida('+i+')">'+
         (p.recebida?'✓ recebida':'a receber')+'</button>'+
-      '<button class="bmini" onclick="PARC.splice('+i+',1);renumerar();renderParc()">✕</button>'+
+      (p.recebida
+        ? '<div class="pr"><label for="prec_'+i+'">Recebida em</label><input id="prec_'+i+'" type="date" '+
+          'min="2020-01-01" max="'+hoje+'" value="'+(p.recebida_em||'')+'" title="O dia em que o dinheiro entrou" '+
+          'onchange="mudaDataRec('+i+',this)"></div>'
+        : '')+
+      '<button class="bmini px" title="Tirar esta parcela" onclick="PARC.splice('+i+',1);renumerar();renderParc()">✕</button>'+
+      (p.recebida ? '<div class="ph" id="pav_'+i+'"'+(av?'':' hidden')+'>'+esc(av)+'</div>' : '')+
       '</div>';
   }
   box.innerHTML=h;
+}
+/* O que falta ou esta errado na data do recebimento (vazio se esta certa). A mesma regra do
+   banco (obra_financeiro_salvar): nao pode ser depois de hoje nem antes de 2020, e so a parcela
+   que ja vinha recebida sem data (as de antes de 18/12) pode ficar sem data. */
+function avisoRec(p){
+  if(!p || !p.recebida || p.conciliada) return '';
+  const d=p.recebida_em||'';
+  if(!d) return (p.id && p.orig_recebida && !p.orig_recebida_em)
+    ? 'Recebida sem a data: se souber, escreva o dia em que o dinheiro entrou.'
+    : 'Falta a data do recebimento: o dia em que o dinheiro entrou.';
+  if(d>iso(new Date())) return 'Esse dia ainda não chegou: a data do recebimento é o dia em que o dinheiro entrou.';
+  if(d<'2020-01-01') return 'Confira o ano da data do recebimento.';
+  return '';
+}
+function marcaRecebida(i){
+  const p=PARC[i]; if(!p || p.conciliada) return;
+  if(p.recebida){
+    // desmarcar tira a data (o banco tira junto); guarda para o caso de marcar de novo
+    p._dataGuardada=p.recebida_em||null; p.recebida=false; p.recebida_em=null;
+  }else{
+    // marcar poe a data de hoje, que a pessoa troca se o dinheiro entrou em outro dia
+    p.recebida=true; p.recebida_em=p._dataGuardada||iso(new Date());
+  }
+  renderParc();
+  if(p.recebida){ const el=document.getElementById('prec_'+i); if(el) el.focus(); }
+}
+function mudaDataRec(i,el){
+  const p=PARC[i]; if(!p) return;
+  p.recebida_em=el.value||null;
+  // so o aviso da linha: redesenhar tudo tiraria o foco no meio da data
+  const av=avisoRec(p), box=document.getElementById('pav_'+i);
+  if(box){ box.textContent=av; box.hidden=!av; }
+}
+function conferirRecebidas(){
+  const hoje=iso(new Date());
+  for(let i=0;i<PARC.length;i++){
+    const p=PARC[i], d=p.recebida_em||'', ord=(i+1)+'ª parcela';
+    if(!p.recebida || p.conciliada) continue;
+    if(!d){
+      if(p.id && p.orig_recebida && !p.orig_recebida_em) continue;   // a de antes, sem data: pode ficar
+      return {i:i, msg:'falta a data do recebimento da '+ord+' (o dia em que o dinheiro entrou).'};
+    }
+    if(d>hoje) return {i:i, msg:'a '+ord+' está como recebida em '+dataBR(d)+', e esse dia ainda não chegou.'};
+    if(d<'2020-01-01') return {i:i, msg:'confira o ano da data do recebimento da '+ord+'.'};
+  }
+  return null;
 }
 /* As parcelas tem de somar o preco negociado. A tela mostrava o total e nao
    dizia com o que ele deveria bater -- e por isso existem 13 obras cujas
@@ -1523,22 +1719,26 @@ function addParcela(){
   renderParc();
 }
 function gerarParcelas(){
-  // a parcela casada com o extrato fica; divide o que falta
-  const fixas=PARC.filter(function(p){ return p.conciliada; });
+  // a parcela que ja entrou (casada com o extrato ou marcada como recebida) fica; divide o que falta.
+  // Ate 18/12 so a casada ficava, e a recebida a mao sumia no Salvar, com a data do recebimento.
+  const fixas=PARC.filter(function(p){ return p.conciliada || p.recebida; });
   const jaEntrou=fixas.reduce(function(a,p){ return a+n(p.valor); },0);
   const preco=n(gv('e_preco_negociado'));
   if(!(preco>0)){ toast('Informe o preço negociado primeiro'); return; }
   const total=Math.round((preco-jaEntrou)*100)/100;
-  if(!(total>0)){ toast('As parcelas recebidas pelo extrato já somam o preço'); return; }
+  if(!(total>0)){ toast('As parcelas recebidas já somam o preço'); return; }
   const q=parseInt(prompt(fixas.length
-    ? 'Já entraram '+moeda2(jaEntrou)+' pelo extrato. Dividir os '+moeda2(total)+' que faltam em quantas parcelas?'
+    ? 'Já entraram '+moeda2(jaEntrou)+' ('+fixas.length+(fixas.length===1?' parcela recebida':' parcelas recebidas')+
+      '). Dividir os '+moeda2(total)+' que faltam em quantas parcelas?'
     : 'Dividir em quantas parcelas?','2'),10);
   if(!(q>0&&q<=36)){ if(q) toast('Informe um número entre 1 e 36'); return; }
   const base=Math.floor(total/q*100)/100;
   const hoje=new Date();
   PARC=fixas.slice();
   for(let i=0;i<q;i++){
-    const d=new Date(hoje.getFullYear(),hoje.getMonth()+i,hoje.getDate());
+    // dia 31 em fevereiro vira o ultimo dia do mes, e nao 03/03
+    const ult=new Date(hoje.getFullYear(),hoje.getMonth()+i+1,0).getDate();
+    const d=new Date(hoje.getFullYear(),hoje.getMonth()+i,Math.min(hoje.getDate(),ult));
     const v = (i===q-1) ? Math.round((total-base*(q-1))*100)/100 : base;
     PARC.push({valor:v, vencimento:iso(d), recebida:false});
   }
@@ -1593,12 +1793,84 @@ function juntaE(lista){
   return lista.slice(0,-1).join(', ')+' e '+lista[lista.length-1];
 }
 
+/* O custo fixo do mes da obra, dito em voz alta: quanto foi, dividido por quantas obras, ou que
+   o mes ainda nao tem custo fixo lancado (o extrato parou em 06/10: novembro e dezembro saem sem
+   o rateio, e isso tem de aparecer, nao ficar implicito no "lucro"). */
+function linhaRateio(RT){
+  const RE=EDIT&&EDIT.real;
+  if(!RT||!RT.mes)
+    return '<div class="vde" style="color:var(--muted)"><span>A obra não tem data de instalação nem de '+
+           'fechamento: a parte do custo fixo do mês não entra nesta conta.</span></div>';
+  const mes=esc(mesNome(RT.mes));
+  if(RT.erro)
+    return '<div class="vde"><span>Não consegui ler o custo fixo de '+mes+': este resultado está sem ele.</span></div>';
+  const ym=String(RT.mes).slice(0,7);
+  const ate=RE&&RE.extrato_ate ? String(RE.extrato_ate).slice(0,10) : '';
+  if(!(n(RT.custo_fixo)>0)){
+    let pq='';
+    if(ate&&ym>ate.slice(0,7)) pq=' (o extrato importado vai até '+dataBR(ate)+')';
+    else if(RE&&RE.extrato_desde&&ym<String(RE.extrato_desde).slice(0,7)) pq=' (o extrato importado começa em '+dataBR(RE.extrato_desde)+')';
+    return '<div class="vde"><span>O custo fixo de '+mes+' ainda não foi lançado'+pq+
+           ': este resultado não desconta a parte da obra.</span></div>';
+  }
+  const qtd=n(RT.qtd);
+  const conta='Custo fixo de '+mes+': '+moeda2(RT.custo_fixo)+
+              (qtd>1?' dividido pelas '+qtd+' obras do mês':', e esta é a única obra do mês');
+  // o mes em que o extrato para no meio: o custo fixo dele esta pela metade (outubro/2026: o
+  // extrato vai ate 06/10, e o mes tem R$ 4.000 lancados para 17 obras)
+  const fimMes=iso(new Date(Number(ym.slice(0,4)), Number(ym.slice(5,7)), 0));
+  if(ate && ate.slice(0,7)===ym && ate<fimMes)
+    return '<div class="vde"><span>'+conta+'. O extrato importado vai até '+dataBR(ate)+
+           ': o custo fixo do resto do mês ainda não entrou, e a parte da obra deve ser maior.</span></div>';
+  return '<div class="vde" style="color:var(--muted)"><span>'+conta+'.</span></div>';
+}
+
+/* Os parametros que valem para a obra: a vigencia em vigor na data dela (PARAMS vem do mais
+   novo para o mais velho). Sem data, o mais novo. */
+function paramDaObra(){
+  if(!PARAMS.length) return null;
+  const O=(EDIT&&EDIT.obra)||{};
+  const ref=O.data_conclusao||O.data_instalacao||O.data_fechamento||null;
+  if(ref) for(let i=0;i<PARAMS.length;i++){
+    if(PARAMS[i].vigencia_inicio && String(PARAMS[i].vigencia_inicio)<=String(ref)) return PARAMS[i];
+  }
+  return PARAMS[0];
+}
+// imposto e comissao pelos parametros. Roda tambem durante o render (sem os inputs ainda).
+function sugestaoEncargo(campo){
+  const el=document.getElementById('e_preco_negociado');
+  const p=el ? n(String(el.value).replace(',','.')) : n(EDIT&&EDIT.fin&&EDIT.fin.preco_negociado);
+  if(!(p>0)) return null;
+  const par=paramDaObra(); if(!par) return null;
+  const taxa = campo==='imposto_valor' ? n(par.aliquota_imposto)
+             : campo==='comissao_valor' ? n(par.comissao_pct_padrao) : 0;
+  if(!(taxa>0)) return null;
+  return {valor:Math.round(p*taxa*100)/100, taxa:taxa, vigencia:par.vigencia_inicio};
+}
+function puxaEncargo(campo){
+  const s=sugestaoEncargo(campo); if(!s) return;
+  if(poeNoCampo(campo,s.valor)) recalcFin();
+}
+// o botao do aviso: preenche so o que esta em branco (o 0 digitado fica)
+function usarEncargos(){
+  let k=0;
+  ['imposto_valor','comissao_valor'].forEach(function(c){
+    if(!document.getElementById('e_'+c) || estadoItem(c).tipo!=='nada') return;
+    const s=sugestaoEncargo(c);
+    if(s && poeNoCampo(c,s.valor)) k++;
+  });
+  recalcFin();
+  if(k) toastFin('Preenchido pelos parâmetros. Salve para gravar.');
+}
+
 function recalcFin(){
   const box=document.getElementById('calcBox'); if(!box) return;
   const p=n(gv('e_preco_negociado'));
   const C=somaCustos();
   const mc=p-C.usado;
-  const rat=n(DRE&&DRE.rateio&&DRE.rateio.por_obra);
+  // o custo fixo do mes da obra (abrirFin), nao o do mes aberto na tela
+  const RT=(EDIT&&EDIT.rateio)||{};
+  const rat=n(RT.por_obra);
   const ml=mc-rat;
   const RE=EDIT&&EDIT.real;
 
@@ -1625,7 +1897,8 @@ function recalcFin(){
        (lucro?'Lucro de ':'Prejuízo de ')+moeda2(Math.abs(ml))+
        '<small>'+pct(Math.abs(ml)/p)+'</small></div>'+
        '<div class="vdc">Preço <b>'+moeda2(p)+'</b> − custos <b>'+moeda2(C.usado)+'</b>'+
-       (rat>0?' − rateio do mês <b>'+moeda2(rat)+'</b>':'')+'</div>';
+       (rat>0?' − custo fixo de '+esc(mesNome(RT.mes))+' <b>'+moeda2(rat)+'</b>':'')+'</div>';
+    h+=linhaRateio(RT);
 
     // a parte que o numero acima nao conta sozinho: QUAIS itens sao orcamento, com o valor
     // de cada um, e o jeito de dizer que a obra nao teve esse custo (o 0 digitado vale 0)
@@ -1643,6 +1916,29 @@ function recalcFin(){
     } else if(C.usado>0 && C.confirmado>0){
       h+='<div class="vde" style="color:var(--green-l)">✓ <span><b>'+
          pct(C.confirmado/C.usado)+'</b> do custo confere com o que o banco pagou.</span></div>';
+    }
+
+    // imposto e comissao em branco contam zero: diz quanto seria pelos parametros
+    const encBr=['imposto_valor','comissao_valor'].filter(function(c){
+      return document.getElementById('e_'+c) && estadoItem(c).tipo==='nada'; });
+    if(encBr.length){
+      const nomes={imposto_valor:'imposto', comissao_valor:'comissão'};
+      const sgs=encBr.map(function(c){ return sugestaoEncargo(c); });
+      const soma=sgs.reduce(function(a,s){ return a+(s?s.valor:0); },0);
+      let t;
+      if(encBr.length===1){
+        t=(encBr[0]==='imposto_valor'?'O imposto está':'A comissão está')+' em branco e conta zero neste resultado.'+
+          (soma>0?' Pelos parâmetros, seriam <b>'+moeda2(soma)+'</b> a menos.':'')+
+          ' Se a obra não teve, escreva 0 no item.';
+      } else {
+        const partes=encBr.map(function(c,i){
+          return sgs[i]?'<b>'+moeda2(sgs[i].valor)+'</b> de '+nomes[c]:null; }).filter(Boolean);
+        t='O imposto e a comissão estão em branco e contam zero neste resultado.'+
+          (soma>0?' Pelos parâmetros, seriam '+juntaE(partes)+': <b>'+moeda2(soma)+'</b> a menos.':'')+
+          ' Se a obra não teve um deles, escreva 0 no item.';
+      }
+      h+='<div class="vde">⚠️ <span>'+t+'</span></div>';
+      if(soma>0) h+='<button type="button" class="cib vdb" onclick="usarEncargos()">Usar os parâmetros</button>';
     }
     if(RE && RE.cobre_periodo===false){
       h+='<div class="vde"><span>Esta obra fechou antes de <b>'+fmtD(RE.extrato_desde)+
@@ -1666,18 +1962,21 @@ function lr(l,v){return '<div class="r"><span>'+esc(l)+'</span><span>'+moeda2(v)
 function sugerirFin(){
   const p=n(gv('e_preco_negociado'));
   if(!(p>0)){toast('Informe o preço primeiro');return;}
-  const par=PARAMS.length?PARAMS[0]:null;
+  const par=paramDaObra();
   if(!par){toast('Sem parâmetros cadastrados');return;}
-  if(gv('e_imposto_valor')==null) document.getElementById('e_imposto_valor').value=(p*n(par.aliquota_imposto)).toFixed(2);
-  if(gv('e_comissao_valor')==null) document.getElementById('e_comissao_valor').value=(p*n(par.comissao_pct_padrao)).toFixed(2);
+  // so o que esta em branco (o 0 digitado e "nao teve" e fica) e so o campo que existe nesta
+  // ficha: o eletroposto e a manutencao nao tem custo operacional, e o botao quebrava ali
+  const vazio=function(c){ return !!document.getElementById('e_'+c) && gv('e_'+c)==null; };
+  const r2=function(v){ return Math.round(v*100)/100; };
+  if(vazio('imposto_valor')) poeNoCampo('imposto_valor', r2(p*n(par.aliquota_imposto)));
+  if(vazio('comissao_valor')) poeNoCampo('comissao_valor', r2(p*n(par.comissao_pct_padrao)));
   const mods=n(EDIT.obra.qtd_modulos);
-  if(mods>0&&gv('e_custo_operacional')==null)
-    document.getElementById('e_custo_operacional').value=(mods*n(par.custo_operacional_placa)).toFixed(2);
+  if(mods>0 && vazio('custo_operacional'))
+    poeNoCampo('custo_operacional', r2(mods*n(par.custo_operacional_placa)));
   const fech=EDIT.obra.data_fechamento;
   const provOk = PROV_DESDE && fech && fech >= PROV_DESDE;
-  if(provOk && gv('e_provisao_posvenda')==null && n(par.provisao_posvenda_pct)>0){
-    document.getElementById('e_provisao_posvenda').value=(p*n(par.provisao_posvenda_pct)).toFixed(2);
-  }
+  if(provOk && vazio('provisao_posvenda') && n(par.provisao_posvenda_pct)>0)
+    poeNoCampo('provisao_posvenda', r2(p*n(par.provisao_posvenda_pct)));
   recalcFin();
   toast('Valores sugeridos pela vigência de '+dataBR(par.vigencia_inicio));
 }
@@ -1699,25 +1998,57 @@ async function salvarFin(){
    'estrutura_carport','carregador','obra_civil','pecas'].forEach(function(c){
     if(document.getElementById('e_'+c)) ficha[c]=gv('e_'+c);
   });
-  const parcelas=PARC.map(function(p){
-    return {id:p.id||null, valor:p.valor, vencimento:p.vencimento||null, recebida:!!p.recebida};
+  // a data do recebimento: confere antes, com a mesma regra do banco
+  const ruim=EDIT.parcErro ? null : conferirRecebidas();
+  if(ruim){
+    solta(); toast('Não salvou: '+ruim.msg);
+    const el=document.getElementById('prec_'+ruim.i); if(el) el.focus();
+    return;
+  }
+  // as parcelas que nao carregaram vao nulas: o banco nao mexe nelas (lista vazia apagaria todas)
+  const parcelas=EDIT.parcErro ? null : PARC.map(function(p){
+    return {id:p.id||null, valor:p.valor, vencimento:p.vencimento||null, recebida:!!p.recebida,
+            recebida_em:p.recebida ? (p.recebida_em||null) : null};
   });
+  /* A distancia em km: a trava do financeiro exige (0 se e em Araçatuba), e o campo fica aqui
+     mesmo, no Orcamento da obra. Ate 18/12 so o "Calcular previsto" gravava o km, e o Salvar das
+     13 fichas sem km dava "Para salvar, preencha: distância em km" mesmo com o km escrito. O
+     Salvar grava o km so na obra que nao tem: trocar o km de quem ja tem muda o orcado, e isso
+     continua no "Calcular previsto". */
+  const kmEl=document.getElementById('eKm');
+  const kmTxt=kmEl ? String(kmEl.value).trim().replace(',','.') : '';
+  if(EDIT.obra.distancia_km==null && kmTxt!==''){
+    const km=parseFloat(kmTxt);
+    if(isNaN(km) || km<0){ solta(); toast('A distância em km tem de ser um número (0 se é em Araçatuba)'); kmEl.focus(); return; }
+    const uk=await sb.from('obras').update({distancia_km:km}).eq('id',EDIT.obra.id);
+    if(uk.error){ solta(); toast('Não salvou: a distância em km não gravou ('+uk.error.message+')'); return; }
+    EDIT.obra.distancia_km=km;
+  }
   const r=await sb.rpc('obra_financeiro_salvar',{p_obra:EDIT.obra.id, p_ficha:ficha, p_parcelas:parcelas});
   // nada foi gravado: as parcelas e os valores continuam na tela para corrigir e salvar de novo
-  if(r.error){ solta(); toast('Não salvou: '+r.error.message); return; }
+  if(r.error){
+    solta();
+    if(/distância em km/.test(r.error.message||'') && kmEl){
+      toast('Não salvou: falta a distância em km da obra. Escreva no campo Distância (km), em Orçamento da obra (0 se é em Araçatuba), e salve de novo.');
+      kmEl.focus();
+    } else toast('Não salvou: '+r.error.message);
+    return;
+  }
 
   const og=document.getElementById('eOrigem').value||null;
   const vd=document.getElementById('eVend').value||null;
   const upd={};
   if(og!==EDIT.obra.origem_lead) upd.origem_lead=og;
   if(vd!==EDIT.obra.vendedor_id) upd.vendedor_id=vd;
+  let aviso='Financeiro da obra salvo'+(EDIT.parcErro?' (as parcelas ficaram como estavam)':'');
   if(Object.keys(upd).length){
     const ro=await sb.from('obras').update(upd).eq('id',EDIT.obra.id);
-    // nao perde o resto do salvamento por causa disso, mas nao mente tambem
-    if(ro.error) toast('Financeiro salvo, mas vendedor/origem não: '+ro.error.message);
+    // nao perde o resto do salvamento por causa disso, mas nao mente tambem (o "salvo" logo
+    // depois cobria este aviso)
+    if(ro.error) aviso='Financeiro salvo, mas vendedor/origem não: '+ro.error.message;
   }
   solta();
-  toast('Financeiro da obra salvo');
+  toast(aviso);
   fecharFin();
   await carregar();
 }
@@ -1731,6 +2062,7 @@ async function dispensarFin(id){
 
 /* ---------- FLUXO ---------- */
 function viewFluxo(){
+  if(ERROS.fluxo) return avisoFalha('o fluxo de caixa','fluxo');
   const R=(FLUXO&&FLUXO.resumo)||{}, ent=(FLUXO&&FLUXO.entradas)||[], sai=(FLUXO&&FLUXO.saidas)||[];
   if(!ent.length&&!sai.length&&!((FLUXO&&FLUXO.atrasadas)||[]).length){
     return '<div class="vazio"><span class="i">💵</span><b>Sem movimento previsto em '+esc(mesLabel())+'.</b><br>'+
@@ -1863,7 +2195,8 @@ function blocoKpis(){
 
 function viewDesemp(){
   const V=(DESEMP&&DESEMP.por_vendedor)||[], O=(DESEMP&&DESEMP.por_origem)||[], C=(DESEMP&&DESEMP.cac)||{};
-  const kpis=blocoKpis();
+  const kpis=blocoKpis()+avisoFalha('os indicadores','kpi');
+  if(ERROS.desemp) return kpis+avisoFalha('o desempenho','desemp');
   if(!V.length&&!O.length){
     return kpis || '<div class="vazio"><span class="i">📈</span><b>Sem dados de desempenho em '+esc(mesLabel())+'.</b><br>'+
       'Depende de obras com financeiro lançado no período.</div>';
@@ -2345,7 +2678,7 @@ function viewBanco(){
        '<div class="dica">Clique para continuar de onde parou.</div>';
     BRESUMO.forEach(function(c){
       const pend=c.pendentes||0;
-      h+='<div class="extcard'+(pend?' tem':'')+'" onclick="recarregaPendentes(\''+c.conta_id+'\')">'+
+      h+='<div class="extcard'+(pend?' tem':'')+'" onclick="abrirContaExtrato(\''+c.conta_id+'\')">'+
          '<div class="ecn"><b>'+esc(c.apelido||c.banco)+'</b>'+
          '<span>'+fmtD(c.periodo_ini)+' a '+fmtD(c.periodo_fim)+'</span></div>'+
          '<div class="ecs">'+
@@ -2418,12 +2751,19 @@ async function conferirEDesenhar(){
   await recarregaPendentes(conta.id);
 }
 
+// Abrir um extrato já enviado: o cabeçalho do arquivo que acabou de subir (BINFO) não vale para
+// outra conta. Até 18/12 ele ficava, e a tela mostrava o banco do arquivo anterior.
+function abrirContaExtrato(contaId){
+  BINFO=null; BIMPORT=null; BSEL=null;
+  recarregaPendentes(contaId);
+}
 // Lê do banco o que está pendente — é isso que permite parar e voltar depois
 async function recarregaPendentes(contaId){
   const box=document.getElementById('bres');
   if(box) box.innerHTML='<div class="center"><div class="spin"></div>Carregando...</div>';
   const r=await sb.rpc('get_extrato_pendentes',{p_conta:contaId||null});
   if(r.error){ if(box) box.innerHTML='<div class="aviso">'+esc(r.error.message)+'</div>'; return; }
+  BCONTA=contaId||null; BLISTA=true;
   const d=r.data||{contas:[],itens:[]};
   BRESUMO=d.contas||[];
   BMOV=(d.itens||[]).map(function(x){
@@ -2517,6 +2857,9 @@ function desenhaBanco(conta){
     const c=(m.cls&&m.cls.classificacao)||'indefinido';
     const rot={transferencia:'🔄 Transferência',custo_fixo:'📌 Custo fixo',
                receber:'💰 Recebimento',fatura_cartao:'💳 Fatura',indefinido:'❓ Definir'};
+    // o que a pessoa escolheu no item vale mais que a sugestao: o recebimento pronto dizia "✔ ❓ Definir"
+    const rotModo={receber:'💰 Recebimento',obra:'🏗️ Custo de obra',fixo:'📌 Custo fixo',
+                   transf:'🔄 Transferência',avulso:'🔧 Serviço avulso'};
     const idx=BMOV.indexOf(m);
     const pronto=prontoPraLancar(m);
     h+='<div class="mrow '+c+(m.gravado?' gravado':'')+(pronto?' pronto':'')+'">'+
@@ -2525,12 +2868,12 @@ function desenhaBanco(conta){
          (m.duplicata?'<span class="mdup">⚠️ já lançado em '+fmtD(m.duplicata.data)+
             ' como "'+esc(String(m.duplicata.descricao||'').slice(0,34))+'"</span>':'')+
          (m.cls&&m.cls.motivo&&!m.duplicata?'<span class="mmot">'+esc(m.cls.motivo)+'</span>':'')+'</div>'+
-       '<div class="mv '+(m.valor<0?'neg':'pos')+'">'+moeda(m.valor)+'</div>'+
+       '<div class="mv '+(m.valor<0?'neg':'pos')+'">'+moeda2(m.valor)+'</div>'+
        '<div class="mc">'+
          (m.gravado
           ? '<button class="bmini ok" onclick="abrirClass('+idx+')">✅ lançado</button>'
           : '<button class="bmini'+(pronto?' go':'')+'" onclick="abrirClass('+idx+')">'+
-            (pronto?'✔ '+(rot[c]||c):'Classificar')+'</button>')+
+            (pronto?'✔ '+(rotModo[m.modo]||rot[c]||c):'Classificar')+'</button>')+
        '</div>';
     if(BSEL===idx) h += m.gravado ? painelConferir(m,idx) : painelClass(m,idx);
     h+='</div>';
@@ -2600,12 +2943,12 @@ function painelConferir(m,i){
       h+='<div class="confi"><div>'+
          (d.obra?'<b>'+esc(d.obra)+'</b>'+(d.contrato?' · #'+esc(d.contrato):''):'<b>—</b>')+
          (d.conta?'<span>'+esc(d.conta)+'</span>':'')+'</div>'+
-         '<div class="cv">'+moeda(d.valor)+'</div></div>';
+         '<div class="cv">'+moeda2(d.valor)+'</div></div>';
     });
     h+='</div>';
     if(m.destino.length>1){
       const soma=m.destino.reduce(function(a,d){return a+Number(d.valor)},0);
-      h+='<div class="dica">Dividido em '+m.destino.length+' obras · total '+moeda(soma)+'</div>';
+      h+='<div class="dica">Dividido em '+m.destino.length+' obras · total '+moeda2(soma)+'</div>';
     }
   } else {
     h+='<div class="dica">Não gerou lançamento no resultado — é movimentação entre contas.</div>';
@@ -2620,9 +2963,21 @@ async function desfazer(i){
   if(!confirm('Desfazer este lançamento?\n\n"'+m.memo+'"\n\n'+
     'O que foi criado no resultado será apagado e o item volta para você classificar.')) return;
   const r=await sb.rpc('desfazer_lancamento',{p_movimento:m.id});
-  if(r.error){ alert('Erro: '+r.error.message); return; }
+  if(r.error){ alert('Não deu para desfazer: '+r.error.message); return; }
+  const d=r.data||{};
+  if(d.ok===false){
+    alert('Não deu para desfazer: '+(d.erro||'sem resposta')+'.');
+    await recarregaPendentes(BCONTA);
+    return;
+  }
+  const partes=[];
+  const nl=n(d.lancamentos_apagados), np=n(d.parcelas_reabertas), na=n(d.parcelas_apagadas);
+  if(nl) partes.push(nl===1?'1 lançamento saiu do resultado':nl+' lançamentos saíram do resultado');
+  if(np) partes.push(np===1?'1 parcela voltou a ficar em aberto':np+' parcelas voltaram a ficar em aberto');
+  if(na) partes.push(na===1?'a parcela que o extrato criou foi apagada':na+' parcelas que o extrato criou foram apagadas');
+  toast('Desfeito'+(partes.length?': '+partes.join(', '):'')+'.');
   BSEL=null;
-  await recarregaPendentes(m.conta_id);
+  await recarregaPendentes(BCONTA);
   carregar();
 }
 
@@ -2647,7 +3002,7 @@ function painelClass(m,i){
   if(m.modo==='avulso'){
     h+='<div class="natbox '+(entrada?'ent':'sai')+'">'+
        '<span class="ni">'+(entrada?'💰':'💸')+'</span>'+
-       '<span class="nt"><b>'+(entrada?'Entrou':'Saiu')+' '+moeda(Math.abs(m.valor))+'</b>'+
+       '<span class="nt"><b>'+(entrada?'Entrou':'Saiu')+' '+moeda2(Math.abs(m.valor))+'</b>'+
        (entrada?' — vai ser lançado como <b>receita</b>'
                :' — vai ser lançado como <b>despesa</b>')+'</span></div>';
     h+='<div class="dica">Serviço para quem não tem obra no sistema — cliente antigo, '+
@@ -2678,22 +3033,42 @@ function painelClass(m,i){
            esc(o.cliente)+(o.contrato?' · #'+esc(o.contrato):'')+'</option>';
        }).join('')+'</select></div></div>';
     if(m.obraReceb){
-      if(m.parcelas===undefined) h+='<div class="dica">Buscando parcelas...</div>';
+      if(m.parcErro)
+        h+='<div class="aviso">⚠️ Não consegui buscar as parcelas desta obra ('+esc(m.parcErro)+'). '+
+           'Escolha a obra de novo.</div>';
+      else if(m.parcelas===undefined) h+='<div class="dica">Buscando parcelas...</div>';
       else if(!m.parcelas.length)
         h+='<div class="dica">Esta obra não tem parcela em aberto. O sistema vai '+
-           '<b>criar uma parcela já recebida</b> de '+moeda(Math.abs(m.valor))+'.</div>';
+           '<b>criar uma parcela já recebida</b> de '+moeda2(Math.abs(m.valor))+'.</div>';
       else {
-        const bate=m.parcelas.filter(function(p){ return Math.abs(p.valor-m.valor)<0.02; });
+        /* O que aparece escolhido e o que vai para o banco (parcelaEfetiva). Ate 18/12 a escolha
+           nunca chegava: ia como Number(uuid), que vira nulo, e valia a parcela de mesmo valor que
+           vence primeiro, mesmo com outra na tela. */
+        const bate=m.parcelas.filter(function(p){ return Math.abs(n(p.valor)-m.valor)<0.02; });
+        const sel=parcelaEfetiva(m);
         h+='<div class="lin"><div class="cp"><label>Baixar qual parcela?</label>'+
            '<select onchange="BMOV['+i+'].parcelaSel=this.value||null;desenhaBanco()">'+
-           '<option value="">— criar nova parcela recebida —</option>'+
+           (sel===null?'<option value="" selected>— escolha a parcela —</option>':'')+
            m.parcelas.map(function(p){
-             const sug = Math.abs(p.valor-m.valor)<0.02 ? ' ✅' : '';
-             return '<option value="'+p.id+'"'+
-               ((m.parcelaSel==p.id)||(!m.parcelaSel&&bate.length===1&&bate[0].id===p.id)?' selected':'')+'>'+
-               'Parcela '+p.numero+' · '+moeda(p.valor)+' · vence '+fmtD(p.vencimento)+sug+'</option>';
-           }).join('')+'</select></div></div>';
-        if(bate.length) h+='<div class="dica">✅ Encontrei parcela com o mesmo valor — já deixei selecionada.</div>';
+             const sug = Math.abs(n(p.valor)-m.valor)<0.02 ? ' ✅' : '';
+             return '<option value="'+esc(p.id)+'"'+(sel===p.id?' selected':'')+'>'+
+               'Parcela '+p.numero+' · '+moeda2(p.valor)+' · vence '+fmtD(p.vencimento)+sug+'</option>';
+           }).join('')+
+           '<option value="nova"'+(sel==='nova'?' selected':'')+'>Criar uma parcela nova, já recebida, de '+
+             moeda2(Math.abs(m.valor))+'</option>'+
+           '</select></div></div>';
+        if(sel===null)
+          h+='<div class="aviso">⚠️ '+bate.length+' parcelas em aberto têm o mesmo valor: escolha qual foi paga.</div>';
+        else if(sel==='nova')
+          h+='<div class="dica">Vai criar uma parcela nova, já recebida. As que estão em aberto ficam como estão.</div>';
+        else {
+          const ps=m.parcelas.filter(function(p){ return p.id===sel; })[0];
+          if(ps && Math.abs(n(ps.valor)-m.valor)>=1)
+            h+='<div class="aviso">⚠️ A parcela '+ps.numero+' é de '+moeda2(ps.valor)+' e entraram '+
+               moeda2(m.valor)+'. Ela vai ficar como recebida inteira.</div>';
+          else if(!m.parcelaSel && bate.length===1)
+            h+='<div class="dica">✅ Encontrei a parcela com o mesmo valor e já deixei escolhida.</div>';
+        }
       }
     }
   }
@@ -2719,8 +3094,12 @@ function painelClass(m,i){
       soma += Number(r.valor)||0;
       const semObra = !r.obra;
       const contas = semObra ? BCONTASDRE : BCONTASOBRA;
+      // a conta escolhida que não existe na lista de agora (trocou de obra para custo fixo, ou o
+      // contrário) sai: até 18/12 ela ficava escondida (o select mostrava "— escolha —") e era gravada
+      if(r.conta && !contas.some(function(c){ return c.codigo===r.conta; })) r.conta='';
+      const av=avisoObra(r);
       h+='<div class="ratlin">'+
-         '<input list="lo'+i+'_'+j+'" class="obusca" placeholder="Digite o nome ou contrato" '+
+         '<input list="lo'+i+'_'+j+'" class="obusca" id="ob'+i+'_'+j+'" placeholder="Digite o nome ou contrato" '+
            'value="'+esc(r.busca||'')+'" '+
            'oninput="buscaObra('+i+','+j+',this.value)">'+
          '<datalist id="lo'+i+'_'+j+'">'+
@@ -2734,17 +3113,18 @@ function painelClass(m,i){
          contas.map(function(c){
            return '<option value="'+c.codigo+'"'+(r.conta===c.codigo?' selected':'')+'>'+esc(c.nome)+'</option>';
          }).join('')+'</select>'+
-         '<input type="text" inputmode="decimal" class="vlr" value="'+(r.valor||'')+'" '+
+         '<input type="text" inputmode="decimal" class="vlr" '+
+           'value="'+(r.valor?String(r.valor).replace('.',','):'')+'" '+
            'placeholder="0,00" oninput="mudaValor('+i+','+j+',this.value)">'+
          (linhas.length>1?'<button class="bmini" onclick="tiraLinha('+i+','+j+')">✕</button>':'<span></span>')+
-         '</div>';
+         '</div>'+
+         '<div class="ratav '+av.cls+'" id="rav'+i+'_'+j+'">'+av.html+'</div>';
     });
     const falta = +(Math.abs(m.valor)-soma).toFixed(2);
     h+='<div class="ratfoot">'+
        '<button class="bmini" onclick="poeLinha('+i+')">+ dividir em outra linha</button>'+
        '<span id="rf'+i+'" class="'+(Math.abs(falta)<0.02?'ok':'falta')+'">'+
-       (Math.abs(falta)<0.02 ? '✅ fecha com '+moeda(Math.abs(m.valor))
-                             : 'faltam '+moeda(falta)+' de '+moeda(Math.abs(m.valor)))+'</span>'+
+       textoRateio(falta,Math.abs(m.valor))+'</span>'+
        '</div>';
     h+='<div class="dica">Deixe o campo da obra vazio para lançar aquela parte como '+
        '<b>custo fixo</b> — serve para quando o Pix junta comissão e ajuda de custo.</div>';
@@ -2772,34 +3152,76 @@ async function descartar(i){
   BSEL=null;
   await recarregaPendentes(m.conta_id);
 }
-// Casa o que foi digitado com uma obra da lista. Vazio = custo fixo.
+function rotuloObra(o){ return o.cliente+(o.contrato?' · #'+o.contrato:''); }
+/* Casa o que foi digitado com UMA obra da lista. Vazio (ou "sem obra") = custo fixo.
+   Até 18/12 valia a primeira obra cujo nome começasse com o texto: "maria" ficava com a primeira
+   Maria da lista, sem a tela dizer qual. Agora vale o rótulo da lista, o contrato (#4767 ou 4767),
+   o nome inteiro ou o começo do nome, e só quando é uma obra só; com mais de uma, a pessoa escolhe
+   na lista. Sem acento dos dois lados ("joao" acha "JOÃO"). */
+function acharObra(txt){
+  const bruto=String(txt||'').trim();
+  const t=semAcento(bruto);
+  if(!t || t.indexOf('sem obra')>=0) return {obra:'', aviso:''};
+  let c=BOBRAS.filter(function(o){ return semAcento(rotuloObra(o))===t; });
+  if(!c.length){
+    const mc=t.match(/#\s*(\d+)/) || t.match(/^(\d{3,})$/);
+    if(mc) c=BOBRAS.filter(function(o){ return String(o.contrato||'')===mc[1]; });
+  }
+  if(!c.length) c=BOBRAS.filter(function(o){ return semAcento(o.cliente)===t; });
+  if(!c.length && t.length>=3) c=BOBRAS.filter(function(o){ return semAcento(o.cliente).indexOf(t)===0; });
+  if(c.length===1) return {obra:c[0].id, aviso:''};
+  if(c.length>1) return {obra:'', aviso:c.length+' obras combinam com "'+bruto+'": escolha na lista qual é'};
+  return {obra:'', aviso:'nenhuma obra com esse nome ou contrato: escolha na lista, ou apague para lançar como custo fixo'};
+}
+function avisoObra(r){
+  if(r.aviso) return {cls:'falta', html:'⚠️ '+esc(r.aviso)};
+  if(r.obra){
+    const o=BOBRAS.filter(function(x){ return x.id===r.obra; })[0];
+    return {cls:'ok', html:o?'✓ '+esc(rotuloObra(o)):''};
+  }
+  return {cls:'', html:'sem obra: esta parte entra como custo fixo'};
+}
 function buscaObra(i,j,txt){
   const r=BMOV[i].rateio[j];
   r.busca=txt;
-  const t=String(txt||'').trim().toLowerCase();
-  if(!t || t.indexOf('sem obra')>=0){ r.obra=''; atualizaRateio(i); return; }
-  const achou=BOBRAS.find(function(o){
-    const rot=(o.cliente+(o.contrato?' · #'+o.contrato:'')).toLowerCase();
-    return rot===t;
-  }) || BOBRAS.find(function(o){
-    return o.contrato && t.indexOf(String(o.contrato))>=0;
-  }) || BOBRAS.find(function(o){
-    return o.cliente.toLowerCase().indexOf(t)===0 && t.length>=4;
-  });
+  const a=acharObra(txt);
   const antes=r.obra;
-  r.obra = achou ? achou.id : '';
-  // só redesenha quando a obra muda, porque a lista de contas muda junto
-  if(antes!==r.obra) desenhaBanco();
-  else atualizaRateio(i);
-}
-
-// Aceita vírgula e ponto, e NÃO redesenha — senão o campo perde o foco a cada tecla
-function mudaValor(i,j,txt){
-  const n=parseFloat(String(txt||'').replace(/\./g,'').replace(',','.'));
-  BMOV[i].rateio[j].valor = isNaN(n) ? 0 : n;
+  r.obra=a.obra; r.aviso=a.aviso;
+  // só redesenha quando a obra muda, porque a lista de contas muda junto; e devolve o cursor
+  if(antes!==r.obra){
+    desenhaBanco();
+    const inp=document.getElementById('ob'+i+'_'+j);
+    if(inp){ inp.focus(); const L=inp.value.length; try{ inp.setSelectionRange(L,L); }catch(e){} }
+    return;
+  }
+  const el=document.getElementById('rav'+i+'_'+j);
+  if(el){ const av=avisoObra(r); el.className='ratav '+av.cls; el.innerHTML=av.html; }
   atualizaRateio(i);
 }
 
+/* O valor da linha aceita "1.234,56", "1234,56", "108.39" e "1.500". Até 18/12 todo ponto era
+   tirado como milhar, e o valor que a tela mesma escrevia ("108.39") virava 10839 ao ser mexido. */
+function lerValor(txt){
+  let s=String(txt||'').trim().replace(/\s/g,'').replace(/^R\$/i,'');
+  if(!s) return NaN;
+  if(s.indexOf(',')>=0) s=s.replace(/\./g,'').replace(',','.');
+  else if(!/^\d+\.\d{1,2}$/.test(s)) s=s.replace(/\./g,'');
+  return parseFloat(s);
+}
+// NÃO redesenha — senão o campo perde o foco a cada tecla
+function mudaValor(i,j,txt){
+  const v=lerValor(txt);
+  BMOV[i].rateio[j].valor = isNaN(v) ? 0 : v;
+  atualizaRateio(i);
+}
+
+/* O rodape da divisao, com centavos (o extrato e exato: "faltam R$ 0" escondia R$ 0,39) e sem
+   "faltam -R$ 10" quando as linhas passam do valor. */
+function textoRateio(falta,total){
+  if(Math.abs(falta)<0.02) return '✅ fecha com '+moeda2(total);
+  return falta>0 ? 'faltam '+moeda2(falta)+' de '+moeda2(total)
+                 : 'passou '+moeda2(-falta)+' de '+moeda2(total);
+}
 function atualizaRateio(i){
   const m=BMOV[i];
   if(!m.rateio) return;
@@ -2809,8 +3231,7 @@ function atualizaRateio(i){
   if(el){
     const ok=Math.abs(falta)<0.02;
     el.className = ok?'ok':'falta';
-    el.textContent = ok ? '✅ fecha com '+moeda(Math.abs(m.valor))
-                        : 'faltam '+moeda(falta)+' de '+moeda(Math.abs(m.valor));
+    el.textContent = textoRateio(falta,Math.abs(m.valor));
   }
   atualizaBotao();
 }
@@ -2827,13 +3248,30 @@ async function escolheObraReceb(i,obraId){
   BMOV[i].obraReceb = obraId || null;
   BMOV[i].parcelaSel = null;
   BMOV[i].parcelas = undefined;
+  BMOV[i].parcErro = null;
   desenhaBanco();
   if(!obraId) return;
+  // a leitura que falha nao vira "obra sem parcela" (a tela dizia que ia criar uma nova)
+  let lista=null, erro=null;
   try{
     const r=await sb.rpc('parcelas_abertas',{p_obra:obraId});
-    BMOV[i].parcelas = r.data || [];
-  }catch(e){ BMOV[i].parcelas = []; }
+    if(r.error) erro=r.error.message; else lista=r.data||[];
+  }catch(e){ erro=e.message||'sem resposta'; }
+  if(BMOV[i].obraReceb!==obraId) return;   // trocou de obra enquanto buscava
+  BMOV[i].parcelas = erro ? null : lista;
+  BMOV[i].parcErro = erro;
   desenhaBanco();
+}
+/* A parcela que vai para o banco: a escolhida (o id, ou 'nova'); sem escolha, a unica de mesmo
+   valor; nenhuma de mesmo valor, uma parcela nova (como antes); duas ou mais de mesmo valor, nulo:
+   a pessoa escolhe (o casar_na_hora tambem nao adivinha no empate). */
+function parcelaEfetiva(m){
+  if(m.parcelaSel) return m.parcelaSel;
+  if(!m.parcelas || !m.parcelas.length) return 'nova';
+  const bate=m.parcelas.filter(function(p){ return Math.abs(n(p.valor)-m.valor)<0.02; });
+  if(bate.length===1) return bate[0].id;
+  if(!bate.length) return 'nova';
+  return null;
 }
 // atualiza só o rodapé enquanto digita, para o campo não perder o foco
 function atualizaBotao(){
@@ -2858,14 +3296,16 @@ function setModo(i,modo){
 function prontoPraLancar(m){
   if(!m.modo && !(m.cls&&m.cls.automatico)) return false;
   if(m.modo==='transf' || (m.cls&&m.cls.classificacao==='transferencia')) return true;
-  if(m.modo==='receber') return !!m.obraReceb;
+  if(m.modo==='receber')
+    return !!m.obraReceb && Array.isArray(m.parcelas) && !m.parcErro && parcelaEfetiva(m)!==null;
   if(m.modo==='avulso') return !!(m.avCliente && String(m.avCliente).trim().length>2 && m.avTipo);
   if(m.modo==='fixo') return !!m.conta;
   if(m.modo==='obra'){
     if(!m.rateio||!m.rateio.length) return false;
     const soma=m.rateio.reduce(function(a,r){return a+(Number(r.valor)||0)},0);
     // a obra é opcional: sem obra, a linha vira custo fixo. A conta é sempre obrigatória.
-    return m.rateio.every(function(r){return r.conta&&r.valor>0})
+    // a linha com nome digitado que nao achou UMA obra nao vira custo fixo calada: espera a escolha
+    return m.rateio.every(function(r){return r.conta&&r.valor>0&&!r.aviso})
         && Math.abs(soma-Math.abs(m.valor))<0.02;
   }
   return !!(m.cls&&m.cls.automatico&&m.cls.conta);
@@ -2874,10 +3314,21 @@ function prontoPraLancar(m){
 async function gravarExtrato(){
   const prontos=BMOV.filter(function(m){ return prontoPraLancar(m)&&!m.gravado; });
   if(!prontos.length){ alert('Nenhum lançamento pronto para gravar.'); return; }
-  if(!confirm('Gravar '+prontos.length+' lançamento(s)?\n\nOs demais continuam pendentes para você classificar depois.')) return;
-
-  // recebimentos vão por outro caminho: dão baixa em parcela, não criam receita
+  // recebimentos vão por outro caminho: dão baixa em parcela
   const recebimentos=prontos.filter(function(m){ return m.modo==='receber'; });
+  // a parcela escolhida com valor diferente do que entrou fica recebida inteira: diz antes
+  const difs=recebimentos.map(function(m){
+    const s=parcelaEfetiva(m);
+    if(!s || s==='nova') return null;
+    const p=(m.parcelas||[]).filter(function(x){ return x.id===s; })[0];
+    return (p && Math.abs(n(p.valor)-m.valor)>=1)
+      ? '· '+m.memo.slice(0,30)+': parcela '+p.numero+' de '+moeda2(p.valor)+', entraram '+moeda2(m.valor) : null;
+  }).filter(Boolean);
+  if(!confirm('Gravar '+prontos.length+' lançamento(s)?'+
+     (difs.length ? '\n\nAtenção: '+(difs.length===1?'esta parcela vai ficar recebida inteira':'estas parcelas vão ficar recebidas inteiras')+
+                    ', com valor diferente do que entrou:\n'+difs.join('\n') : '')+
+     '\n\nOs demais continuam pendentes para você classificar depois.')) return;
+
   const avulsos=prontos.filter(function(m){ return m.modo==='avulso'; });
   const demais=prontos.filter(function(m){ return m.modo!=='receber' && m.modo!=='avulso'; });
 
@@ -2905,8 +3356,11 @@ async function gravarExtrato(){
   let nReceb=0, erroReceb=[];
   for(const m of recebimentos){
     try{
+      // a parcela vai como uuid (ate 18/12 ia Number(uuid), que vira nulo); 'nova' cria uma recebida
+      const ps=parcelaEfetiva(m);
       const rr=await sb.rpc('receber_do_extrato',
-        {p_movimento:m.id, p_obra:m.obraReceb, p_parcela:m.parcelaSel?Number(m.parcelaSel):null});
+        {p_movimento:m.id, p_obra:m.obraReceb,
+         p_parcela_id:(ps&&ps!=='nova')?ps:null, p_criar_nova:(ps==='nova')});
       if(rr.error) erroReceb.push(m.memo.slice(0,26)+': '+rr.error.message);
       else if(rr.data&&rr.data.ok) nReceb++;
       else erroReceb.push(m.memo.slice(0,26)+': '+((rr.data&&rr.data.erro)||'não gravou'));
@@ -2931,12 +3385,12 @@ async function gravarExtrato(){
   if(erroAv.length) msg+='⚠️ '+erroAv.length+' avulso(s) com problema: '+erroAv.join('; ')+'\n';
   if(nReceb) msg+='💰 '+nReceb+' recebimento(s) baixado(s) na obra.\n';
   if(erroReceb.length) msg+='⚠️ '+erroReceb.length+' recebimento(s) com problema: '+erroReceb.join('; ')+'\n';
-  if(!msg) msg='Nada foi gravado.';
   if(d.transferencias) msg+='🔄 '+d.transferencias+' transferência(s) registrada(s) fora do resultado.\n';
   if(d.erros) msg+='⚠️ '+d.erros+' com problema: '+(d.detalhes||[]).join('; ');
+  // so depois de tudo: ate 18/12 dizia "Nada foi gravado" mesmo com transferencia gravada
+  if(!msg) msg='Nada foi gravado.';
   alert(msg);
-  const cid = BMOV.length ? BMOV[0].conta_id : null;
-  await recarregaPendentes(cid);
+  await recarregaPendentes(BCONTA);
   carregar();
 }
 

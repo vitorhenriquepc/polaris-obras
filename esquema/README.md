@@ -42,6 +42,13 @@ Uma função por arquivo, exportada com `pg_get_functiondef`. Cada arquivo é
 **byte a byte igual** ao que está no banco — sem reformatação; por isso o
 mesmo md5 sai do banco.
 
+Função com mais de uma assinatura fica num arquivo só, com as definições na
+ordem dos argumentos, separadas por uma linha em branco. Desde 18/12/2026 é o
+caso do `receber_do_extrato`: a assinatura nova recebe a parcela como uuid, e a
+de antes ficou para a aba aberta antes da publicação
+(`../migrations/2026-12-18_financeiro_desfazer_recebimento_fila.sql`). O
+`conferir.sql` junta as duas do mesmo jeito.
+
 `_permissoes.sql` guarda quem pode executar cada função — o
 `pg_get_functiondef` não traz isso. Leia o aviso no fim dele.
 

@@ -23,8 +23,11 @@
 -- Objeto novo no espelho: acrescente o nome na lista da pasta, aqui embaixo.
 
 with
-fn as (
-  select 'funcoes'::text pasta, p.proname || '.sql' arquivo, pg_get_functiondef(p.oid) ddl
+fn as (  -- função com mais de uma assinatura (receber_do_extrato, desde 18/12/2026): as definições
+          -- juntas no mesmo arquivo, na ordem dos argumentos. Com uma só, o texto é o de sempre.
+  select 'funcoes'::text pasta, p.proname || '.sql' arquivo,
+         string_agg(pg_get_functiondef(p.oid), E'\n'
+                    order by pg_get_function_identity_arguments(p.oid) collate "C") ddl
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'public' and p.prokind in ('f','p')
     and p.proname in ('auto_lida','buscar_duplicata','calibrar_fatores','calibrar_tarifa','chave_nome',
@@ -40,6 +43,7 @@ fn as (
       'regua_decidir','regua_texto_item','rls_auto_enable','salvar_causa','salvar_fator','salvar_previsao',
       'salvar_relatorio_arquivo','salvar_relatorio_link','tarifa_status','tokens_iguais',
       'trg_marcar_aceite_pedido','trg_valida_lancamento','usina_meses','usina_retorno','valida_obra_usina')
+  group by p.proname
 ),
 t as (
   select c.oid, c.relname::text nome, c.relrowsecurity rls

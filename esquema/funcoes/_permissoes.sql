@@ -44,6 +44,7 @@ revoke all on function public.pista_de_causa(p_obra uuid, p_dias integer) from p
 revoke all on function public.previsao_estimada(p_usina uuid, p_sobrescrever boolean) from public, anon;
 revoke all on function public.queda_geracao(p_usina uuid) from public, anon;
 revoke all on function public.receber_do_extrato(p_movimento bigint, p_obra uuid, p_parcela bigint) from public, anon;
+revoke all on function public.receber_do_extrato(p_movimento bigint, p_obra uuid, p_parcela_id uuid, p_criar_nova boolean) from public, anon;
 revoke all on function public.recorde_do_dia(p_usina uuid) from public, anon;
 revoke all on function public.registrar_google_enviado(p_nps bigint) from public, anon;
 revoke all on function public.regua_decidir(p_id bigint, p_acao text, p_texto text) from public, anon;
@@ -92,6 +93,7 @@ grant execute on function public.pista_de_causa(p_obra uuid, p_dias integer) to 
 grant execute on function public.previsao_estimada(p_usina uuid, p_sobrescrever boolean) to authenticated;
 grant execute on function public.queda_geracao(p_usina uuid) to authenticated;
 grant execute on function public.receber_do_extrato(p_movimento bigint, p_obra uuid, p_parcela bigint) to authenticated;
+grant execute on function public.receber_do_extrato(p_movimento bigint, p_obra uuid, p_parcela_id uuid, p_criar_nova boolean) to authenticated;
 grant execute on function public.recorde_do_dia(p_usina uuid) to authenticated;
 grant execute on function public.registrar_google_enviado(p_nps bigint) to authenticated;
 grant execute on function public.regua_decidir(p_id bigint, p_acao text, p_texto text) to authenticated;
