@@ -4915,6 +4915,30 @@ Conferido no banco em **22/09/2026**.
         aba aberta antes, que ainda apaga e regrava as parcelas.
 
       A 4367 e a 4659 (fichas de antes de 16/09 com 0 num item orçado) continuam no orçamento até alguém marcar.
+- [ ] **Financeiro: os defeitos da análise de 18/12, esperando o OK dos consertos** (pedido do Vitor: *"analisar essa
+      parte do financeiro e cruzar os dados para sugerir possíveis melhoras visuais e processuais e identificar os bugs"*;
+      a análise está em https://claude.ai/artifact/6h1za2hDgzXbyg2sgyLP3B). Nada foi mudado. O resultado do mês:
+      - o recebimento conciliado (`casar_na_hora`) vira receita 01.1.06 por cima da venda que a ficha já lançou
+        (`sincroniza_dre_obra`): R$ 229,7 mil de agosto a outubro;
+      - o custo do extrato entra no mês do pagamento, e a venda no mês da instalação. Em 13 obras o mesmo custo está nos
+        dois (R$ 26,9 mil). Outubro aparece com 81% de sobra, e setembro no prejuízo;
+      - sem extrato desde 06/10, novembro e dezembro estão sem custo fixo;
+      - 43 fichas sem imposto e 43 sem comissão, que contam zero (pelos Parâmetros, uns R$ 132 mil). A média de imposto
+        lançada é 5,9% do preço, e o parâmetro é 9,31%: a alíquota é para conferir com o contador.
+
+      As telas:
+      - a `get_dre_obras` e a `get_financeiro_desempenho` leem só a ficha, com o campo em branco valendo zero (margem de
+        97% a 99,7% em outubro), e usam outro mês;
+      - a ficha desconta o custo fixo do mês que está na tela (`DRE.rateio.por_obra`), não do mês da obra;
+      - a ficha não confere a leitura das parcelas: se a leitura falha, o Salvar manda a lista vazia, e a
+        `obra_financeiro_salvar` apaga as parcelas não casadas;
+      - a busca da fila quebra a aba (`blocoFila` usa `box`, que não existe);
+      - a parcela escolhida no recebimento vai como `Number(uuid)`, que vira nulo, e a `receber_do_extrato` espera bigint;
+      - o `desfazer_lancamento` falha em todo recebimento cuja parcela o extrato criou (31): apaga a parcela antes do
+        vínculo (FK `extrato_rateio.parcela_id`).
+
+      Provado no Chromium e numa cópia local do Postgres 16; o resto está na página. Dois passos são do Vitor: importar o
+      extrato de 07/10 em diante e combinar com o contador a regra do resultado (competência no resultado, caixa no fluxo).
 - [ ] Completar distância em km e valor. De **71 obras**: **58 sem km**,
       **23 sem valor**, 22 sem os dois — **59 com pelo menos um furo**.
       Toda obra tem ficha financeira criada; o que falta é preencher.
