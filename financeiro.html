@@ -1682,17 +1682,25 @@ function linhaRateio(RT){
   const mes=esc(mesNome(RT.mes));
   if(RT.erro)
     return '<div class="vde"><span>Não consegui ler o custo fixo de '+mes+': este resultado está sem ele.</span></div>';
+  const ym=String(RT.mes).slice(0,7);
+  const ate=RE&&RE.extrato_ate ? String(RE.extrato_ate).slice(0,10) : '';
   if(!(n(RT.custo_fixo)>0)){
     let pq='';
-    const ym=String(RT.mes).slice(0,7);
-    if(RE&&RE.extrato_ate&&ym>String(RE.extrato_ate).slice(0,7)) pq=' (o extrato importado vai até '+dataBR(RE.extrato_ate)+')';
+    if(ate&&ym>ate.slice(0,7)) pq=' (o extrato importado vai até '+dataBR(ate)+')';
     else if(RE&&RE.extrato_desde&&ym<String(RE.extrato_desde).slice(0,7)) pq=' (o extrato importado começa em '+dataBR(RE.extrato_desde)+')';
     return '<div class="vde"><span>O custo fixo de '+mes+' ainda não foi lançado'+pq+
            ': este resultado não desconta a parte da obra.</span></div>';
   }
   const qtd=n(RT.qtd);
-  return '<div class="vde" style="color:var(--muted)"><span>Custo fixo de '+mes+': '+moeda2(RT.custo_fixo)+
-         (qtd>1?' dividido pelas '+qtd+' obras do mês.':', e esta é a única obra do mês.')+'</span></div>';
+  const conta='Custo fixo de '+mes+': '+moeda2(RT.custo_fixo)+
+              (qtd>1?' dividido pelas '+qtd+' obras do mês':', e esta é a única obra do mês');
+  // o mes em que o extrato para no meio: o custo fixo dele esta pela metade (outubro/2026: o
+  // extrato vai ate 06/10, e o mes tem R$ 4.000 lancados para 17 obras)
+  const fimMes=iso(new Date(Number(ym.slice(0,4)), Number(ym.slice(5,7)), 0));
+  if(ate && ate.slice(0,7)===ym && ate<fimMes)
+    return '<div class="vde"><span>'+conta+'. O extrato importado vai até '+dataBR(ate)+
+           ': o custo fixo do resto do mês ainda não entrou, e a parte da obra deve ser maior.</span></div>';
+  return '<div class="vde" style="color:var(--muted)"><span>'+conta+'.</span></div>';
 }
 
 /* Os parametros que valem para a obra: a vigencia em vigor na data dela (PARAMS vem do mais
