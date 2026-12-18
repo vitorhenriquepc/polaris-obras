@@ -1088,6 +1088,117 @@ O que mudou:
 - a lista de obras do financeiro (`get_dre_obras`), o DRE e os indicadores continuam lendo só a ficha, com o em branco
   como zero.
 
+### O extrato e a ficha: os defeitos da análise de 18/12
+A análise do financeiro de 18/12 (https://claude.ai/artifact/6h1za2hDgzXbyg2sgyLP3B) achou defeitos que não dependiam de
+decisão. O Vitor aprovou os nove que listei: *"Pode sim"*. Vieram junto os erros de leitura que a tela mostrava como "nada
+lançado", o mês trocado com dois cliques, o km em branco e os centavos. A regra do resultado não mudou (abaixo, "Ficou
+para o Vitor"). O banco está em `migrations/2026-12-18_financeiro_desfazer_recebimento_fila.sql`. O `desfazer_lancamento` e a
+assinatura nova do `receber_do_extrato` foram ao ar às 13h42 de 18/12; a fila e a tela vão ao ar depois das 18h de 18/12.
+⚠️ O financeiro não tem a trava de aba velha do painel (armadilha 31): a aba aberta antes segue com a tela de antes até o F5.
+Nela, o recebimento e o "Desfazer" funcionam, porque a correção desses dois mora no banco.
+
+**A ficha:**
+- **O custo fixo é o do mês da obra.** O resultado descontava a parte do custo fixo do mês aberto na tela, e não a do mês
+  da obra. A 4067, de dezembro, aberta com setembro na tela, dava prejuízo de R$ 6.152,57: o custo fixo de setembro,
+  R$ 61.943,17 dividido pelas 9 obras do mês (R$ 6.882,57 cada), tirado do lucro de R$ 730,00. Hoje a ficha lê o
+  `get_dre_mensal` do mês da obra (a conclusão, a instalação ou o fechamento, a mesma regra do Obra a obra) e diz a conta:
+  - *"Custo fixo de setembro/2026: R$ 61.943,17 dividido pelas 9 obras do mês."*;
+  - sem custo fixo lançado no mês: *"O custo fixo de dezembro/2026 ainda não foi lançado (o extrato importado vai até
+    06/10/2026): este resultado não desconta a parte da obra."*;
+  - no mês em que o extrato para no meio (outubro, com R$ 4.000,00 lançados para 17 obras), diz que o custo fixo do resto
+    do mês ainda não entrou.
+- **As parcelas que não carregaram não viram "nenhuma parcela".** O Salvar mandava a lista vazia, e o banco apagava as
+  parcelas não casadas com o extrato. Hoje a ficha diz *"As parcelas não carregaram"* e esconde "+ Adicionar parcela" e
+  "Dividir em N vezes". O Salvar grava os valores da ficha e não mexe nas parcelas (`p_parcelas` nulo).
+- **O imposto e a comissão em branco contam zero, e a ficha diz quanto seriam.** O aviso usa os parâmetros da vigência da
+  obra (em 2026, 9,31% e 5%): *"O imposto e a comissão estão em branco e contam zero neste resultado. Pelos parâmetros,
+  seriam R$ 1.107,89 de imposto e R$ 595,00 de comissão: R$ 1.702,89 a menos."* Ele tem o botão "Usar os parâmetros", e cada
+  linha oferece "usar R$ X" e "não teve". Na análise eram 43 fichas sem imposto e 43 sem comissão.
+- **Menores:**
+  - "Dividir em N vezes" mantém também a parcela recebida à mão (sumia no Salvar, com a data), e o dia 31 vira o último dia
+    do mês;
+  - "Sugerir" usa a vigência da obra (a venda de 2025 recebia os 9,31% de 2026) e não quebra no eletroposto, que não tem
+    custo operacional;
+  - o vendedor que saiu e a origem desativada aparecem com "(inativo)" e não são apagados no Salvar;
+  - o erro ao gravar o vendedor ou a origem não é mais coberto pelo "salvo";
+  - "Calcular previsto" com a distância em branco pede o km (0 se é em Araçatuba), em vez de gravar 0 km na obra
+    (armadilha 24). Depois do cálculo, a coluna "previsto" de cada linha e o resultado se atualizam.
+
+**O extrato:**
+- **O recebimento leva a parcela escolhida.** A tela mandava a parcela como `Number(uuid)`, que vira nulo, e valia a
+  parcela de mesmo valor que vence primeiro, mesmo com outra escolhida na tela. Depois o `casar_na_hora` podia marcar uma
+  segunda. Hoje:
+  - a assinatura nova é `receber_do_extrato(p_movimento, p_obra, p_parcela_id uuid, p_criar_nova)`, e o vínculo já vai
+    com a parcela;
+  - o lançamento no resultado é o mesmo do `casar_na_hora`: a conta `conciliacao_conta_receita`, "conciliacao automatica"
+    e a evidência (*"diferenca R$ X · Y dia(s) do vencimento · parcela escolhida"*);
+  - com duas parcelas abertas de mesmo valor, a tela pede a escolha (*"— escolha a parcela —"*), como o `casar_na_hora`,
+    que não adivinha no empate;
+  - há a opção *"Criar uma parcela nova, já recebida"*, e a parcela de valor diferente do que entrou é avisada antes
+    (*"Ela vai ficar como recebida inteira"*), também na confirmação.
+
+  A assinatura de antes (`p_parcela bigint`) ficou para a aba aberta antes da publicação: ela chama a nova sem parcela. O
+  PostgREST escolhe entre as duas pelo nome do parâmetro (armadilha 74).
+- **O "Desfazer" do recebimento funciona.** Falhava em todo recebimento cuja parcela o extrato criou (31 em 18/12): a
+  função apagava a parcela antes do vínculo (`extrato_rateio.parcela_id`), e o banco recusava em inglês. Hoje o vínculo sai
+  primeiro, e só a parcela deste movimento é apagada. Antes, a regra por obra e valor pegava também a do outro recebimento
+  de mesmo valor (a 4425 tem duas de R$ 1.000,00 criadas pelo extrato). A parcela recebida à mão não é reaberta. A tela diz
+  o que aconteceu: *"Desfeito: 1 lançamento saiu do resultado, a parcela que o extrato criou foi apagada."*
+- **A conta escondida sai.** Trocar a linha de obra para custo fixo (ou o contrário) deixava a conta escolhida escondida:
+  a lista mostrava "— escolha —", e ela era gravada.
+- **A obra só vale quando o texto acha uma.** *"maria"* ficava com a primeira Maria da lista, sem a tela dizer qual. Hoje
+  vale o rótulo da lista, o contrato (*"#4767"* ou *"4767"*), o nome inteiro ou o começo do nome, sem acento. Com mais de uma,
+  a linha diz *"2 obras combinam com "maria": escolha na lista qual é"* e não deixa lançar. Cada linha diz a obra
+  (*"✓ MARIA APARECIDA · #4767"*) ou que aquela parte entra como custo fixo.
+- **Menores:**
+  - o valor *"108.39"* que a própria tela escrevia virava R$ 10.839 ao ser mexido;
+  - os valores têm centavos (*"-R$ 108"* escondia os 39 centavos, e *"faltam R$ 0"* escondia R$ 0,39), e passar do valor diz
+    "passou";
+  - a lista não some depois de "Lançar" e de "Desfazer";
+  - abrir uma conta não mostra o banco do arquivo enviado antes;
+  - *"Nada foi gravado"* só aparece quando nada foi gravado;
+  - o item pronto diz *"✔ 💰 Recebimento"*, e não *"✔ ❓ Definir"*.
+
+**A fila e o resto da tela:**
+- **A busca da fila sem resultado derrubava a aba** (`blocoFila` escrevia num `box` que não existe). A busca agora acha
+  sem acento e pelo *"#contrato"*.
+- **"Falta o custo do kit" era falso em 12 das 42 obras** (`get_fila_financeiro`). O "não teve" e a trilha sem o campo do
+  kit contam como completos. O kit pago no banco com a ficha em branco aparece como *"O banco já pagou R$ X de kit: falta
+  trazer para a ficha"* (situação `banco`): a lista Obra a obra lê só a ficha. Na prévia de 18/12, só lendo o banco: 11 obras passam para `banco`, a 4067 fica
+  completa e 30 seguem com o kit faltando.
+- **A leitura que falha diz o erro.** O timeout do resumo dizia *"Sem permissão financeira"*. O das obras, do fluxo e do
+  resumo dizia *"Nenhuma obra lançada"*, *"Sem movimento previsto"* e *"Nada lançado"*. Hoje cada aba diz *"Não consegui
+  ler ... (o erro)"*, com "Tentar de novo".
+- **Dois cliques rápidos no mês não misturam os meses.** A resposta que chegava por último ganhava: o nome do segundo mês
+  ficava sobre os números do primeiro. Hoje só a leitura mais nova vale.
+
+**Testado:**
+- o banco num Postgres 16 local com as tabelas de produção: 48 de 48. As funções de antes passam 18 dos 48 e falham
+  exatamente no vínculo, na assinatura, na parcela marcada em dobro e na parcela recebida à mão reaberta;
+- em produção, num bloco desfeito no fim:
+  - o "Desfazer" de um recebimento de verdade da 4425: 1 lançamento apagado, a parcela dele apagada e a outra de R$ 1.000,00
+    ainda recebida;
+  - o recebimento com a parcela escolhida, na 9ª parcela da 4950, e o "Desfazer" dele.
+
+  Nada ficou gravado, e no ar as funções têm o md5 das testadas;
+- a tela no Chromium com o supabase-js de verdade: 49 de 49 (a de antes passa 2) e a ficha 40 de 40. Da revisão da análise,
+  só ficaram os defeitos abaixo.
+
+**Ficou para o Vitor:** a regra do resultado:
+- o recebimento conciliado vira receita 01.1.06 por cima da venda;
+- o custo do extrato entra no mês do pagamento, e a venda, no da instalação;
+- importar o extrato de 07/10 em diante;
+- a alíquota, com o contador;
+- a lista Obra a obra e o Desempenho, que leem só a ficha.
+
+**Ficou para depois:**
+- a parcela marcada como recebida à mão não ganha a data: precisa mudar a `obra_financeiro_salvar`. Em 18/12, 4 das 36
+  recebidas estavam sem data;
+- no celular:
+  - as tabelas do Fluxo, do Desempenho, da Calculadora e dos Parâmetros passam da largura da tela (até 525 px numa tela
+    de 390);
+  - cada parcela ocupa 203 px de altura na gaveta.
+
 ### Pós-venda
 ⚠️ **Geração mora em `usina_geracao` (por usina), não em `geracao` (por obra).**
 A `geracao` existe para entrada manual e está **vazia**. Até 15/09 a tela lia
@@ -3216,8 +3327,11 @@ Pedidos novos do mesmo dia (Vitor):
 | `equipe_destino(equipe)` | para onde vai o aviso da equipe de campo: o grupo dela; sem grupo, o telefone com 55 (só equipe ativa); nulo se nenhum. Os três crons e o `notificar-grupo` (`{equipe_id}`) perguntam a ela. Só service_role (06/12) |
 | `get_kpis_financeiro(ini, fim)` | R$/Wp e execução × faturamento, **com a cobertura junto** — quantas obras sustentam cada número e o que falta para as outras |
 | `obra_custos_realizados(obra)` | o realizado da obra vindo do extrato, campo a campo; diz também se o extrato cobre o período da obra |
-| `obra_financeiro_salvar(obra, ficha, parcelas)` | o Salvar da ficha do financeiro numa transação só (18/12): grava os valores (o 0 digitado entra em `sem_custo`, o em branco vai nulo, o negativo é recusado), atualiza a parcela que já existe pelo id, cria a nova, apaga a que saiu e recusa apagar ou mudar o valor e a baixa da parcela casada com o extrato. Só financeiro |
+| `obra_financeiro_salvar(obra, ficha, parcelas)` | o Salvar da ficha do financeiro numa transação só (18/12): grava os valores (o 0 digitado entra em `sem_custo`, o em branco vai nulo, o negativo é recusado), atualiza a parcela que já existe pelo id, cria a nova, apaga a que saiu e recusa apagar ou mudar o valor e a baixa da parcela casada com o extrato. Com `parcelas` nulo, não mexe nas parcelas: é o que a ficha manda quando elas não carregaram (18/12). Só financeiro |
 | `get_desvios(ini, fim)` | o orçado × real do Resumo do mês. Desde 18/12 só compara o item com valor lançado na ficha (o orçado da estrutura entra com o kit), devolve `orcado_fora` e `obras_sem_lancamento`, e não conta obra cancelada |
+| `receber_do_extrato(movimento, obra, parcela_id, criar_nova)` | o recebimento do extrato numa obra (18/12): baixa a parcela escolhida (uuid; aberta, desta obra e sem vínculo) ou, sem escolha, a única de mesmo valor; com `criar_nova`, cria uma parcela já recebida. O vínculo já vai com a parcela, e o lançamento no resultado é o do `casar_na_hora` (com a evidência). A assinatura de antes (`p_parcela bigint`) chama esta sem parcela (armadilha 74). Só financeiro |
+| `desfazer_lancamento(movimento)` | desfaz o lançamento de um movimento do extrato: apaga os lançamentos dele no resultado e o vínculo, reabre a parcela que ele baixou e apaga só a que ele criou (18/12: antes apagava a parcela antes do vínculo e dava erro em todo recebimento com parcela criada pelo extrato). Devolve `lancamentos_apagados`, `parcelas_reabertas` e `parcelas_apagadas`. Só financeiro |
+| `get_fila_financeiro()` | a fila "Ainda não lançadas" do Obra a obra: atrasado, parcial (falta o kit), `banco` (o banco pagou o kit e a ficha está em branco, com `kit_banco`) e aberto. Desde 18/12 o "não teve" no kit e a trilha sem o campo do kit contam como completos, e cada item traz a trilha |
 | `dia_util_ate(data)` | o último dia útil em `data` ou antes — é o que antecipa o aviso de fim de semana para a sexta |
 | `usina_adicionar(json, simular)` | acrescenta uma usina a um cliente que já existe. **Só soma no total da obra se ela for cliente de plano** — em obra de venda a potência é o projeto vendido, e mexer ali muda o tamanho de uma venda que já aconteceu |
 | `get_brinde_google()` | **quem avaliou no Google e quem recebeu o brinde**, lido direto de `nps` — inclui obra de manutenção, que a Lista não vê. Devolve `entregue_no_cadastro` para separar retirada de verdade de marcação em lote |
@@ -4782,6 +4896,23 @@ número. Os dois estão calibrados: o `perf_ratio` (0,78) e o `economia_por_kwh`
     erro nenhum. **Para gravar uma lista, atualize o que já existe pelo id, numa transação só, e diga em português o que
     não pode mudar.**
 
+74. **Mudar o tipo de um parâmetro sem quebrar a aba aberta: uma assinatura nova ao lado da velha, com outro nome de
+    parâmetro.** O `receber_do_extrato` esperava a parcela como `bigint`, e o id da parcela é `uuid`: a tela mandava
+    `Number(uuid)`, que vira nulo, e a escolha nunca chegou ao banco. Trocar o tipo na mesma assinatura quebraria a aba aberta
+    antes da publicação. O financeiro não tem a trava de aba velha (armadilha 31). Em 18/12 entrou uma segunda assinatura
+    (`p_parcela_id uuid, p_criar_nova`), e a de antes (`p_parcela bigint`) passou a chamar a nova. Como funciona:
+    - o PostgREST escolhe a função pelos nomes das chaves do JSON. Conferido no ar em 18/12, com a chave pública, que não
+      executa nada:
+      - as chaves de antes, as novas, só `p_movimento` e `p_obra`, ou a nova sem `p_criar_nova` acham cada uma uma função
+        (o anon leva 42501 de permissão);
+      - as chaves das duas misturadas levam `PGRST202`;
+    - a assinatura nova não tem padrão em `p_parcela_id`. Se tivesse, `{p_movimento, p_obra}` serviria às duas, e o
+      PostgREST recusaria a chamada por ambiguidade (`PGRST203`);
+    - o `esquema/` guarda as duas no mesmo arquivo, e o `conferir.sql` as junta (desde 18/12).
+
+    **Antes de mudar o tipo ou o sentido de um parâmetro de função que a tela chama, pergunte quem chama com o formato de
+    antes. Para apagar a assinatura velha depois, nomeie os tipos no `drop function`, depois de todo mundo dar F5.**
+
 ---
 
 ## 10. Estado e pendências
@@ -4915,30 +5046,33 @@ Conferido no banco em **22/09/2026**.
         aba aberta antes, que ainda apaga e regrava as parcelas.
 
       A 4367 e a 4659 (fichas de antes de 16/09 com 0 num item orçado) continuam no orçamento até alguém marcar.
-- [ ] **Financeiro: os defeitos da análise de 18/12, esperando o OK dos consertos** (pedido do Vitor: *"analisar essa
-      parte do financeiro e cruzar os dados para sugerir possíveis melhoras visuais e processuais e identificar os bugs"*;
-      a análise está em https://claude.ai/artifact/6h1za2hDgzXbyg2sgyLP3B). Nada foi mudado. O resultado do mês:
-      - o recebimento conciliado (`casar_na_hora`) vira receita 01.1.06 por cima da venda que a ficha já lançou
-        (`sincroniza_dre_obra`): R$ 229,7 mil de agosto a outubro;
+
+      **Até as 14h de 18/12:** três fichas foram salvas depois das 11h54 (4973, 4663 e 5042), nenhuma com parcela casada.
+      O resultado delas foi refeito como devia: os lançamentos da obra apagados e gravados de novo, com a cópia na
+      `auditoria_exclusao`. Nenhuma parcela foi apagada, e a 4067 segue a única ficha com "não teve".
+- [ ] **Financeiro: a regra do resultado, com o Vitor e o contador** (a análise de 18/12,
+      https://claude.ai/artifact/6h1za2hDgzXbyg2sgyLP3B). Os defeitos que não dependiam de decisão foram corrigidos em 18/12
+      (§4, "O extrato e a ficha: os defeitos da análise de 18/12"). O que fica muda o resultado do mês:
+      - o recebimento conciliado (`casar_na_hora` e, desde 18/12, `receber_do_extrato`) vira receita 01.1.06 por cima da
+        venda que a ficha já lançou (`sincroniza_dre_obra`): R$ 229,7 mil de agosto a outubro;
       - o custo do extrato entra no mês do pagamento, e a venda no mês da instalação. Em 13 obras o mesmo custo está nos
         dois (R$ 26,9 mil). Outubro aparece com 81% de sobra, e setembro no prejuízo;
-      - sem extrato desde 06/10, novembro e dezembro estão sem custo fixo;
-      - 43 fichas sem imposto e 43 sem comissão, que contam zero (pelos Parâmetros, uns R$ 132 mil). A média de imposto
-        lançada é 5,9% do preço, e o parâmetro é 9,31%: a alíquota é para conferir com o contador.
-
-      As telas:
+      - sem extrato desde 06/10, novembro e dezembro estão sem custo fixo (a ficha agora diz isso);
+      - a média de imposto lançada é 5,9% do preço, e o parâmetro é 9,31%: a alíquota é para conferir com o contador;
       - a `get_dre_obras` e a `get_financeiro_desempenho` leem só a ficha, com o campo em branco valendo zero (margem de
-        97% a 99,7% em outubro), e usam outro mês;
-      - a ficha desconta o custo fixo do mês que está na tela (`DRE.rateio.por_obra`), não do mês da obra;
-      - a ficha não confere a leitura das parcelas: se a leitura falha, o Salvar manda a lista vazia, e a
-        `obra_financeiro_salvar` apaga as parcelas não casadas;
-      - a busca da fila quebra a aba (`blocoFila` usa `box`, que não existe);
-      - a parcela escolhida no recebimento vai como `Number(uuid)`, que vira nulo, e a `receber_do_extrato` espera bigint;
-      - o `desfazer_lancamento` falha em todo recebimento cuja parcela o extrato criou (31): apaga a parcela antes do
-        vínculo (FK `extrato_rateio.parcela_id`).
+        97% a 99,7% em outubro), e usam outro mês.
 
-      Provado no Chromium e numa cópia local do Postgres 16; o resto está na página. Dois passos são do Vitor: importar o
-      extrato de 07/10 em diante e combinar com o contador a regra do resultado (competência no resultado, caixa no fluxo).
+      Dois passos são do Vitor: importar o extrato de 07/10 em diante e combinar com o contador a regra do resultado
+      (competência no resultado, caixa no fluxo). Ficaram para depois, sem decisão: a data da parcela marcada como recebida
+      à mão e as tabelas largas no celular (§4).
+- [ ] **O extrato e a ficha novos: ver a primeira semana** (vai ao ar depois das 18h de 18/12). Conferir:
+      - o primeiro recebimento com a parcela escolhida (`dre_lancamentos` com *"parcela escolhida"* na descrição) e o
+        primeiro com uma parcela nova criada;
+      - o primeiro "Desfazer" de um recebimento;
+      - se as obras com o kit pago no banco (`get_fila_financeiro`, situação `banco`) ganharam o kit na ficha pelo "Trazer
+        o que o banco pagou";
+      - se alguém usou o "Usar os parâmetros" do imposto e da comissão (`obra_financeiro.imposto_valor` preenchido depois
+        de 18/12).
 - [ ] Completar distância em km e valor. De **71 obras**: **58 sem km**,
       **23 sem valor**, 22 sem os dois — **59 com pelo menos um furo**.
       Toda obra tem ficha financeira criada; o que falta é preencher.
