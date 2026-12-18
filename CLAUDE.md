@@ -1018,7 +1018,11 @@ quando o extrato anterior a agosto for importado (pendência no §10).
 ### A ficha: o zero digitado vale zero, e o Salvar não quebra
 Pedido do Vitor em 18/12, com a foto da ficha da 4067 (*"esse cliente a gente já lançou os custo certos porém mostra
 prejuízo na obra ... revise essa questão do financeiro"*; `migrations/2026-12-18_ficha_zero_e_parcelas.sql` e
-`..._ficha_4067_custos.sql`). O banco foi ao ar às 11h45 de 18/12; a tela vai às 18h.
+`..._ficha_4067_custos.sql`). O banco foi ao ar às 11h45 de 18/12, e a tela às 11h54 (#117), antes das 18h, a pedido do
+Vitor (*"Pode publicar agora"*). O site serviu o `financeiro.html` igual à `main`, byte a byte, às 11h55, com a sintaxe
+validada no arquivo publicado e o teste do Chromium repetido contra ele (40 de 40). ⚠️ O financeiro não tem a trava de aba
+velha do painel (armadilha 31): a aba aberta antes das 11h54 segue com a tela de antes até o F5, com a 4067 no prejuízo e o
+Salvar da obra com parcela conciliada dando erro.
 
 **O caso.** A 4067 é retirar e reinstalar: R$ 3.500, com R$ 2.500 de mão de obra, R$ 110 de ART e R$ 160 de custo
 operacional (Vitor). A ficha dizia *"Prejuízo de R$ 14.279,80 · 408%"*. A equipe tinha digitado R$ 0 no kit, no cabo, no
@@ -4901,13 +4905,14 @@ Conferido no banco em **22/09/2026**.
       hora, é R$ 0,73). Com o Fio B subindo: 2027 (75%) compensado 0,699 e 30% = 0,779; 2028
       (90%) 0,667 e 0,756, com a tarifa de hoje. O lembrete de fevereiro (`tarifa-lembrete`,
       degrau do Fio B) cobra a troca. A conta não entra no repositório.
-- [ ] **A ficha do financeiro nova: publicar e ver a primeira semana** (18/12; §4, "A ficha: o zero digitado vale zero").
-      O banco está no ar desde as 11h45 de 18/12; a tela vai às 18h. Até lá, a ficha aberta mostra a 4067 com o
-      prejuízo de antes (a tela velha não lê a marca do "não teve"), e o Salvar das 26 obras com parcela conciliada
-      continua dando erro. Depois de publicar, conferir:
-      - que a 4067 abre com lucro de R$ 730,00 (20,9%);
+- [ ] **A ficha do financeiro nova: ver a primeira semana** (no ar às 11h54 de 18/12, #117; §4, "A ficha: o zero
+      digitado vale zero"). Conferir:
+      - que a 4067 abre com lucro de R$ 730,00 (20,9%) depois do F5 (no teste, com os dados dela copiados do banco, abre);
       - o primeiro Salvar de uma obra com parcela conciliada (a 4914 é uma) passando sem erro;
-      - a primeira ficha marcada com "não teve" pela equipe (`select count(*) from obra_financeiro where cardinality(sem_custo) > 0`).
+      - a primeira ficha marcada com "não teve" pela equipe, além da 4067, que a migração marcou
+        (`select count(*) from obra_financeiro where cardinality(sem_custo) > 0`: 1 às 12h de 18/12);
+      - nos registros, nenhum DELETE em `obra_parcelas` vindo da tela depois das 11h54: é a assinatura do Salvar de uma
+        aba aberta antes, que ainda apaga e regrava as parcelas.
 
       A 4367 e a 4659 (fichas de antes de 16/09 com 0 num item orçado) continuam no orçamento até alguém marcar.
 - [ ] Completar distância em km e valor. De **71 obras**: **58 sem km**,
