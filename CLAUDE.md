@@ -1189,8 +1189,8 @@ lugar de *"O banco já pagou o kit"* nas 11 obras dessa situação.
 - **"Falta o custo do kit" era falso em 12 das 42 obras** (`get_fila_financeiro`). O "não teve" e a trilha sem o campo do
   kit contam como completos. O kit pago no banco com a ficha em branco aparece como *"O banco já pagou R$ X de kit: falta
   trazer para a ficha"* (situação `banco`): a lista Obra a obra lê só a ficha. No ar às 15h02 de 18/12, das 38 obras com o
-  kit faltando, 11 passaram para `banco` e 27 seguem com o kit faltando. A 4067 já tinha saído da fila às 14h16, com R$ 1,00
-  escrito no kit (§10).
+  kit faltando, 11 passaram para `banco` e 27 seguem com o kit faltando. A 4067 tinha saído da fila às 14h16, com R$ 1,00
+  escrito no kit, que voltou a "não teve" às 15h24 (§10).
 - **A leitura que falha diz o erro.** O timeout do resumo dizia *"Sem permissão financeira"*. O das obras, do fluxo e do
   resumo dizia *"Nenhuma obra lançada"*, *"Sem movimento previsto"* e *"Nada lançado"*. Hoje cada aba diz *"Não consegui
   ler ... (o erro)"*, com "Tentar de novo".
@@ -1243,8 +1243,9 @@ Hoje:
 - a leitura que falha diz o erro, com "Tentar de novo".
 
 Testado no Chromium com o supabase-js de verdade: 30 de 30. A tela de antes passa 6 e repete o *"Nada encontrado"* do RINALDO.
-Os testes do financeiro seguem passando (49, 40 e 44). Vai ao ar depois das 18h de 18/12. Até lá, para editar uma obra já
-lançada, é ir ao mês dela no Obra a obra.
+Os testes do financeiro seguem passando (49, 40 e 44). No ar às 15h24 de 18/12 (#119), antes das 18h, a pedido do Vitor
+(*"Pode publicar agora"*). O site serviu o `financeiro.html` igual à `main`, byte a byte, às 15h24, com a sintaxe validada no
+arquivo publicado e os quatro testes repetidos contra ele (30, 49, 40 e 44, sem falha).
 
 ### Pós-venda
 ⚠️ **Geração mora em `usina_geracao` (por usina), não em `geracao` (por obra).**
@@ -5085,7 +5086,7 @@ Conferido no banco em **22/09/2026**.
       degrau do Fio B) cobra a troca. A conta não entra no repositório.
 - [ ] **A ficha do financeiro nova: ver a primeira semana** (no ar às 11h54 de 18/12, #117; §4, "A ficha: o zero
       digitado vale zero"). Conferir:
-      - que a 4067 abre com lucro de R$ 730,00 (20,9%) depois do F5 (no teste, com os dados dela copiados do banco, abre);
+      - que a 4067 abre com lucro de R$ 731,61 (20,9%) depois do F5. Era R$ 730,00 até a ART de R$ 108,39, às 14h16 (abaixo);
       - o primeiro Salvar de uma obra com parcela conciliada (a 4914 é uma) passando sem erro;
       - a primeira ficha marcada com "não teve" pela equipe, além da 4067, que a migração marcou
         (`select count(*) from obra_financeiro where cardinality(sem_custo) > 0`: 1 às 12h de 18/12);
@@ -5100,8 +5101,9 @@ Conferido no banco em **22/09/2026**.
 
       **Às 14h16 de 18/12** alguém da equipe salvou a 4067 duas vezes: a ART passou de R$ 110,00 para R$ 108,39, e o kit, que
       tinha o "não teve", ganhou R$ 1,00. A fila de antes das 15h02 seguia dizendo *"Falta o custo do kit"* com o "não teve"
-      (§4), e o R$ 1,00 tira a obra da fila. Com a fila nova, o kit pode voltar a "não teve" na ficha: o lucro passa de
-      R$ 730,61 para R$ 731,61, antes do rateio.
+      (§4), e o R$ 1,00 tira a obra da fila. Às 15h24, com a fila nova no ar, o kit voltou a "não teve", a pedido do Vitor
+      (`migrations/2026-12-18_4067_kit_nao_teve.sql`, simulado antes): o resultado perdeu a linha do kit de R$ 1,00, e o
+      lucro é R$ 731,61 (20,9%), antes do rateio. A ART de R$ 108,39 ficou como a equipe pôs.
 - [ ] **Financeiro: a regra do resultado, com o Vitor e o contador** (a análise de 18/12,
       https://claude.ai/artifact/6h1za2hDgzXbyg2sgyLP3B). Os defeitos que não dependiam de decisão foram corrigidos em 18/12
       (§4, "O extrato e a ficha: os defeitos da análise de 18/12"). O que fica muda o resultado do mês:
@@ -6257,6 +6259,15 @@ Conferido no banco em **22/09/2026**.
       com mês, canal e valor de cada venda, sem telefone, sem sobrenome e sem o total da empresa
       (fica fora do repositório).
 
+      **Refeito em 18/12**, com a planilha do dia e as 116 vendas até 17/12. O método é o mesmo, e a venda fica
+      com o canal do primeiro contato (nenhum cliente trocou de canal):
+      - de quem chegou de março a outubro, o Meta teve 1.145 pessoas, 523 passadas ao vendedor e 17 vendas
+        (1 em 67); o Google, 224, 117 e 8 (1 em 28);
+      - metade das vendas sai em até 16 dias do primeiro contato, e 1 em 4 depois de 77 dias;
+      - em 2026, 36 vendas tiveram o primeiro contato pelo anúncio (Meta 25, Google 11; R$ 566.490), 11 delas com
+        outra origem no card;
+      - o número de 07/12 mudou um pouco: a 4716 não casa mais com a planilha, porque nenhum telefone dela está lá hoje.
+
 - [x] **Valores e datas dos cards corrigidos em 07/12** (Vitor, no chat;
       `migrations/2026-12-07_valores_e_datas_dos_cards.sql`). O JULIANO (4924) tinha R$ 21,90 e
       passou a R$ 21.900. O 4985 tinha R$ 126.000 para 5 kWp, um zero a mais, e passou a R$ 12.600:
@@ -6396,6 +6407,47 @@ Conferido no banco em **22/09/2026**.
         dela (armadilha 62);
       - as fases 2 a 4 (obras, financeiro e comercial, e um dia o cliente) esperam decisão do Vitor, com as mesmas
         peças: ferramentas de leitura, glossário, prova fixa e revisão.
+
+      **A primeira sexta, 18/12:**
+      - **a prova das 15h passou em 25 de 25**, das 15h00 às 15h15, por US$ 0,39 (a de 16/12 custou US$ 0,26). A
+        diferença é de duas perguntas que subiram para o modelo forte:
+        - *"alguma usina com geração baixa?"*: US$ 0,14, contra US$ 0,0035 em 16/12;
+        - *"como foi o mês de novembro da Tays?"*: US$ 0,10, contra US$ 0,0015.
+
+        Nas duas, o modelo de base pôs na resposta o número 607, barrado pela conferência. Quase certamente é o começo do
+        código interno da obra da Tays (`obra_id` c607…): a obra dela não tem número de contrato, e o modelo usou o
+        código no lugar do *"#contrato"*. A conferência tira das ferramentas o código inteiro, mas não o pedaço que vai
+        na resposta. O 607 já tinha sido barrado na simulação de 11/12. As duas respostas finais estavam certas;
+      - **a revisão das 16h05 foi ao grupo do pós-venda** (a cópia voltou às 16h05m27) e custou US$ 0,05. Ela contou 8
+        perguntas de verdade na semana, com mediana de 14 s, e 3 subiram para o modelo forte. Não propôs lição para o
+        *sim*, o que está certo: não houve erro no jeito de responder. Trouxe 4 itens do que construir. Dois pontos dela
+        estão errados, e a causa é nossa:
+        - *"a primeira resposta sobre o José Olioni saiu cortada no fim"*: não saiu. A resposta tem 842 caracteres, e a
+          cópia no grupo também. A `isabela_revisao_dados` manda à revisão só os primeiros 800 caracteres de cada
+          resposta, sem dizer que cortou. Desde 16h28 de 18/12 o texto cortado leva a marca *"[…] (cortado aqui só
+          para esta revisão; a resposta inteira tem 842 caracteres)"*, também na pergunta e nas mensagens da equipe
+          (`migrations/2026-12-18_isabela_revisao_corte_marcado.sql`). Conferido depois: fora as três marcas, a função
+          é a mesma, e os dados da semana saem iguais;
+        - *"Lívia 1, Livia de Paula 1"*: é a mesma pessoa, com dois números (abaixo);
+      - **a Lívia usa o número de final 0335, o da empresa, e o sistema não sabe que é ela.** Por ele, com o nome "Lívia"
+        no WhatsApp, ela mandou 8 mensagens no grupo do pós-venda e 5 no grupo do cliente da 5171, de 09/12 a 14/12.
+        As 5 foram gravadas como mensagem do cliente (`da_equipe = false`). Nenhum aviso falso saiu, porque a IA da
+        escada leu a conversa e viu que eram respostas. Mas a resposta por esse número não fecha a espera do cliente, e
+        por ele ela não aprova nem confirma ação no grupo (`equipe_por_fone` não acha ninguém). O conserto é o 0335 em
+        `equipe.telefones_extra` da Lívia, como o segundo número do Jefferson (§4, "Quem recebe o quê"). Antes, o Vitor
+        diz se só ela usa o 0335, porque quem estiver com ele passa a aprovar mensagem para cliente.
+
+      Falta:
+      - o 0335 no cadastro da Lívia, com o OK do Vitor;
+      - dizer no texto fixo da `isabela-grupo` que código interno (`obra_id`, `usina_id`) não vai na resposta, e que
+        obra sem contrato vai só pelo nome. Publicar e passar na prova;
+      - o que a revisão pôs para construir:
+        - uma ferramenta que liste os itens da conferência das 7h30: o Vitor pediu os 3 cards incompletos em 17/12 e
+          as obras sem usina em 18/12, e ela só via o total;
+        - a lei do ECR no glossário. A Ana perguntou em 14/12, e os fatos conferidos em 17/12 estão no item do aviso
+          da conta de 2027;
+        - mostrar a queda de comunicação junto da saúde da usina: *"107% do esperado"* e *"sem comunicação desde
+          25/11"* pareceram contraditórios.
 - [x] ~~**Aba Hoje: publicar a frase nova das usinas**~~ (11/12, armadilha 63). **No ar desde 08h57 de 12/12
       (#95)**, num sábado, a pedido do Vitor (*"pode publicar ... ainda hoje e agora"*). A regra das 18h existe
       para não deixar velha a aba de quem está trabalhando, e o painel, que tem a trava de aba velha, não mudou. A

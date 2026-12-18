@@ -69,6 +69,13 @@
 //   adicional por endereço, o Completo para um porte (módulos e endereços; acima de 125 módulos, sob consulta) e, com
 //   obra_id, o plano de hoje do cliente e o Completo para o porte dele. Antes, "quanto custa o Completo para 20
 //   placas?" subia para o modelo forte, e ela dizia que não tinha como saber.
+// v11 (18/12): o que a primeira revisão da semana pôs para construir. A ferramenta conferencia (isabela_t_conferencia,
+//   só leitura) traz a conferência das 7h30 item por item: o Vitor pediu os 3 cards incompletos (17/12) e as obras sem
+//   usina (18/12), e ela só via o total de cada ponto (as duas perguntas subiram para o modelo forte e ficaram sem
+//   resposta). O texto fixo pede para não escrever código interno: na prova de 18/12, as perguntas da Tays e da geração
+//   baixa subiram para o modelo forte porque o de base escreveu o começo do código da obra da Tays (que não tem
+//   contrato), e a conferência barrou o "607". A saúde da usina passou a dizer quantos dos 30 dias ficaram sem leitura
+//   (saude.leia_assim), e o glossário ganhou o ECR e o Fio B de 2027 (migração 2026-12-18_isabela_conferencia_saude_ecr).
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import Anthropic from 'npm:@anthropic-ai/sdk@0.137.0';
@@ -110,7 +117,7 @@ const PEDE_FORTE = /(por ?qu[eê]|analis|compar|explic|investig|diagn[oó]s|pens
 
 const LEITURA = ['buscar', 'obra', 'historico_da_obra', 'conversa_do_cliente', 'usina', 'usinas_com_problema', 'geracao',
   'tempo', 'regua', 'pendencias', 'esperando_resposta', 'agenda', 'quadro', 'indicacoes', 'nps', 'financeiro', 'equipe',
-  'conferir_solarview_agora', 'planos'];
+  'conferir_solarview_agora', 'planos', 'conferencia'];
 
 const SISTEMA = `Você é a Isabela, assistente da Polaris Energia Solar (instalação de energia solar em Araçatuba/SP, umas 20 pessoas). Aqui você responde à EQUIPE, no grupo interno de WhatsApp "Polaris - Pós venda". Nada do que você escreve aqui vai para cliente.
 
@@ -139,7 +146,8 @@ Como responder:
 10. Formato de WhatsApp: curto (normalmente até 700 caracteres; lista pode ser maior), *negrito* com um asterisco só, listas com •, sem títulos com #, sem tabela, sem link que não veio das ferramentas. Português do Brasil, direto, sem "Olá" e sem repetir a pergunta. No máximo um emoji.
 11. Pergunta vaga ("Isabela?", "tá aí?"): diga em uma frase o que você consegue consultar e pergunte o que a pessoa precisa. Pergunta fora do trabalho: responda curto.
 12. Você aprende com a equipe. Quando alguém te corrigir ("não é assim", "na verdade", "errado") ou ensinar como a Polaris trabalha ("sempre que", "lembra que", "aprende que"), e isso valer para as próximas perguntas, responda o que foi pedido e proponha propor_acao com acao "aprender" e a lição numa frase curta, no jeito de regra (o que fazer e quando), sem nome de cliente. Dado de um cliente não é lição: é anotação na obra. Não proponha lição que repete este texto nem uma lição que já existe. Para tirar uma lição que não vale mais, acao "esquecer" com o licao_id. As lições já confirmadas vêm logo abaixo deste texto: siga-as; se uma delas bater de frente com os dados de agora, os dados ganham, e diga isso.
-13. Se não conseguir responder porque falta uma ferramenta ou um dado no sistema (não porque o dado está vazio), chame registrar_lacuna dizendo em uma frase o que faltou, e diga à pessoa que anotou.`;
+13. Se não conseguir responder porque falta uma ferramenta ou um dado no sistema (não porque o dado está vazio), chame registrar_lacuna dizendo em uma frase o que faltou, e diga à pessoa que anotou.
+14. Não escreva código interno na resposta (obra_id, usina_id ou qualquer identificador das ferramentas): cite o cliente pelo nome e pelo contrato (#4436). Obra sem contrato, só pelo nome.`;
 
 const FERRAMENTAS: any[] = [
   { name: 'buscar', description: 'Acha obras (clientes) pelo nome, apelido, contrato, telefone ou cidade, e usinas pelo nome (ex.: "Rua São Bernardo"). Use primeiro, para pegar o obra_id ou o usina_id. Passe só o nome ou o número, sem "usina do".',
@@ -179,6 +187,8 @@ const FERRAMENTAS: any[] = [
   { name: 'planos', description: 'Os planos de acompanhamento e manutenção: a tabela (Essencial e Ativo, que acompanham a geração, e o Completo por faixa de módulos, que tem a visita técnica anual com limpeza e laudo), com o preço anual e o mensal, o adicional por endereço além do primeiro e o preço do Completo para um porte (modulos e, com mais de um endereço, enderecos). Com obra_id: o plano que o cliente tem hoje (cortesia ou pago, até quando), os módulos e endereços dele e o Completo para o porte dele. Acima de 125 módulos o Completo é sob consulta.',
     input_schema: { type: 'object', properties: { obra_id: { type: 'string' }, modulos: { type: 'integer' }, enderecos: { type: 'integer' } } } },
   { name: 'equipe', description: 'Quem é quem na equipe: papel, quem vende, quem está na pós-venda, quem recebe os alertas e quem confirma as ações da Isabela.',
+    input_schema: { type: 'object', properties: {} } },
+  { name: 'conferencia', description: 'A conferência das 7h30 (a mesma que vai ao grupo), item por item: cada ponto com a quantidade e a lista do que forma cada um (obras ativas sem usina, usinas sem monitoramento, cards de obra e fichas do financeiro incompletas e o que falta em cada um, parcelas que não fecham com o preço, parcelas recebidas sem extrato, movimentos do extrato sem classificar, mensagens da régua paradas). Use quando perguntarem desses pontos ou da conferência.',
     input_schema: { type: 'object', properties: {} } },
   { name: 'conferir_solarview_agora', description: 'Pede ao SolarView a conferência na hora (o mesmo botão "Conferir agora" da aba Usinas). Só para quem tem acesso ao sistema, uma vez a cada 5 minutos. O resultado leva cerca de um minuto: depois disso, consulte a usina de novo.',
     input_schema: { type: 'object', properties: {} } },
