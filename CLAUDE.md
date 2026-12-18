@@ -1189,8 +1189,8 @@ lugar de *"O banco já pagou o kit"* nas 11 obras dessa situação.
 - **"Falta o custo do kit" era falso em 12 das 42 obras** (`get_fila_financeiro`). O "não teve" e a trilha sem o campo do
   kit contam como completos. O kit pago no banco com a ficha em branco aparece como *"O banco já pagou R$ X de kit: falta
   trazer para a ficha"* (situação `banco`): a lista Obra a obra lê só a ficha. No ar às 15h02 de 18/12, das 38 obras com o
-  kit faltando, 11 passaram para `banco` e 27 seguem com o kit faltando. A 4067 já tinha saído da fila às 14h16, com R$ 1,00
-  escrito no kit (§10).
+  kit faltando, 11 passaram para `banco` e 27 seguem com o kit faltando. A 4067 tinha saído da fila às 14h16, com R$ 1,00
+  escrito no kit, que voltou a "não teve" às 15h24 (§10).
 - **A leitura que falha diz o erro.** O timeout do resumo dizia *"Sem permissão financeira"*. O das obras, do fluxo e do
   resumo dizia *"Nenhuma obra lançada"*, *"Sem movimento previsto"* e *"Nada lançado"*. Hoje cada aba diz *"Não consegui
   ler ... (o erro)"*, com "Tentar de novo".
@@ -1243,8 +1243,9 @@ Hoje:
 - a leitura que falha diz o erro, com "Tentar de novo".
 
 Testado no Chromium com o supabase-js de verdade: 30 de 30. A tela de antes passa 6 e repete o *"Nada encontrado"* do RINALDO.
-Os testes do financeiro seguem passando (49, 40 e 44). Vai ao ar depois das 18h de 18/12. Até lá, para editar uma obra já
-lançada, é ir ao mês dela no Obra a obra.
+Os testes do financeiro seguem passando (49, 40 e 44). No ar às 15h24 de 18/12 (#119), antes das 18h, a pedido do Vitor
+(*"Pode publicar agora"*). O site serviu o `financeiro.html` igual à `main`, byte a byte, às 15h24, com a sintaxe validada no
+arquivo publicado e os quatro testes repetidos contra ele (30, 49, 40 e 44, sem falha).
 
 ### Pós-venda
 ⚠️ **Geração mora em `usina_geracao` (por usina), não em `geracao` (por obra).**
@@ -5085,7 +5086,7 @@ Conferido no banco em **22/09/2026**.
       degrau do Fio B) cobra a troca. A conta não entra no repositório.
 - [ ] **A ficha do financeiro nova: ver a primeira semana** (no ar às 11h54 de 18/12, #117; §4, "A ficha: o zero
       digitado vale zero"). Conferir:
-      - que a 4067 abre com lucro de R$ 730,00 (20,9%) depois do F5 (no teste, com os dados dela copiados do banco, abre);
+      - que a 4067 abre com lucro de R$ 731,61 (20,9%) depois do F5. Era R$ 730,00 até a ART de R$ 108,39, às 14h16 (abaixo);
       - o primeiro Salvar de uma obra com parcela conciliada (a 4914 é uma) passando sem erro;
       - a primeira ficha marcada com "não teve" pela equipe, além da 4067, que a migração marcou
         (`select count(*) from obra_financeiro where cardinality(sem_custo) > 0`: 1 às 12h de 18/12);
@@ -5100,8 +5101,9 @@ Conferido no banco em **22/09/2026**.
 
       **Às 14h16 de 18/12** alguém da equipe salvou a 4067 duas vezes: a ART passou de R$ 110,00 para R$ 108,39, e o kit, que
       tinha o "não teve", ganhou R$ 1,00. A fila de antes das 15h02 seguia dizendo *"Falta o custo do kit"* com o "não teve"
-      (§4), e o R$ 1,00 tira a obra da fila. Com a fila nova, o kit pode voltar a "não teve" na ficha: o lucro passa de
-      R$ 730,61 para R$ 731,61, antes do rateio.
+      (§4), e o R$ 1,00 tira a obra da fila. Às 15h24, com a fila nova no ar, o kit voltou a "não teve", a pedido do Vitor
+      (`migrations/2026-12-18_4067_kit_nao_teve.sql`, simulado antes): o resultado perdeu a linha do kit de R$ 1,00, e o
+      lucro é R$ 731,61 (20,9%), antes do rateio. A ART de R$ 108,39 ficou como a equipe pôs.
 - [ ] **Financeiro: a regra do resultado, com o Vitor e o contador** (a análise de 18/12,
       https://claude.ai/artifact/6h1za2hDgzXbyg2sgyLP3B). Os defeitos que não dependiam de decisão foram corrigidos em 18/12
       (§4, "O extrato e a ficha: os defeitos da análise de 18/12"). O que fica muda o resultado do mês:
