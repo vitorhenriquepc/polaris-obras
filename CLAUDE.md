@@ -2975,7 +2975,7 @@ de modelos (v4, 20h50) e passou a aprender com a equipe (v5 e v6, 21h; abaixo).
   (*"por que"*, *"analisa"*, *"escreve"*, *"anota"*, *"na verdade"*, *"aprende"*... a regra `PEDE_FORTE`)
   vai direto ao Opus 5.5 (`isabela_grupo_modelo_forte`); e quando o Haiku erra, põe número sem origem ou
   diz que falta dado, o Opus refaz do começo (menos quando ele já propôs ação ou rascunho). O texto fixo
-  fica 1 hora no cache (`isabela_grupo_cache_ttl`). Era só o Opus de 20h02 a 20h50. **Medido às 20h37**,
+  fica no cache (`isabela_grupo_cache_ttl`): 1 hora até 19/12, 5 minutos desde então. Era só o Opus de 20h02 a 20h50. **Medido às 20h37**,
   as mesmas 14 perguntas de verdade nos três modelos, em modo simular: Haiku respondeu 14, a US$ 0,0013 por
   pergunta e 6,5 s; Sonnet 13, US$ 0,0225 e 6,3 s; Opus 12, US$ 0,042 e 9 s (as falhas foram 429 de 42
   pedidos ao mesmo tempo, não do modelo). Nas consultas o Haiku acertou como o Opus; errou onde é preciso
@@ -3617,7 +3617,7 @@ Prefira criar parâmetro a chumbar número no código.
 | `cron_vigia_ativo` · `cron_vigia_tentativas` · `cron_vigia_janela_min` | 1 · 3 · 45 | o vigia dos crons (armadilha 55): liga/desliga, tentativas no total, e até quantos minutos depois da primeira ele ainda refaz. Desligar o vigia não desliga os crons |
 | `isabela_grupo_ativo` · `isabela_grupo_gravar` | **1** (desde 20h02 de 10/12) · 1 | a Isabela responde no grupo do pós-venda a quem a chama · o grupo é gravado inteiro (`grupo_posvenda_mensagens`). Desligar a primeira não desliga a gravação nem a aprovação pelo grupo (§4) |
 | `isabela_grupo_modelo` · `isabela_grupo_modelo_forte` · `isabela_grupo_esforco` · `isabela_grupo_max_dia` | **`claude-haiku-5-5`** (desde 20h50 de 10/12; era `claude-opus-5-5`) · `claude-opus-5-5` · `medium` · 80 | a escada de modelos da Isabela no grupo (§4): o de base responde a consulta; o forte, a análise e a escrita, e refaz o que o de base errar. Sem o forte, é um modelo só · o esforço · perguntas por dia |
-| `isabela_grupo_cache_ttl` · `isabela_licoes_max` | `1h` · 40 | quanto tempo o texto fixo (e as lições) fica no cache: `1h` ou `5m` · quantas lições ativas a Isabela guarda; passou disso, ela pede para esquecer uma |
+| `isabela_grupo_cache_ttl` · `isabela_licoes_max` | **`5m`** (desde 19/12; era `1h`) · 40 | quanto tempo o texto fixo (e as lições) fica no cache: `1h` ou `5m` · quantas lições ativas a Isabela guarda; passou disso, ela pede para esquecer uma |
 | `isabela_fone` · `isabela_lid` | o número da Isabela · o LID dela, gravado pela própria `isabela-grupo` (`{descobrir_lid: true}`) | para reconhecer a menção com @ no grupo (armadilha 54) |
 | `isabela_prova_semanal_ativa` · `isabela_revisao_ativa` | **1** · **1** (desde 11/12) | a prova fixa de sexta às 15h e a revisão da semana às 16h05 (§4, "A Isabela treinável"). Em 0, o agendamento roda e não faz nada |
 | `wifi_pergunta_marca` | `o nome da rede e a senha\|Responda só o nome` (desde a noite de 15/12; era `Responda só o nome`) | as frases que abrem a pergunta do Wi-Fi quando a cópia da nossa mensagem volta do grupo (`trg_wifi_mensagem`), separadas por "\|". A nova está no agendamento, na remarcação, na pergunta sozinha e na véspera; a de antes vale para as 8 obras perguntadas às 17h35 e para aba velha. Mudou o texto, mude a marca (15/12) |
@@ -6411,7 +6411,10 @@ Conferido no banco em **22/09/2026**.
         Opus o que devia;
       - ver se o cache de 1 hora compensa. A gravação de 1 hora custa mais que a de 5 minutos e só se paga
         quando duas perguntas do mesmo modelo caem na mesma hora; com o Opus usado pouco, pode valer
-        `isabela_grupo_cache_ttl = 5m`;
+        `isabela_grupo_cache_ttl = 5m`. **Feito em 19/12** (Vitor: *"1 e 2 pode fazer"*): de 11 a 18/12 foram 8
+        perguntas de verdade, 6 delas mais de 1 hora depois da anterior e 2 em menos de 5 minutos, então a hora extra
+        não serviu nenhuma vez. A pergunta simulada de 19/12 gravou o texto fixo por 5 minutos e o leu na segunda
+        rodada da mesma resposta (US$ 0,003, 4,2 s). Para voltar, `isabela_grupo_cache_ttl = 1h`;
       - montar a revisão semanal: ler as conversas da semana (correções, perguntas repetidas, números
         barrados, lacunas) e propor no grupo até 3 lições para o *sim*, testadas antes com
         `licoes: [...]` na simulação.
