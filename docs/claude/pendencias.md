@@ -912,6 +912,22 @@ parte está hoje.
       - dos 6 pontos da conferência de 18/12, nenhum é para a pós-venda resolver: 1 pede alguém (14 fichas: 13 sem km e 1
         sem o valor) e 5 se repetem todo dia por motivo conhecido (o extrato parado desde 06/10, o que o Vitor mandou
         desconsiderar e a fazenda do Júnior sem API).
+
+      **19/12: o tempo entrou e o visual foi refeito** (Vitor: *"integrar o tempo junto a previsao e como foi a chuva"*,
+      *"melhorar o visual"*). A chuva medida (a mesma do `radiacao_dia`) e a previsão de 8 dias da Open-Meteo, lida uma
+      vez pelo `net.http_get` do banco para os 26 pontos com usina, aparecem no topo, na agenda, no Wi-Fi antes da
+      instalação, no mapa das usinas e no detalhe de cada uma, com uma estimativa de geração por dia. Nada foi gravado no
+      banco: a previsão está dentro do protótipo, e a central de verdade teria de ler e guardar a previsão toda manhã.
+      - Testado: as contas, num roteiro em Node que roda o código do protótipo (106 usinas, a frase de chuva de cada uma,
+        os filtros, a troca de cidade e o evento de 25/11); e a página no visualizador, no computador (1440) e no celular
+        (390), com as abas e o clique numa usina. O visualizador achou três defeitos, já corrigidos: duas classes com o
+        mesmo nome (o cartão de hoje desmontava), o acento do título cortado e os números do detalhe pequenos (o texto
+        trocado vem dentro de um `span`).
+      - Não testado: um iPhone de verdade.
+      - Achados novos: em 25/11 choveu de 7 a 21 mm onde estão as 8 usinas que caíram (Sabino de 19 a 21, Bilac 7), e 5
+        delas têm geração de novo a partir de 10/12, o mesmo dia; a instalação da #3605 (23/12) pode mudar, porque o
+        cliente vai esperar a CPFL ligar o poste novo; a visita do plano do Posto UNI (16/12) não tem baixa; a #4973
+        manda o status 14 do SolarView, que o sistema não traduz; e a usina da #5034 está com a cidade "Guarapes".
 - [ ] **Aviso aos clientes sobre a conta de 2027 (Fio B de 75% e ECR): esperando o Vitor aprovar os textos** (17/12). O Vitor trouxe um
       plano de disparo, com uma página para o cliente e um manual interno (artifacts privados), e pediu análise antes de
       mandar. Nada foi mandado. O que se confirmou na web:
