@@ -924,7 +924,7 @@ parte está hoje.
         mesmo nome (o cartão de hoje desmontava), o acento do título cortado e os números do detalhe pequenos (o texto
         trocado vem dentro de um `span`).
       - Não testado: um iPhone de verdade.
-      - Achados novos: em 25/11 choveu de 7 a 21 mm onde estão as 8 usinas que caíram (Sabino de 19 a 21, Bilac 7), e 5
+      - Achados novos: em 25/11 choveu de 7 a 21 mm onde estão as 8 usinas que caíram (Sabino de 19 a 21, Bilac e Araçatuba 7), e 5
         delas têm geração de novo a partir de 10/12, o mesmo dia; a instalação da #3605 (23/12) pode mudar, porque o
         cliente vai esperar a CPFL ligar o poste novo; a visita do plano do Posto UNI (16/12) não tem baixa; a #4973
         manda o status 14 do SolarView, que o sistema não traduz; e a usina da #5034 está com a cidade "Guarapes".
