@@ -1,5 +1,5 @@
 # Site obras.polarisenergiasolar.com (GitHub Pages, publicado da branch main).
-# Vão para o ar só as páginas (*.html), os logos e o CNAME. Documentação,
+# Vão para o ar só as páginas (*.html), os logos e o CNAME. Documentação (docs/),
 # migrações, esquema e código das funções ficam só no repositório: eles trazem
 # nome, telefone e valor de cliente (armadilha 36 do CLAUDE.md).
 # Os dois padrões do fim seguram também arquivo novo de documentação ou de SQL
@@ -7,6 +7,7 @@
 exclude:
   - CLAUDE.md
   - COMECAR-AQUI.md
+  - docs
   - esquema
   - migrations
   - supabase
