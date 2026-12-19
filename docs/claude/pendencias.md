@@ -928,6 +928,14 @@ parte está hoje.
         delas têm geração de novo a partir de 10/12, o mesmo dia; a instalação da #3605 (23/12) pode mudar, porque o
         cliente vai esperar a CPFL ligar o poste novo; a visita do plano do Posto UNI (16/12) não tem baixa; a #4973
         manda o status 14 do SolarView, que o sistema não traduz; e a usina da #5034 está com a cidade "Guarapes".
+      **19/12, à noite: o visual ainda não foi aprovado** (Vitor: *"precisamos otimizar mais com informações mais
+      essenciais e a melhorar a parte visual"*). O Vitor vai colher referências no SolarZ e no SolarView pelo Cowork, com
+      um roteiro que só olha (não salva, não exporta, não manda nada a cliente), e mandar aqui. Com elas, refazer a central
+      só com o essencial. Proposta de corte no tempo, ainda sem resposta: a faixa vira 5 dias (ontem, hoje e os próximos
+      3), com ícone e milímetros e uma linha do que isso muda; a previsão fica só nos dias de instalação da agenda; na
+      usina, fica a frase "foi o tempo / não foi o tempo" com a chuva no gráfico; saem os três números grandes, a chance
+      de chuva em %, a linha de chuva do mapa, a previsão de 8 dias com kWh e a troca de cidade. O item 3 (a central na
+      tela do Pós-venda) espera o visual aprovado.
 - [ ] **Aviso aos clientes sobre a conta de 2027 (Fio B de 75% e ECR): esperando o Vitor aprovar os textos** (17/12). O Vitor trouxe um
       plano de disparo, com uma página para o cliente e um manual interno (artifacts privados), e pediu análise antes de
       mandar. Nada foi mandado. O que se confirmou na web:
