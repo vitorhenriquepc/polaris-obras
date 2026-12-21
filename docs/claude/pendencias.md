@@ -898,6 +898,12 @@ parte está hoje.
       Os 14 pedidos das 10h45 de 16/12 saíram ainda no texto longo. A conferência de quem avaliou continua sendo à mão:
       o Google não avisa o sistema.
 
+- [ ] **Brinde escolhido na página não avisa ninguém** (21/12, Celia de Jesus #5049: fone, PLR-8083B, às 17h34). A
+      `salvar_brinde` do `nps.html` só grava o brinde e o código: nada vai ao grupo do cliente nem ao do pós-venda. Só o
+      *"já avaliei"* da página manda algo ao grupo (`nps-agradecer`, com o código quando o brinde já foi escolhido). A
+      escolha pela enquete já confirma no grupo e avisa a pós-venda. O Vitor propôs confirmar no grupo, com o código, e a
+      proposta (texto no grupo do cliente, aviso à pós-venda e o código também na confirmação da enquete) espera o OK.
+      No banco, a avaliação no Google de Celia está em branco: o *"Você já avaliou"* da página é a pesquisa de satisfação.
 - [ ] **Central do pós-venda: protótipo esperando o OK do Vitor** (18/12, https://claude.ai/artifact/FwrE1qyuRogSKGxmC4Rggt,
       privado). Ele junta:
       - o dia por quem resolve;

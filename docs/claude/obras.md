@@ -376,6 +376,9 @@ dizia qual dos dois trouxe o cliente. No ar às 19h42 de 18/12 (#121).
 - As 25 vendas do tráfego que a planilha achou pelo telefone ganharam o anúncio do primeiro contato
   (`migrations/2026-12-18_origem_trafego_meta_google.sql`): 16 do Meta (R$ 221.600) e 9 do Google (R$ 146.490). Ficaram sem
   as 7 que a planilha não achou (4205, 4274, 4459, 4571, 4875, 4985 e 5172, R$ 117.240): quem sabe é o vendedor de cada uma.
+  **Em 21/12 o Vitor respondeu as 7:** 4205 do Google; 4875, 4274 e 5172 do Meta; e 4985, 4459 e 4571 eram indicação, e a
+  origem passou de tráfego para indicação (gravado pelo banco, com a trava de só mexer em tráfego sem anúncio). Conferido
+  depois: as 29 obras de tráfego têm o anúncio, 19 do Meta (R$ 263.490) e 10 do Google (R$ 180.490).
 - Só a tela grava: o banco não exige o campo. A `get_metricas_origem` ainda junta Meta e Google numa linha só, "Tráfego pago".
 - Testado no Chromium com o supabase-js de verdade: 23 de 23 (o card novo e o antigo, a troca de origem, o valor fora da
   lista). O painel da `main` não tem o campo. Os testes atuais do painel passaram (47, 66, 77, 5 e 34), e o site serviu o
