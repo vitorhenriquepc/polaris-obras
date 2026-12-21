@@ -344,6 +344,31 @@ pedido com a enquete de 3 opções saiu às 10h28, pela fila (a cópia voltou do
 (`avaliou_origem = 'enquete'`), a confirmação saiu no grupo 22 s depois, e a pós-venda foi avisada às 10h46. A enquete
 apareceu no celular do cliente e aceitou o voto. Falta a equipe conferir a avaliação no Google antes de entregar.
 
+### Confirmação do brinde escolhido na página
+Pedido do Vitor em 21/12 (Celia de Jesus #5049: fone, PLR-8083B). Quando o cliente escolhe o brinde no `nps.html`,
+a `salvar_brinde` grava o brinde e agora também marca `brinde_confirmar_em`. A `nps-google-fila` (cron `*/2`) pega
+a fila com `confirmarBrindes()`:
+- manda no grupo do cliente, com texto fixo e assinatura: *"🎁 Anotado, Celia: fone Bluetooth! Seu código de
+  retirada é PLR-8083B. A equipe separa e combina a entrega com você por aqui."*;
+- avisa a pós-venda (tipo `brinde`, com menção): *"🎁 Celia de Jesus #5049 escolheu o fone Bluetooth na página
+  (código PLR-8083B). A avaliação no Google já está marcada: combine a entrega."*;
+- grava o resumo em `nps.brinde_confirmacao`;
+- não confirma duas vezes (trava em `brinde_confirmado_em`), não confirma obra cancelada, e um erro na confirmação
+  não para a fila do Google.
+
+A confirmação da enquete (`enquete_voto_confirmar`) passou a mostrar o código do brinde também.
+
+Banco: `migrations/2026-12-21_brinde_pagina_confirma.sql` (colunas `brinde_confirmar_em`, `brinde_confirmado_em`,
+`brinde_confirmacao`; funções `salvar_brinde` atualizada e `brinde_pagina_confirmar` nova). Edge function
+`nps-google-fila` v6 com `confirmarBrindes()` e `avisar_equipe.ts`.
+
+**Testado:** no Node com banco e Z-API de mentira, 23 de 23 (token errado 403, simular sem envio, envio ao grupo e
+ao pós-venda com menção, obra cancelada e obra sem grupo, segunda execução sem repetir, erro de rpc deixa pendente,
+falha da Z-API gravada sem segredo, exceção na confirmação não para a fila do Google). No ar: deploy v6 conferido
+byte a byte, token errado 403, simular ok, e Celia confirmada às 18h26 (grupo e pós-venda com entrega comprovada
+em `mensagens_recebidas` e `grupo_posvenda_mensagens`). **Não testado:** a página nps.html em si (a Celia já tinha
+escolhido antes da publicação) e o envio com mais de um brinde pendente ao mesmo tempo.
+
 ### O aviso de «lido» da Z-API, guardado por 2 semanas
 Item 6 da proposta das mensagens curtas, aprovada pelo Vitor em 15/12 (*"ligar o aviso de status da Z-API só para
 guardar, por 2 semanas, sem mudar nada para o cliente"*). O sistema não sabe quando o cliente lê, e as contas da

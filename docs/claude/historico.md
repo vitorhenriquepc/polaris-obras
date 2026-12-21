@@ -1089,5 +1089,12 @@ Pedidos novos do mesmo dia (Vitor):
   "Fast Track" é o art. 73-A, III da REN 1.000 (REN 1.098/2024), não a Lei 14.300. Ele
   dispensa só a análise de inversão de fluxo, e o orçamento de conexão continua em 15
   dias.
+- [x] **Brinde escolhido na página não avisa ninguém** (21/12, resolvido em 21/12). A `salvar_brinde` do `nps.html`
+      só gravava o brinde e o código: nada ia ao grupo do cliente nem ao do pós-venda. Agora a `salvar_brinde` marca
+      `brinde_confirmar_em`, e a `nps-google-fila` v6 (cron `*/2`) pega a fila com `confirmarBrindes()`: manda ao
+      grupo do cliente (texto fixo com o código e a assinatura), avisa a pós-venda (tipo `brinde`, com menção) e grava
+      o resumo. A confirmação da enquete também passou a mostrar o código. Testado no Node (23 de 23) e no ar (Celia
+      #5049 confirmada às 18h26, entrega comprovada). Não testado: a página nps.html em si e mais de um pendente ao
+      mesmo tempo. `migrations/2026-12-21_brinde_pagina_confirma.sql`, `nps-google-fila` v6, `avisar_equipe.ts`.
 
 ---
