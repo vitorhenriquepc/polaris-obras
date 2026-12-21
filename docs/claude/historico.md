@@ -1105,5 +1105,9 @@ Pedidos novos do mesmo dia (Vitor):
       e tem carência de 15 dias). Verificação: Penápolis sem alerta falso (80%); Guarapes e Araçatuba com queda real
       de comissionamento (esperado), saúde mostra "recém-ligada".
       `migrations/2026-12-21_usina_dias_zeros_antes_instalacao.sql`.
+- [x] Texto da vistoria antes da instalação encurtado (21/12, resolvido em 21/12). O `v_antes` de `cpfl_texto` tinha
+      7 parágrafos; Vitor pediu versão curta com "você liga seu sistema" em vez de "ligamos". Função de 8260 para 6523
+      caracteres. ACL conferida: authenticated, postgres, service_role.
+      `migrations/2026-12-21_cpfl_texto_antes_curto.sql`.
 
 ---

@@ -198,9 +198,10 @@ mesmo dia, sem mensagem (na linha do tempo: *"claude, a pedido do Vitor (05/11)"
   (Brasília). **Sem data de instalação não dá para saber** (`false`): o painel
   pergunta *"A instalação já foi feita?"* antes de salvar a data da vistoria, porque
   aí o texto diz que a instalação foi concluída;
-- a **`cpfl_texto`** escolhe o texto que o Vitor aprovou: *"📋 Dolores, já pedimos a
-  vistoria da CPFL! Para ganhar tempo, fizemos o pedido antes da instalação... 🔧
-  Instalação: 09/11 (segunda) · 🔌 Vistoria e troca do medidor: até 12/11 (quinta)"*.
+- a **`cpfl_texto`** escolhe o texto curto que o Vitor aprovou (21/12): *"📋 Maria, já
+  pedimos a vistoria da CPFL! 🔧 Instalação: 23/12 (segunda) · 🔌 Vistoria e troca do
+  medidor: até 30/12 (segunda) · Pedimos antes da instalação para ganhar tempo... Com o
+  medidor trocado, você liga seu sistema e ele começa a gerar energia. 💚"*.
   Devolve `instalacao_pendente` e `prazo_antes_da_instalacao` (o prazo vence antes de
   a instalação acabar: o painel pergunta antes de mandar). As outras 20 obras com
   vistoria leram o texto de antes, byte a byte;
