@@ -1096,5 +1096,14 @@ Pedidos novos do mesmo dia (Vitor):
       o resumo. A confirmação da enquete também passou a mostrar o código. Testado no Node (23 de 23) e no ar (Celia
       #5049 confirmada às 18h26, entrega comprovada). Não testado: a página nps.html em si e mais de um pendente ao
       mesmo tempo. `migrations/2026-12-21_brinde_pagina_confirma.sql`, `nps-google-fila` v6, `avisar_equipe.ts`.
+- [x] **Zeros do SolarView antes da instalação disparavam alerta falso de geração baixa** (21/12, resolvido em 21/12).
+      O SolarView importa histórico zerado com status "operando" para usinas recém-cadastradas (até 71 dias de zeros).
+      A `usina_dias` tratava esses como geração 0%, e a `queda_geracao` disparava alerta falso. Trinta usinas tinham
+      zeros antes da instalação; três geraram alerta na régua (Celia 5049/Penápolis, Humberto 4970/Guarapes, Wilson
+      5034/Araçatuba). Correção: `or m.d_dia < (select data_instalacao from u)` na condição `sem_med` da CTE `linha`.
+      Alertas recusados na `regua_contatos` (ids 1149-1151). A `usinas_saude_calc` já estava protegida (usa `kwh > 0`
+      e tem carência de 15 dias). Verificação: Penápolis sem alerta falso (80%); Guarapes e Araçatuba com queda real
+      de comissionamento (esperado), saúde mostra "recém-ligada".
+      `migrations/2026-12-21_usina_dias_zeros_antes_instalacao.sql`.
 
 ---

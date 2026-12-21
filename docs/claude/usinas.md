@@ -93,6 +93,21 @@ Com a conta certa, os quatro dão 96%, 92%, 96% e 104%. Os avisos saíram da fil
 número de antes no motivo (*"aviso falso: os dias sem internet contavam como geração zero (dava 72%;
 com a conta certa, 96%)"*), e nada foi ao cliente.
 
+⚠️ **Zeros do SolarView antes da data de instalação contavam como geração 0%** (21/12,
+`migrations/2026-12-21_usina_dias_zeros_antes_instalacao.sql`). O SolarView importa histórico zerado
+com status "operando" para usinas recém-cadastradas — até 71 dias de zeros antes da instalação. A
+`usina_dias` tratava esses como "usina ligada, gerando 0%", e a `queda_geracao` disparava alerta
+falso. Trinta usinas tinham zeros antes da instalação; três geraram alerta falso na régua:
+- Celia (5049, Penápolis), 23 zeros → 80% sem eles;
+- Humberto (4970, Guarapes), 23 zeros;
+- Wilson (5034, Araçatuba), 24 zeros.
+
+A correção adiciona `or m.d_dia < (select data_instalacao from u)` à condição `sem_med` da CTE
+`linha` em `usina_dias`. Os três alertas foram recusados na `regua_contatos` (ids 1149, 1150, 1151)
+com motivo *"aviso falso: os zeros importados pelo SolarView antes da instalação contavam como
+geração 0%"*. A `usinas_saude_calc` já estava protegida: usa `kwh > 0` para o cálculo e tem
+carência de 15 dias (`config.usina_carencia_dias`).
+
 ### Usina sem internet: aviso ao cliente só com 48 h seguidas
 Pedido do Vitor (04/11: "não compensa mandar um alerta" para a usina que cai e
 volta); no ar em 05/11 (`migrations/2026-11-05_usina_aviso_so_com_48h.sql`,
