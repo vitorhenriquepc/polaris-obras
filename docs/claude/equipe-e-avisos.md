@@ -443,3 +443,35 @@ Testado no Postgres local: os 53 cenários de 07/12 (um mudou de propósito: o *
 confirmação), os 113 de 09/12 e 56 novos. No ar, o corpo da função é igual ao do arquivo (md5), só o
 `service_role` a chama, e uma chamada sem efeito (*"Bom dia"* e *"4 5"* sem responder a nada) voltou
 *conversa* sem gravar nada. O webhook não mudou.
+
+---
+
+### Equipe unificada: papéis múltiplos e gestão de acesso (22/12/2026)
+
+A tela de equipe (👥 no painel) foi unificada com a gestão de usuários (`usuarios.html`), tudo no
+mesmo overlay.
+
+**Banco:**
+- Coluna `equipe.papeis text[]` com trigger bidirecional `trg_equipe_papeis_sync`:
+  - Atualizar `papeis` → deriva `papel` (primeiro elemento) e `vende` ('Vendedor' no array)
+  - Atualizar `papel` ou `vende` (código antigo) → deriva `papeis` a partir deles
+  - No INSERT: se `papeis` não está vazio, deriva `papel`+`vende`; senão o contrário
+- Migração: `migrations/2026-12-22_equipe_papeis_array.sql`, já aplicada em produção
+- Todo código existente que lê `equipe.papel` ou `equipe.vende` continua funcionando
+
+**Tela (`painel.html`):**
+- CSS: classes `.eq-badge-*` (badges por papel), `.eq-access-*` (nível de acesso), `.eq-filters`/`.eq-chip`
+  (filtros), `.eq-roles`/`.eq-role` (chips de função no formulário), `.eq-login` (seção de acesso),
+  com suporte a tema claro e mobile
+- `loadEquipe()`: carrega `equipe` e `usuarios_autorizados` em paralelo (`Promise.all`)
+- `openEquipe()`: título "Equipe e Acesso", chips de filtro (Todos + um por papel), cards com badges
+  de função múltiplos e badge de acesso (admin/financeiro/sem acesso)
+- `editEquipe()`: chips de função clicáveis (substitui o dropdown), seção de login com criar/revogar
+  acesso, nível de acesso com dropdown e descrição
+- Funções novas: `eqBadgeCls`, `eqCardHtml`, `eqRenderList`, `eqFiltrar`, `eqToggleRole`,
+  `eqPreviewNivel`, `eqAddLogin`, `eqRemoveLogin`
+- `blocoResponsaveis()`, `definirResp()`, `toggleAtivo()`, `delEquipe()`: inalterados
+
+**Testado:** migração aplicada e dados verificados, sintaxe JS validada (Node.js), 8 funções
+confirmadas no Chromium, estrutura visual do overlay e formulário de edição renderizada.
+**Não testado:** integração visual com dados reais do Supabase (limitação do teste local).
