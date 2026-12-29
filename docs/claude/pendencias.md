@@ -1239,6 +1239,29 @@ parte está hoje.
       - com movimento reduzido, o título aparece aos poucos, os números contam, o banco troca de dia para noite e o gráfico
         se desenha.
 
+- [ ] **Alerta de obra parada na Entrega do Material (20 dias).** Automatizacao nova: se a obra ficar mais de 20 dias
+      na etapa "Entrega do Material" sem avancar, dispara um aviso para a responsavel pela logistica (hoje a Ana, do
+      financeiro). Uma obra ficou 25 dias na etapa sem ninguem perceber. A automacao roda diariamente e avisa quem
+      cuida da logistica (`config.avisos_destino`). Pedido do Vitor em 29/12.
+
+- [ ] **Reenvio de mensagens perdidas na desconexão da Z-API (28-29/12).** A instância PÓS-VENDA da Z-API
+      desconectou em 28/12 às 08:03. Desde então, mensagens aceitas pela API (HTTP 200) não chegaram ao WhatsApp
+      (armadilha 47). Três situações:
+      - **3 relatórios** enviados pelo `foto-obra`: a trava `relatorio_enviado_em` ficou, mas o cliente não recebeu
+        nada (abertura + fotos + link). O `foto-obra` envia direto pela Z-API, sem passar pelo `notificar-grupo` e
+        sem gravar no `envios_grupo`.
+      - **5 mensagens de etapa** via `notificar-grupo`: têm `envios_grupo` com `ok: true`, mas a Z-API não entregou.
+        A dedup de 24h bloqueia o reenvio do texto idêntico.
+      - **6 obras sem grupo** (link de convite ou `whatsapp_grupo_id` nulo): não há como enviar sem resolver o link
+        primeiro, e a resolução também precisa da Z-API conectada.
+      **Solução:** edge function `reenvio-desconexao` com modo `simular` e modo envio. Roda na manhã de 30/12 quando
+      a Z-API reconectar. Para os relatórios, reenvia abertura + fotos + link; para as etapas, reconstrói o texto a
+      partir da tabela `etapas` e dos dados da obra, enviando direto pela Z-API (sem dedup). Pedido do Vitor em 29/12.
+
+- [ ] **Melhoria futura: foto-obra registrar no envios_grupo.** Hoje o `foto-obra` envia direto pela Z-API, sem
+      gravar no `envios_grupo`. Quando a Z-API aceita mas não entrega, não há rastreio. Registrar o envio no
+      `envios_grupo` permitiria detectar a perda e reenviar. Identificado em 29/12.
+
 Próximos módulos: garantia e nota fiscal · tela de indicação com o funil novo ·
 comercial (o mapa do Ploomes está a caminho; ver acima).
 
