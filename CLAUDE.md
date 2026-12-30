@@ -131,8 +131,8 @@ Arquivo novo de detalhe vai em `docs/claude/`. O `_config.yml` deixa a pasta for
   (armadilha 39). As exceções de texto fixo, decididas pelo Vitor, estão em `isabela.md` (o aviso de horário),
   `usinas.md` (os avisos automáticos de internet) e `mensagens.md` (a confirmação da enquete).
 - **Os avisos à equipe seguem os papéis** `resp_posvenda` (Lívia) e `resp_alertas` (Vitor), e o destino de cada tipo
-  está em `config.avisos_destino`. O código comum, `avisar_equipe.ts` e `sem_segredo.ts`, está copiado em várias
-  pastas: mudou um, copie para as outras.
+  está em `config.avisos_destino`. O código comum, `avisar_equipe.ts`, `sem_segredo.ts` e `fetch_seguro.ts`, está
+  copiado em várias pastas: mudou um, copie para as outras.
 
 ---
 
