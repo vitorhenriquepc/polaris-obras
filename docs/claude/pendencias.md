@@ -1254,9 +1254,11 @@ parte está hoje.
         A dedup de 24h bloqueia o reenvio do texto idêntico.
       - **6 obras sem grupo** (link de convite ou `whatsapp_grupo_id` nulo): não há como enviar sem resolver o link
         primeiro, e a resolução também precisa da Z-API conectada.
-      **Solução:** edge function `reenvio-desconexao` com modo `simular` e modo envio. Roda na manhã de 30/12 quando
-      a Z-API reconectar. Para os relatórios, reenvia abertura + fotos + link; para as etapas, reconstrói o texto a
-      partir da tabela `etapas` e dos dados da obra, enviando direto pela Z-API (sem dedup). Pedido do Vitor em 29/12.
+      **Solução:** edge function `reenvio-desconexao` com modo `simular` e modo envio. Para os relatórios, reenvia
+      abertura + fotos + link; para as etapas, reconstrói o texto a partir da tabela `etapas` e dos dados da obra,
+      enviando direto pela Z-API (sem dedup). Função SQL `reenvio_desconexao_lista()` retorna a lista dos 8 itens.
+      **Pronto e testado em 29/12:** migração aplicada, edge function publicada (v4), simulação conferida.
+      Falta reconectar a Z-API e disparar com `simular: false`. Pedido do Vitor em 29/12.
 
 - [ ] **Melhoria futura: foto-obra registrar no envios_grupo.** Hoje o `foto-obra` envia direto pela Z-API, sem
       gravar no `envios_grupo`. Quando a Z-API aceita mas não entrega, não há rastreio. Registrar o envio no
