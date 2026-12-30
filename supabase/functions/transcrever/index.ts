@@ -7,6 +7,7 @@
 //
 // Resposta: { "texto": "...", "duracao_ms": 1234, "modelo": "gpt-4o-mini-transcribe" }
 
+import { fetchT } from './fetch_seguro.ts';
 const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
 const MODELO = Deno.env.get("MODELO_TRANSCRICAO") ?? "gpt-4o-mini-transcribe";
 
@@ -56,7 +57,7 @@ async function lerAudio(req: Request): Promise<{ blob: Blob; nome: string }> {
   if (!corpo) throw new Error("Corpo da requisição inválido.");
 
   if (corpo.url) {
-    const r = await fetch(corpo.url);
+    const r = await fetchT(corpo.url);
     if (!r.ok) throw new Error(`Não consegui baixar o áudio (HTTP ${r.status}).`);
     const blob = await r.blob();
     const ext = (corpo.url.split("?")[0].split(".").pop() ?? "ogg").slice(0, 5);
@@ -102,13 +103,14 @@ Deno.serve(async (req) => {
     form.append("prompt", VOCABULARIO);
     form.append("response_format", "json");
 
-    const resposta = await fetch(
+    const resposta = await fetchT(
       "https://api.openai.com/v1/audio/transcriptions",
       {
         method: "POST",
         headers: { Authorization: `Bearer ${OPENAI_API_KEY}` },
         body: form,
       },
+      60000,
     );
 
     if (!resposta.ok) {
