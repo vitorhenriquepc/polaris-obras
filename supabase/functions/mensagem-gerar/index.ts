@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { semSegredo } from './sem_segredo.ts';
 
 function json(b: unknown, s = 200) {
   return new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } });
@@ -328,6 +329,6 @@ Responda APENAS com o texto da mensagem.`;
     if (error) return json({ erro: error.message }, 500);
     return json({ ok: true, id: fila.id, texto: r.texto, avisos });
   } catch (e) {
-    return json({ erro: String(e) }, 500);
+    return json({ erro: semSegredo(String(e)) }, 500);
   }
 });

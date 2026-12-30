@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { semSegredo } from './sem_segredo.ts';
 
 // Exclui uma obra de vez (só admin, botão "Excluir esta obra permanentemente"
 // do card). Versionado aqui em 23/10, na v5.
@@ -60,6 +61,6 @@ Deno.serve(async (req: Request) => {
 
     return json({ ok: true, cliente: obra.cliente, arquivos });
   } catch (err) {
-    return json({ error: 'Erro interno: ' + (err as Error).message }, 500);
+    return json({ error: semSegredo('Erro interno: ' + (err as Error).message) }, 500);
   }
 });
