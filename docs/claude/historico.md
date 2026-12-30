@@ -1145,5 +1145,15 @@ Pedidos novos do mesmo dia (Vitor):
       para `fetchT(url, opts, 12000)`. `wifi-resposta` tinha `AbortSignal.timeout(8000)` redundante com `fetchT`,
       corrigido para `fetchT(url, opts, 8000)`. `transcrever` ganhou `fetchT` para download de áudio e
       OpenAI Whisper (60s). Commits `d6737e3`, `54a7d53`.
+      **Deploy em produção (30/12):** 44 edge functions deploiadas via MCP em 4 lotes paralelos, incluindo
+      `deletar-obra` v6 (separado). 6 funções ficaram fora do primeiro lote (lembrete-instalacao, autoleitura-aviso,
+      isabela-atendimento, mensagens-usina-auto, aviso-conta-2027, zapi-status) e foram deploiadas num segundo passe.
+      Todas as 43 funções com `fetchT`/`fetchR` no ar com `verify_jwt: false` (exceto as 4 que usam `true`:
+      notificar-grupo, criar-grupo, resolver-grupo, deletar-obra).
+- [x] **Análise do «lido» da Z-API** (30/12). 14 dias de dados (16–30/12), 1998 eventos de status, 80 obras
+      monitoradas. Mensagens automáticas: **100% lidas, 10,2 min médio**. 61% em < 5 min. Cada mensagem vista por
+      4,1 pessoas no grupo. Das 146 automáticas: 145 lidas (99,3%), mas só **26% geraram resposta em 24 h** — o
+      gargalo está na resposta, não na leitura. Webhook desligado (`zapi_status_guardar = 0`), tarefa agendada
+      apagada. Dados em `zapi_status` para consulta futura. Resultado registrado em `mensagens.md`.
 
 ---

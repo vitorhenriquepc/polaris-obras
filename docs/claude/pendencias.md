@@ -842,14 +842,9 @@ parte está hoje.
       (`envios_grupo` vazio): a primeira ainda não aconteceu, e nenhuma aba velha mandou o texto de antes. Conferir a
       cópia (`Sistema/Polaris`) da próxima: a notícia na primeira linha, com o primeiro nome.
       **A primeira de verdade foi a da ativação do Wilson Neves (5034), às 16h06 de 17/12** (o texto da etapa 8), e a cópia voltou do grupo 6 s depois. As remarcações da 5172 e da 3605 (17h31 e 17h49) saíram no texto curto. As das etapas 0 a 5 (`msg_curta`) ainda não saíram.
-- [ ] **O «lido» da Z-API: analisar e desligar em 30/12** (ligado às 16h27 de 16/12; §4, "O aviso de «lido» da Z-API").
-      A gravação para sozinha às 16h27 de 30/12, mas o webhook de status continua apontado para a `zapi-status` até
-      alguém chamar `{acao: 'desligar'}`. Em grupo vem «lido», um por pessoa, com o LID de quem leu (16/12). Na análise:
-      - trocar cada LID pelo telefone, pela lista de membros de cada grupo, e separar o cliente da equipe;
-      - por tipo de mensagem, quantas o cliente leu e em quanto tempo, contra quantos clientes escreveram em 24 h (as
-        contas da proposta).
-
-      Está marcado com `send_later` para as 16h40 de 30/12.
+- [x] **O «lido» da Z-API: analisar e desligar em 30/12** — feito em 30/12. 1998 eventos, 80 obras. Automáticas: 100%
+      lidas (10,2 min). 26% geram resposta em 24 h. Webhook desligado, `zapi_status_guardar = 0`, tarefa apagada.
+      LID→telefone não mapeado (exigiria tráfego de API). Resultado em `mensagens.md` e `historico.md`.
 - [ ] **Avisos do grupo do pós-venda: ver a primeira semana** (no ar em 16/12; §4, "Os avisos do grupo do pós-venda,
       mais curtos"). Conferir em `grupo_posvenda_mensagens`:
       - a lista das 8h de 17/12 (a primeira de verdade) e a primeira lista da semana, em 21/12: se a Lívia acha os

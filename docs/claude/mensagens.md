@@ -407,7 +407,20 @@ proposta mediram o que ele faz depois (se escreveu no grupo em 24 h, se mandou a
 - 8 dos 10 casaram com uma cópia em `mensagens_recebidas`. Os outros 2 são do grupo do pós-venda, cujas mensagens
   ficam em `grupo_posvenda_mensagens`.
 
-A análise e o desligamento estão marcados para 30/12 (§10).
+**Resultado da análise (30/12/2026, 14 dias de dados):**
+- 1998 eventos: 895 READ, 667 RECEIVED, 325 READ_BY_ME, 76 SENT, 35 PLAYED
+- 80 obras com grupo monitoradas, 100 chats com atividade
+- Mensagens automáticas (assinatura Equipe Polaris): **100% lidas**, 10,2 min médio
+- Vistoria e avaliação Google: lidas em **1–2 min** (as mais rápidas)
+- Wi-Fi: 85% lidas, 9,4 min; conta de luz: 82% lidas, 9,2 min
+- Enquete: 100% lida em 1,2 min
+- Manual da equipe: 11% (provável subnotificação por chat já aberto)
+- **61% das automáticas são lidas em < 5 min; 81% em < 15 min**
+- Cada mensagem de texto é vista em média por **4,1 pessoas** no grupo
+- Das 146 automáticas: 145 lidas (99,3%), mas só **38 geraram resposta em 24 h (26%)**
+- O gargalo não é a leitura — é a decisão de responder
+- LID → telefone não foi mapeado (exigiria tráfego de API em cada grupo); os dados ficam em `zapi_status`
+- Webhook de status da Z-API **desligado** em 30/12 (`zapi_status_guardar = 0`), tarefa agendada apagada
 
 ### A enquete da Z-API, testada no grupo do pós-venda
 Item 6 da proposta das mensagens curtas, aprovada em 15/12. Em 16/12 o Vitor escolheu testar no grupo do pós-venda
