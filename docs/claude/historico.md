@@ -1120,10 +1120,18 @@ Pedidos novos do mesmo dia (Vitor):
       (57 em 04/01, 57 em 06/01). 4 modelos de texto (padrão, andamento, ata, tays). 6 indicações da semana adiadas
       para 11/01. Cron `aviso-2027-disparo` (`*/5 12-13 4,6 1 *`) disparará automaticamente. ECR confirmado (sem
       liminar). `config.aviso2027_liberado = '1'`.
-- [x] **Auditoria do sistema** (30/12). sem_segredo.ts (21 cópias, md5 idêntico) e avisar_equipe.ts (21 cópias,
-      md5 idêntico) conferidos. 43 crons com 19.381 execuções em 7 dias e zero falhas. 51 edge functions ativas,
-      nenhuma órfã. 13 funções SECURITY DEFINER acessíveis ao anon, todas com token ou validação interna. 17 tabelas
-      internas com RLS correto (bloqueiam client-side de propósito). 180 chaves de config sem órfãs. Recomendações
-      registradas em pendencias.md: foto-obra checar Z-API, foto-obra gravar em envios_grupo, alerta de desconexão.
+- [x] **Auditoria completa do sistema** (30/12). Três auditorias paralelas: segurança, automação e pesquisa GitHub.
+      **Segurança (aplicado):** policy `ua_admin_del` corrigida (initplan `auth.jwt()` → `(select auth.jwt())`);
+      `SET search_path TO 'public'` em 13 funções (1 SECURITY DEFINER: `reenvio_desconexao_lista`; 12 INVOKER);
+      10 índices criados em FKs sem índice (top por tamanho); 8 índices sem uso removidos; `publicar-github` 401→403;
+      `esc()` com `&quot;` em metricas.html e tv.html; `sem_segredo.ts` adicionado em `mensagem-gerar` e `deletar-obra`.
+      Migração: `2026-12-30_seguranca_e_indices.sql`. Commits: `6a65432`, `abcdf4b`, `03e6810`.
+      **Diagnóstico:** 100% tabelas com RLS, 150+ policies. 53 edge functions, todas validam auth. 41/53 usam
+      sem_segredo (agora 43/53). 12 páginas HTML, 243 innerHTML com esc(). 43 crons, 19.381 execuções em 7 dias,
+      zero falhas. sem_segredo.ts (21→23 cópias) e avisar_equipe.ts (21 cópias) md5 idêntico.
+      **Automação:** recomenda Healthchecks para monitorar crons, timeout no fetch das edge functions,
+      circuit breaker na Z-API, retry com `@std/async` do Deno.
+      **Pesquisa GitHub:** 25+ repos em 6 categorias. Quick wins: (1) pgrls para lint de RLS em CI,
+      (2) pgmq para fila de mensagens, (3) Apexcharts para dashboards. Referência UI: SOLECTRUS, emoncms.
 
 ---
