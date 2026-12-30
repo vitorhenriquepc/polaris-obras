@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { avisarEquipe, semSegredo } from './avisar_equipe.ts';
+import { fetchT } from './fetch_seguro.ts';
 
 // Isabela — escada de atendimento nos grupos de cliente (Vitor, 14/10).
 //
@@ -401,7 +402,7 @@ Deno.serve(async (req: Request) => {
     const ZC = (Deno.env.get('ZAPI_CLIENT_TOKEN') || '').trim();
     const zapi = async (phone: string, message: string) => {
       if (!ZI || !ZT || !ZC || !phone) return false;
-      const r = await fetch(`https://api.z-api.io/instances/${ZI}/token/${ZT}/send-text`, {
+      const r = await fetchT(`https://api.z-api.io/instances/${ZI}/token/${ZT}/send-text`, {
         method: 'POST', headers: { 'Content-Type': 'application/json', 'Client-Token': ZC },
         body: JSON.stringify({ phone, message }),
       });
@@ -485,11 +486,11 @@ Responda APENAS com JSON:
     // a pergunta a um modelo: a triagem e o teste de modelo usam o mesmo pedido
     async function perguntar(sistema: string, conversa: string, modelo: string, esforco: string) {
       const t0 = Date.now();
-      const r = await fetch('https://api.anthropic.com/v1/messages', {
+      const r = await fetchT('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-api-key': C.anthropic_key, 'anthropic-version': '2023-06-01' },
         body: JSON.stringify(pedidoIA({ max_tokens: 300, system: inteiro(sistema), messages: [{ role: 'user', content: inteiro(conversa) }] }, modelo, esforco, FORMATO_PARECER)),
-      });
+      }, 60000);
       if (!r.ok) throw new Error('IA respondeu ' + r.status);
       const d = await r.json();
       const bruto = (d.content || []).filter((x: any) => x.type === 'text').map((x: any) => x.text).join('');
@@ -598,7 +599,7 @@ Responda APENAS com JSON:
           pedido.fallbacks = 'default';
           cab['anthropic-beta'] = 'server-side-fallback-2026-07-01';
         }
-        const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: cab, body: JSON.stringify(pedido) });
+        const r = await fetchT('https://api.anthropic.com/v1/messages', { method: 'POST', headers: cab, body: JSON.stringify(pedido) }, 60000);
         chamadasIA++;
         if (!r.ok) throw new Error('IA respondeu ' + r.status);
         const d = await r.json();

@@ -2,6 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { semSegredo } from './sem_segredo.ts';
 import { mandarEnquete } from './enquete.ts';
 import { avisarEquipe } from './avisar_equipe.ts';
+import { fetchT } from './fetch_seguro.ts';
 
 const NOME_BRINDE: Record<string, string> = {
   copo: 'copo térmico',
@@ -88,7 +89,7 @@ async function confirmarBrindes(admin: any, C: Record<string, string>, z: { ZI: 
     let cliente = c.motivo_cliente ? `grupo do cliente: não (${c.motivo_cliente})` : 'grupo do cliente: sem texto';
     if (c.grupo_id && c.texto_cliente) {
       try {
-        const r = await fetch(`https://api.z-api.io/instances/${z.ZI}/token/${z.ZT}/send-text`, {
+        const r = await fetchT(`https://api.z-api.io/instances/${z.ZI}/token/${z.ZT}/send-text`, {
           method: 'POST', headers: { 'Content-Type': 'application/json', 'Client-Token': z.ZC },
           body: JSON.stringify({ phone: c.grupo_id, message: c.texto_cliente }),
         });
@@ -180,7 +181,7 @@ Deno.serve(async (req) => {
         msg = textoConvite(nome, linkGoogle, NOME_BRINDE[n.brinde] || null, !!n.entregue_em);
       }
 
-      const r = await fetch(`https://api.z-api.io/instances/${ZI}/token/${ZT}/send-text`, {
+      const r = await fetchT(`https://api.z-api.io/instances/${ZI}/token/${ZT}/send-text`, {
         method: 'POST', headers: { 'Content-Type': 'application/json', 'Client-Token': ZC },
         body: JSON.stringify({ phone: o.whatsapp_grupo_id, message: msg })
       });

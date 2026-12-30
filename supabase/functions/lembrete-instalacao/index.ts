@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { semSegredo } from './sem_segredo.ts';
+import { fetchT } from './fetch_seguro.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -184,7 +185,7 @@ Deno.serve(async (req: Request) => {
     const base = `https://api.z-api.io/instances/${ZI}/token/${ZT}`;
     const zH = { 'Content-Type': 'application/json', 'Client-Token': ZC };
     const enviar = async (phone: string, message: string) => {
-      const r = await fetch(`${base}/send-text`, { method: 'POST', headers: zH, body: JSON.stringify({ phone, message }) });
+      const r = await fetchT(`${base}/send-text`, { method: 'POST', headers: zH, body: JSON.stringify({ phone, message }) });
       return r.ok;
     };
 

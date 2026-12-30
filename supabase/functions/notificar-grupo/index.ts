@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { semSegredo } from './sem_segredo.ts';
+import { fetchT } from './fetch_seguro.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -87,7 +88,7 @@ Deno.serve(async (req: Request) => {
     // Autocorreção: se ficou salvo o LINK de convite, resolve o ID real e conserta o banco
     if (gid.startsWith('http')) {
       const cleanLink = gid.split('?')[0];
-      const rMeta = await fetch(`${base}/group-invitation-metadata?url=${encodeURIComponent(cleanLink)}`, { headers: zHeaders });
+      const rMeta = await fetchT(`${base}/group-invitation-metadata?url=${encodeURIComponent(cleanLink)}`, { headers: zHeaders });
       const meta = await rMeta.json().catch(() => ({}));
       const resolved = pickGroupId(meta);
       if (!resolved) {
@@ -129,7 +130,7 @@ Deno.serve(async (req: Request) => {
 
     let r: Response;
     try {
-      r = await fetch(`${base}/send-text`, {
+      r = await fetchT(`${base}/send-text`, {
         method: 'POST', headers: zHeaders,
         body: JSON.stringify({ phone: gid, message }),
       });

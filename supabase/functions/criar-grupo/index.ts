@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { semSegredo } from './sem_segredo.ts';
+import { fetchT } from './fetch_seguro.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -93,7 +94,7 @@ Deno.serve(async (req: Request) => {
     const base = `https://api.z-api.io/instances/${ZAPI_INSTANCE}/token/${ZAPI_TOKEN}`;
     const zHeaders = { 'Content-Type': 'application/json', 'Client-Token': ZAPI_CLIENT_TOKEN };
 
-    const rG = await fetch(`${base}/create-group`, {
+    const rG = await fetchT(`${base}/create-group`, {
       method: 'POST', headers: zHeaders,
       body: JSON.stringify({ groupName, phones: Array.from(phones), autoInvite: true }),
     });
@@ -104,7 +105,7 @@ Deno.serve(async (req: Request) => {
     if (!grupoId) {
       const invite = pickInviteLink(gData);
       if (invite) {
-        const rMeta = await fetch(`${base}/group-invitation-metadata?url=${encodeURIComponent(invite.split('?')[0])}`, { headers: zHeaders });
+        const rMeta = await fetchT(`${base}/group-invitation-metadata?url=${encodeURIComponent(invite.split('?')[0])}`, { headers: zHeaders });
         const meta = await rMeta.json().catch(() => ({}));
         grupoId = pickGroupId(meta);
       }
@@ -116,7 +117,7 @@ Deno.serve(async (req: Request) => {
 
     const link = `https://obras.polarisenergiasolar.com/cliente.html?id=${obra.slug}`;
     const msg = `☀️ Olá, *${obra.cliente}*! Seja muito bem-vindo(a) à *Polaris Energia Solar*!\n\nEste grupo foi criado para acompanhar de perto a instalação do seu sistema. Aqui você recebe as atualizações de cada etapa e pode tirar dúvidas direto com nossa equipe. 🤝\n\n🔗 Acompanhe sua obra em tempo real:\n${link}\n\n*Equipe Polaris Energia Solar* ☀️`;
-    const rM = await fetch(`${base}/send-text`, {
+    const rM = await fetchT(`${base}/send-text`, {
       method: 'POST', headers: zHeaders,
       body: JSON.stringify({ phone: grupoId, message: msg }),
     });

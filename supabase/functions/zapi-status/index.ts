@@ -22,6 +22,7 @@
 //     A resposta nunca traz o endereço (ele tem o webhook_token) nem o retorno cru da Z-API.
 import { createClient } from '@supabase/supabase-js';
 import { semSegredo } from './sem_segredo.ts';
+import { fetchT } from './fetch_seguro.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -93,7 +94,7 @@ Deno.serve(async (req: Request) => {
         { chave: 'zapi_status_guardar', valor: '1' }, { chave: 'zapi_status_ate', valor: ateNovo }], { onConflict: 'chave' });
       if (error) return json({ ok: false, erro: 'config: ' + error.message }, 500);
     }
-    const r = await fetch(`https://api.z-api.io/instances/${ZI}/token/${ZT}/update-webhook-message-status`, {
+    const r = await fetchT(`https://api.z-api.io/instances/${ZI}/token/${ZT}/update-webhook-message-status`, {
       method: 'PUT', headers: { 'Content-Type': 'application/json', 'Client-Token': ZC }, body: JSON.stringify({ value: destino }),
     });
     const z = await r.json().catch(() => ({}));

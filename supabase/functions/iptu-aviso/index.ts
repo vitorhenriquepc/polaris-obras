@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { semSegredo } from './sem_segredo.ts';
+import { fetchT } from './fetch_seguro.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -54,7 +55,7 @@ Deno.serve(async (req: Request) => {
         `Já temos o projeto, a ART e a homologação do seu sistema. É só organizarmos tudo e te orientarmos no protocolo — *sem custo*, faz parte do nosso pós-venda.\n\n` +
         `Quer que a gente prepare? É só responder aqui. 🙌\n\n*Equipe Polaris Energia Solar* ☀️`;
 
-      const r = await fetch(`${base}/send-text`, { method: 'POST', headers: zH, body: JSON.stringify({ phone: o.whatsapp_grupo_id, message: msg }) });
+      const r = await fetchT(`${base}/send-text`, { method: 'POST', headers: zH, body: JSON.stringify({ phone: o.whatsapp_grupo_id, message: msg }) });
       if (r.ok) {
         enviados++;
         await admin.from('obras').update({ iptu_avisado_em: new Date().toISOString() }).eq('id', o.id);

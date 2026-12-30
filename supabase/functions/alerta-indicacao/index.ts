@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { avisarEquipe, semSegredo } from './avisar_equipe.ts';
+import { fetchT } from './fetch_seguro.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -70,7 +71,7 @@ Deno.serve(async (req: Request) => {
 
       let enviados = 0;
       for (const d of destinos) {
-        const r = await fetch(`${base}/send-text`, { method: 'POST', headers: zH, body: JSON.stringify({ phone: d, message: msg }) });
+        const r = await fetchT(`${base}/send-text`, { method: 'POST', headers: zH, body: JSON.stringify({ phone: d, message: msg }) });
         if (r.ok) enviados++;
         await new Promise((res) => setTimeout(res, 700));
       }

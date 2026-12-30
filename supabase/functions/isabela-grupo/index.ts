@@ -80,6 +80,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import Anthropic from 'npm:@anthropic-ai/sdk@0.137.0';
 import { semSegredo } from './sem_segredo.ts';
+import { fetchT } from './fetch_seguro.ts';
 
 // 12/12: a resposta passa pela semSegredo (sem_segredo.ts): o erro de rede da Z-API traz o token na URL
 function json(b: unknown, s = 200) {
@@ -233,7 +234,7 @@ Deno.serve(async (req: Request) => {
     try {
       const corpo: Record<string, unknown> = { phone: grupo, message: inteiro(texto) };
       if (citar) corpo.messageId = citar;
-      const r = await fetch(`${base}/send-text`, { method: 'POST', headers: zH, body: JSON.stringify(corpo) });
+      const r = await fetchT(`${base}/send-text`, { method: 'POST', headers: zH, body: JSON.stringify(corpo) });
       const j = await r.json().catch(() => ({}));
       return r.ok ? (j?.messageId || j?.id || null) : null;
     } catch (_) {
@@ -244,7 +245,7 @@ Deno.serve(async (req: Request) => {
     if (!grupo || !ZI || !ZT || !ZC) return;
     try {
       await Promise.race([
-        fetch(`${base}/send-reaction`, { method: 'POST', headers: zH,
+        fetchT(`${base}/send-reaction`, { method: 'POST', headers: zH,
           body: JSON.stringify({ phone: grupo, reaction: emoji, messageId: msgId }) }),
         dorme(4000),
       ]);
@@ -274,7 +275,7 @@ Deno.serve(async (req: Request) => {
     if (!ZI || !ZT || !ZC) return json({ ok: false, erro: 'sem a Z-API' }, 500);
     let lid = '';
     try {
-      const dv = await fetch(`${base}/device`, { headers: zH });
+      const dv = await fetchT(`${base}/device`, { headers: zH });
       const device = await dv.json().catch(() => ({}));
       lid = String(device?.lid || '').replace(/\D/g, '');
     } catch (_) { /* sem resposta: lid vazio */ }

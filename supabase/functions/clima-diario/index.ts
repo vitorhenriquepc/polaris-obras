@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { fetchR } from './fetch_seguro.ts';
 
 function json(b: unknown, s = 200) {
   return new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } });
@@ -26,7 +27,7 @@ Deno.serve(async (req) => {
       + `&start_date=${d(ini)}&end_date=${d(fim)}`
       + `&daily=precipitation_sum,sunshine_duration,cloud_cover_mean&timezone=America%2FSao_Paulo`;
 
-    const r = await fetch(url);
+    const r = await fetchR(url);
     if (!r.ok) return json({ erro: 'clima indisponivel', status: r.status }, 400);
     const j = await r.json();
     const t: string[] = j?.daily?.time || [];

@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { fetchR } from './fetch_seguro.ts';
 
 // Sol e chuva de cada lugar com usina (Open-Meteo, shortwave_radiation_sum e
 // precipitation_sum), um ponto por grade de 0,1° — usinas vizinhas dividem o
@@ -24,7 +25,7 @@ const ANEEL = 'https://dadosabertos.aneel.gov.br/api/3/action/datastore_search'
 
 async function lerBandeira(admin: any, simular: boolean) {
   try {
-    const r = await fetch(ANEEL);
+    const r = await fetchR(ANEEL);
     if (!r.ok) return { erro: `ANEEL respondeu ${r.status}` };
     const d = await r.json();
     const recs: any[] = d?.result?.records || [];
@@ -81,7 +82,7 @@ Deno.serve(async (req) => {
       + `&longitude=${lista.map((p) => p.lon).join(',')}`
       + '&daily=shortwave_radiation_sum,precipitation_sum&timezone=America%2FSao_Paulo'
       + `&past_days=${dias}&forecast_days=1`;
-    const resp = await fetch(url);
+    const resp = await fetchR(url);
     if (!resp.ok) return json({ erro: `Open-Meteo respondeu ${resp.status}` }, 502);
     const dados = await resp.json();
     const arr = Array.isArray(dados) ? dados : [dados];

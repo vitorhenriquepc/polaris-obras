@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { fetchR } from './fetch_seguro.ts';
 
 const BASE = 'https://api.solarview.com.br/v2';
 const UA = 'POLARISENERGIASOLAR (polarisenergiasolar; engenharia@polarisenergiasolar.com)';
@@ -11,7 +12,7 @@ function ymd(d: Date) { return d.toISOString().slice(0, 10).replace(/-/g, ''); }
 async function pegarToken(admin: any, C: Record<string, string>) {
   const idade = C.solarview_token_em ? (Date.now() - new Date(C.solarview_token_em).getTime()) / 86400000 : 999;
   if (C.solarview_token && idade < 6) return C.solarview_token;
-  const r = await fetch(`${BASE}/authenticate`, {
+  const r = await fetchR(`${BASE}/authenticate`, {
     headers: {
       'solarview-apikey': C.solarview_apikey,
       'Authorization': 'Basic ' + btoa(`${C.solarview_user}:${C.solarview_senha}`),
@@ -66,7 +67,7 @@ Deno.serve(async (req) => {
     for (const u of (usinas as any[]).slice(0, limite)) {
       const url = `${BASE}/consumerUnit/${u.id_externo}/generationEnergy/timeseries,${ymd(ini)},${ymd(fim)},day`;
       try {
-        const r = await fetch(url, { headers: H });
+        const r = await fetchR(url, { headers: H });
         if (!r.ok) { falhas++; erros.push({ usina: u.apelido, erro: 'http ' + r.status }); continue; }
         const d = await r.json();
         const linhas = (d?.result || []).filter((x: any) => x?.date && String(x.date).slice(0, 10) <= corte);

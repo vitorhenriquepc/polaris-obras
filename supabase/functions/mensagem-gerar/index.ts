@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { semSegredo } from './sem_segredo.ts';
+import { fetchT } from './fetch_seguro.ts';
 
 function json(b: unknown, s = 200) {
   return new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } });
@@ -44,7 +45,7 @@ function pedidoIA(base: Record<string, unknown>, modelo: string, esforco = ''): 
 }
 
 async function chamarIA(C: Record<string, string>, prompt: string, M: { modelo: string; esforco: string }) {
-  const r = await fetch('https://api.anthropic.com/v1/messages', {
+  const r = await fetchT('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -55,7 +56,7 @@ async function chamarIA(C: Record<string, string>, prompt: string, M: { modelo: 
       max_tokens: 400,
       messages: [{ role: 'user', content: inteiro(prompt) }],
     }, M.modelo, M.esforco)),
-  });
+  }, 60000);
   if (!r.ok) return { erro: 'ia recusou', corpo: (await r.text()).slice(0, 300) };
   const d = await r.json();
   // o filtro de segurança do modelo novo pode recusar: sem texto, nada vai para a fila

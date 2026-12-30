@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { semSegredo } from './sem_segredo.ts';
+import { fetchT } from './fetch_seguro.ts';
 
 // Aviso de vencimento do plano, D-30 e D-7.
 //
@@ -164,7 +165,7 @@ Deno.serve(async (req: Request) => {
       if (dest) {
         const msg = `🔔 *Planos vencendo*\n\n${paraEquipe.join('\n')}\n\n_O aviso ao cliente está na régua esperando aprovação (Pós-venda › Régua); aprovado, sai às 17h no grupo. Vale também um contato pessoal para fechar a renovação — e marcar no painel se fidelizou ou não._`;
         if (ZI && ZT && ZC) {
-          const r = await fetch(`${base}/send-text`, { method: 'POST', headers: zH, body: JSON.stringify({ phone: dest, message: msg }) });
+          const r = await fetchT(`${base}/send-text`, { method: 'POST', headers: zH, body: JSON.stringify({ phone: dest, message: msg }) });
           if (r.ok) equipe = 1;
         }
       }

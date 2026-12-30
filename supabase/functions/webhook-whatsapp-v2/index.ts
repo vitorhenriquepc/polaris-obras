@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { avisarEquipe, semSegredo } from './avisar_equipe.ts';
+import { fetchT } from './fetch_seguro.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -168,7 +169,7 @@ async function confirmarVoto(admin: any, votoId: number, esperaSeg: number, cfg:
   if (ZI && ZT && ZC && c.grupo_id && c.texto_cliente) {
     const manda = async (corpo: Record<string, unknown>): Promise<string | null> => {
       try {
-        const r = await fetch(`https://api.z-api.io/instances/${ZI}/token/${ZT}/send-text`, {
+        const r = await fetchT(`https://api.z-api.io/instances/${ZI}/token/${ZT}/send-text`, {
           method: 'POST', headers: { 'Content-Type': 'application/json', 'Client-Token': ZC }, body: JSON.stringify(corpo),
         });
         const j = await r.json().catch(() => ({}));
@@ -267,11 +268,11 @@ Mas citar outra pessoa não basta: só é indicacao quando alguém de fora da ob
 Responda APENAS com JSON:
 {"contexto":"...","confianca":0-10,"nome_indicado":null,"telefone_indicado":null,"resumo":"até 8 palavras"}`;
   const t0 = Date.now();
-  const r = await fetch('https://api.anthropic.com/v1/messages', {
+  const r = await fetchT('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-api-key': chave, 'anthropic-version': '2023-06-01' },
     body: JSON.stringify(pedidoIA({ max_tokens: 300, system: sistema, messages: [{ role: 'user', content: texto }] }, modelo, esforco, FORMATO_CLASSIFICACAO)),
-  });
+  }, 60000);
   if (!r.ok) throw new Error('IA respondeu ' + r.status);
   const d = await r.json();
   const bruto = (d.content || []).filter((c: any) => c.type === 'text').map((c: any) => c.text).join('');
@@ -462,7 +463,7 @@ Deno.serve(async (req: Request) => {
               try {
                 const corpo: Record<string, unknown> = { phone: grupo, message: ap.responder };
                 if (ap.citar) corpo.messageId = ap.citar;
-                const r = await fetch(`https://api.z-api.io/instances/${ZI}/token/${ZT}/send-text`, {
+                const r = await fetchT(`https://api.z-api.io/instances/${ZI}/token/${ZT}/send-text`, {
                   method: 'POST', headers: { 'Content-Type': 'application/json', 'Client-Token': ZC },
                   body: JSON.stringify(corpo),
                 });

@@ -23,6 +23,7 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { semSegredo } from './sem_segredo.ts';
+import { fetchT } from './fetch_seguro.ts';
 
 // 12/12: a resposta passa pela semSegredo (sem_segredo.ts): o erro de rede da Z-API traz o token na URL
 function json(b: unknown, s = 200) {
@@ -81,7 +82,7 @@ Deno.serve(async (req: Request) => {
       corpo.poll = enquete.opcoes.map((name) => ({ name }));
       corpo.pollMaxOptions = enquete.max;
     }
-    const r = await fetch(`https://api.z-api.io/instances/${ZI}/token/${ZT}/${enquete ? 'send-poll' : 'send-text'}`, {
+    const r = await fetchT(`https://api.z-api.io/instances/${ZI}/token/${ZT}/${enquete ? 'send-poll' : 'send-text'}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Client-Token': ZC },
       body: JSON.stringify(corpo),

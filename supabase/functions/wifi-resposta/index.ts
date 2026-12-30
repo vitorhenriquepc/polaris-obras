@@ -85,6 +85,7 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { avisarEquipe, semSegredo } from './avisar_equipe.ts';
+import { fetchT } from './fetch_seguro.ts';
 
 const SISTEMA = `Você lê a conversa no grupo de WhatsApp de uma obra da Polaris Energia Solar (interior de São Paulo). A instalação do sistema solar está marcada, e nós pedimos ao cliente o nome da rede Wi-Fi do local e a senha, num modelo para ele preencher: «Mande aqui o nome da rede e a senha: Rede: Senha:». Antes, pedíamos só o nome: «Qual é o nome da rede Wi-Fi da casa? Responda só o nome, do jeito que aparece no celular.» O inversor usa essa rede para mandar a geração. A senha chega escondida: «Senha: ***».
 
@@ -192,11 +193,11 @@ function conversa(itens: Linha[], explicacao: boolean) {
 async function lerResposta(chave: string, modelo: string, esforco: string, texto: string) {
   const t0 = Date.now();
   for (let tentativa = 1; tentativa <= 2; tentativa++) {
-    const r = await fetch('https://api.anthropic.com/v1/messages', {
+    const r = await fetchT('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-api-key': chave, 'anthropic-version': '2023-06-01' },
       body: JSON.stringify(pedidoIA({ max_tokens: 300, system: SISTEMA, messages: [{ role: 'user', content: texto }] }, modelo, esforco, FORMATO)),
-    }).catch(() => null);
+    }, 60000).catch(() => null);
     if (r && r.ok) {
       const d = await r.json();
       const bruto = (d.content || []).filter((c: any) => c.type === 'text').map((c: any) => c.text).join('');
@@ -241,7 +242,7 @@ Deno.serve(async (req: Request) => {
     const zapi = async (rota: string, corpo: Record<string, unknown>) => {
       if (!ZI || !ZT || !ZC) return { ok: false, erro: 'Z-API não configurada' };
       try {
-        const r = await fetch(`https://api.z-api.io/instances/${ZI}/token/${ZT}/${rota}`, {
+        const r = await fetchT(`https://api.z-api.io/instances/${ZI}/token/${ZT}/${rota}`, {
           method: 'POST', headers: { 'Content-Type': 'application/json', 'Client-Token': ZC }, body: JSON.stringify(corpo),
         });
         const j = await r.json().catch(() => ({}));
@@ -347,8 +348,8 @@ Deno.serve(async (req: Request) => {
       if (membros === undefined) {
         membros = null;
         try {
-          const r = await fetch(`https://api.z-api.io/instances/${ZI}/token/${ZT}/light-group-metadata/${encodeURIComponent(C.posvenda_grupo_id)}`,
-            { headers: { 'Client-Token': ZC }, signal: AbortSignal.timeout(8000) });
+          const r = await fetchT(`https://api.z-api.io/instances/${ZI}/token/${ZT}/light-group-metadata/${encodeURIComponent(C.posvenda_grupo_id)}`,
+            { headers: { 'Client-Token': ZC } }, 8000);
           const j = r.ok ? await r.json().catch(() => ({})) : {};
           const ps: any[] = Array.isArray(j?.participants) ? j.participants : [];
           const fones = ps.filter((x) => !String(x?.phone || '').includes('@lid')).map((x) => nucleo(x?.phone)).filter(Boolean);

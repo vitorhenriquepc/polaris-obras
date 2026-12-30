@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { avisarEquipe, semSegredo } from './avisar_equipe.ts';
+import { fetchT } from './fetch_seguro.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -46,7 +47,7 @@ Deno.serve(async (req: Request) => {
     for (const a of pendentes) {
       const primeiro = String(a.cliente || '').split(' ')[0];
       const msg = modelo.replace(/\{nome\}/g, primeiro);
-      const r = await fetch(`${base}/send-text`, { method: 'POST', headers: zH, body: JSON.stringify({ phone: a.whatsapp_grupo_id, message: msg }) });
+      const r = await fetchT(`${base}/send-text`, { method: 'POST', headers: zH, body: JSON.stringify({ phone: a.whatsapp_grupo_id, message: msg }) });
       if (r.ok) {
         enviados++;
         nomes.push(a.cliente + (a.vendedor ? ` (vend.: ${a.vendedor})` : ''));

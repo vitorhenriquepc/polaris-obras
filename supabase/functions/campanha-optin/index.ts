@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { semSegredo } from './sem_segredo.ts';
+import { fetchT } from './fetch_seguro.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -51,7 +52,7 @@ Deno.serve(async (req: Request) => {
       if (!o.whatsapp_grupo_id) return json({ error: 'Obra sem grupo' }, 400);
 
       const msg = modelo.replace(/\{nome\}/g, String(o.cliente || '').split(' ')[0]);
-      const r = await fetch(`${base}/send-text`, { method: 'POST', headers: zH, body: JSON.stringify({ phone: o.whatsapp_grupo_id, message: msg }) });
+      const r = await fetchT(`${base}/send-text`, { method: 'POST', headers: zH, body: JSON.stringify({ phone: o.whatsapp_grupo_id, message: msg }) });
       if (!r.ok) return json({ error: 'Falha no envio' }, 502);
       await admin.from('obras').update({ optin_pedido_em: new Date().toISOString() }).eq('id', o.id);
       return json({ ok: true, enviados: 1, cliente: o.cliente });
@@ -66,7 +67,7 @@ Deno.serve(async (req: Request) => {
     const nomes: string[] = [];
     for (const o of lista) {
       const msg = modelo.replace(/\{nome\}/g, String(o.cliente || '').split(' ')[0]);
-      const r = await fetch(`${base}/send-text`, { method: 'POST', headers: zH, body: JSON.stringify({ phone: o.whatsapp_grupo_id, message: msg }) });
+      const r = await fetchT(`${base}/send-text`, { method: 'POST', headers: zH, body: JSON.stringify({ phone: o.whatsapp_grupo_id, message: msg }) });
       if (r.ok) {
         enviados++;
         nomes.push(o.cliente);

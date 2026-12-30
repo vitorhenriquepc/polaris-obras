@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { semSegredo } from './sem_segredo.ts';
+import { fetchT } from './fetch_seguro.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -188,7 +189,7 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    const statusR = await fetch(`${base}/status`, { headers: zH }).catch(() => null);
+    const statusR = await fetchT(`${base}/status`, { headers: zH }).catch(() => null);
     const statusJ = statusR ? await statusR.json().catch(() => ({})) : {};
     const conectada = statusJ?.connected === true || statusJ?.status === 'CONNECTED';
     if (!conectada) {
@@ -220,7 +221,7 @@ Deno.serve(async (req: Request) => {
           : '';
         const abertura = `☀️ *${titulo}*${veja}`;
 
-        const r0 = await fetch(`${base}/send-text`, {
+        const r0 = await fetchT(`${base}/send-text`, {
           method: 'POST', headers: zH,
           body: JSON.stringify({ phone: r.grupo, message: abertura }),
         }).catch(() => null);
@@ -233,7 +234,7 @@ Deno.serve(async (req: Request) => {
         let enviadas = 0;
         for (const f of fotosCliente) {
           const cap = f.checklist_itens?.titulo || '';
-          const rp = await fetch(`${base}/send-image`, {
+          const rp = await fetchT(`${base}/send-image`, {
             method: 'POST', headers: zH,
             body: JSON.stringify({ phone: r.grupo, image: f.url, caption: cap }),
           }).catch(() => null);
@@ -269,7 +270,7 @@ Deno.serve(async (req: Request) => {
           + (linhas.length ? `\n\n${linhas.join('\n')}` : '')
           + '\n*Equipe Polaris Energia Solar* ☀️';
 
-        const rF = await fetch(`${base}/send-text`, {
+        const rF = await fetchT(`${base}/send-text`, {
           method: 'POST', headers: zH,
           body: JSON.stringify({ phone: r.grupo, message: msgFinal }),
         }).catch(() => null);
@@ -300,7 +301,7 @@ Deno.serve(async (req: Request) => {
           });
           continue;
         }
-        const r = await fetch(`${base}/send-text`, {
+        const r = await fetchT(`${base}/send-text`, {
           method: 'POST', headers: zH,
           body: JSON.stringify({ phone: e.grupo, message: msg }),
         }).catch(() => null);

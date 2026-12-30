@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { fetchR } from './fetch_seguro.ts';
 
 const REPO = 'vitorhenriquepc/polaris-obras';
 const BRANCH = 'main';
@@ -52,7 +53,7 @@ Deno.serve(async (req) => {
     };
 
     const urlC = `https://api.github.com/repos/${REPO}/contents/${arquivo}?ref=${BRANCH}`;
-    const atual = await fetch(urlC, { headers: H });
+    const atual = await fetchR(urlC, { headers: H });
 
     let sha: string | undefined;
     let original = '';
@@ -157,7 +158,7 @@ Deno.serve(async (req) => {
     };
     if (sha) corpo.sha = sha;
 
-    const put = await fetch(`https://api.github.com/repos/${REPO}/contents/${arquivo}`, {
+    const put = await fetchR(`https://api.github.com/repos/${REPO}/contents/${arquivo}`, {
       method: 'PUT',
       headers: { ...H, 'Content-Type': 'application/json' },
       body: JSON.stringify(corpo)

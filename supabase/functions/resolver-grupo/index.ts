@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { semSegredo } from './sem_segredo.ts';
+import { fetchT } from './fetch_seguro.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -42,7 +43,7 @@ Deno.serve(async (req: Request) => {
 
     // Limpa parâmetros extras do link de convite
     const limpo = String(convite).split('?')[0].trim();
-    const r = await fetch(`${base}/group-invitation-metadata?url=${encodeURIComponent(limpo)}`, { headers: zH });
+    const r = await fetchT(`${base}/group-invitation-metadata?url=${encodeURIComponent(limpo)}`, { headers: zH });
     const meta = await r.json().catch(() => ({}));
     if (!r.ok) return json({ error: 'Z-API: ' + (meta?.error || meta?.message || r.status), detalhe: meta }, 502);
 

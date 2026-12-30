@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { semSegredo } from './sem_segredo.ts';
+import { fetchT } from './fetch_seguro.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -191,7 +192,7 @@ Deno.serve(async (req: Request) => {
           const linkRel = `https://obras.polarisenergiasolar.com/relatorio.html?id=${obra.slug}`;
           // o termo também segue a trilha: numa manutenção não se conclui instalação
           const oQue = (obra.trilha === 'manutencao') ? 'o atendimento' : 'a instalação';
-          await fetch(`${base}/send-text`, {
+          await fetchT(`${base}/send-text`, {
             method: 'POST', headers: { 'Content-Type': 'application/json', 'Client-Token': ZC },
             body: JSON.stringify({ phone: obra.whatsapp_grupo_id,
               message: `✅ *Termo de conclusão assinado!*\n\nRecebemos o aceite de *${nome}* em ${hoje}, confirmando a conclusão d${oQue}. 🎉\n\n📄 O termo assinado já consta no relatório oficial da obra:\n${linkRel}\n\nObrigado pela confiança! ☀️\n\n*Equipe Polaris Energia Solar*` }),
@@ -269,7 +270,7 @@ Deno.serve(async (req: Request) => {
       const linkRel = `https://obras.polarisenergiasolar.com/relatorio.html?id=${obra.slug}`;
 
       // a abertura é a primeira coisa que o cliente vê: se ela não sair, nada saiu
-      const r0 = await fetch(`${base}/send-text`, { method: 'POST', headers: zH, body: JSON.stringify({
+      const r0 = await fetchT(`${base}/send-text`, { method: 'POST', headers: zH, body: JSON.stringify({
         phone: gid, message: abertura,
       })}).catch(() => null);
       if (!r0 || !r0.ok) {
@@ -280,7 +281,7 @@ Deno.serve(async (req: Request) => {
       let enviadas = 0;
       for (const f of fotosCliente) {
         const cap = f.checklist_itens?.titulo || '';
-        const r = await fetch(`${base}/send-image`, { method: 'POST', headers: zH, body: JSON.stringify({ phone: gid, image: f.url, caption: cap }) }).catch(() => null);
+        const r = await fetchT(`${base}/send-image`, { method: 'POST', headers: zH, body: JSON.stringify({ phone: gid, image: f.url, caption: cap }) }).catch(() => null);
         if (r && r.ok) enviadas++;
         await new Promise((res) => setTimeout(res, 900));
       }
@@ -345,7 +346,7 @@ Deno.serve(async (req: Request) => {
       const msgFinal = `📄 *O relatório tem ${listaRel}:*\n${linkRel}`
         + (linhas.length ? `\n\n${linhas.join('\n')}\n` : '\n\n')
         + '*Equipe Polaris Energia Solar* ☀️';
-      const rF = await fetch(`${base}/send-text`, { method: 'POST', headers: zH,
+      const rF = await fetchT(`${base}/send-text`, { method: 'POST', headers: zH,
         body: JSON.stringify({ phone: gid, message: msgFinal }) }).catch(() => null);
       const relatorioOk = !!(rF && rF.ok);
 
@@ -368,10 +369,10 @@ Deno.serve(async (req: Request) => {
           obra.data_instalacao ? `📅 ${ehManut ? 'Atendimento' : 'Instalação'}: ${fmtData(obra.data_instalacao)}` : null,
         ].filter(Boolean).join('\n');
         const msgP = `✅ *Checklist concluído — obra registrada*\n\n${ficha}\n\n📸 ${imagens.length} foto${imagens.length > 1 ? 's' : ''}${nVid ? ` e ${nVid} vídeo${nVid > 1 ? 's' : ''}` : ''} no relatório\n📄 Relatório completo:\n${linkRel}\n\nO relatório foi enviado ao cliente. Valeu pelo trabalho, equipe! 💪\n\n*Polaris Energia Solar* ☀️`;
-        const rp = await fetch(`${base}/send-text`, { method: 'POST', headers: zH, body: JSON.stringify({ phone: info.instalador_grupo, message: msgP }) });
+        const rp = await fetchT(`${base}/send-text`, { method: 'POST', headers: zH, body: JSON.stringify({ phone: info.instalador_grupo, message: msgP }) });
         avisoParceiro = rp.ok;
         for (const f of destaque.slice(0, 4)) {
-          await fetch(`${base}/send-image`, { method: 'POST', headers: zH, body: JSON.stringify({ phone: info.instalador_grupo, image: f.url, caption: f.checklist_itens?.titulo || '' }) });
+          await fetchT(`${base}/send-image`, { method: 'POST', headers: zH, body: JSON.stringify({ phone: info.instalador_grupo, image: f.url, caption: f.checklist_itens?.titulo || '' }) });
           await new Promise((res) => setTimeout(res, 900));
         }
       }

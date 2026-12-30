@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { avisarEquipe, semSegredo } from './avisar_equipe.ts';
+import { fetchT } from './fetch_seguro.ts';
 
 // O aviso da conta de 2027 (o Fio B de 75% e o ECR), decidido pelo Vitor em 17/12 (CLAUDE.md §10, "Aviso aos
 // clientes sobre a conta de 2027"): o texto padrão e os três textos diferentes (Tays, ATA e obras em andamento),
@@ -91,7 +92,7 @@ Deno.serve(async (req) => {
       }
       let ok = false, erro = '';
       try {
-        const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Client-Token': ZC },
+        const r = await fetchT(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Client-Token': ZC },
           body: JSON.stringify({ phone: a.grupo, message: a.texto }) });
         const j = await r.json().catch(() => ({}));
         ok = r.ok && !!(j?.messageId || j?.zaapId || j?.id);

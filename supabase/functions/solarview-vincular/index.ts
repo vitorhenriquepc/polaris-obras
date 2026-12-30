@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { avisarEquipe, semSegredo } from './avisar_equipe.ts';
+import { fetchR } from './fetch_seguro.ts';
 
 const BASE = 'https://api.solarview.com.br/v2';
 const UA = 'POLARISENERGIASOLAR (polarisenergiasolar; engenharia@polarisenergiasolar.com)';
@@ -20,7 +21,7 @@ function json(b: unknown, s = 200) {
 async function pegarToken(admin: any, C: Record<string, string>) {
   const idade = C.solarview_token_em ? (Date.now() - new Date(C.solarview_token_em).getTime()) / 86400000 : 999;
   if (C.solarview_token && idade < 6) return C.solarview_token;
-  const r = await fetch(`${BASE}/authenticate`, {
+  const r = await fetchR(`${BASE}/authenticate`, {
     headers: {
       'solarview-apikey': C.solarview_apikey,
       'Authorization': 'Basic ' + btoa(`${C.solarview_user}:${C.solarview_senha}`),
@@ -46,7 +47,7 @@ async function baixarPortfolio(tk: string) {
   const lista: any[] = [];
   let pagina = 1, totalPaginas = 1;
   while (pagina <= totalPaginas && pagina <= 30) {
-    const r = await fetch(`${BASE}/portfolio/1/consumerUnit/${pagina}`, {
+    const r = await fetchR(`${BASE}/portfolio/1/consumerUnit/${pagina}`, {
       headers: { 'solarview-token': tk, 'User-Agent': UA },
     });
     if (!r.ok) return { erro: 'portfolio', status: r.status, lista: [] as any[] };

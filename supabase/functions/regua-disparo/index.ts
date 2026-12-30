@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { avisarEquipe, semSegredo } from './avisar_equipe.ts';
+import { fetchT } from './fetch_seguro.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -57,7 +58,7 @@ Deno.serve(async (req: Request) => {
         .select('whatsapp_grupo_id').eq('id', c.obra_id).maybeSingle();
       if (!o?.whatsapp_grupo_id) return json({ error: 'Obra sem grupo' }, 400);
 
-      const r = await fetch(`${base}/send-text`, { method: 'POST', headers: zH, body: JSON.stringify({ phone: o.whatsapp_grupo_id, message: p.texto }) });
+      const r = await fetchT(`${base}/send-text`, { method: 'POST', headers: zH, body: JSON.stringify({ phone: o.whatsapp_grupo_id, message: p.texto }) });
       if (!r.ok) return json({ error: 'Falha no envio pela Z-API' }, 502);
       await admin.rpc('regua_marcar_enviado', { p_id: body.contato_id, p_texto: p.texto });
       return json({ ok: true, enviado: 1, cliente: p.cliente, modelo: p.modelo });
@@ -84,7 +85,7 @@ Deno.serve(async (req: Request) => {
       if (f.bloqueio) { bloqueados++; continue; }
       if (!f.grupo || !f.texto) { bloqueados++; continue; }
 
-      const r = await fetch(`${base}/send-text`, { method: 'POST', headers: zH, body: JSON.stringify({ phone: f.grupo, message: f.texto }) });
+      const r = await fetchT(`${base}/send-text`, { method: 'POST', headers: zH, body: JSON.stringify({ phone: f.grupo, message: f.texto }) });
       if (r.ok) {
         enviados++;
         detalhes.push(`${f.cliente} — ${f.nome_modelo}`);

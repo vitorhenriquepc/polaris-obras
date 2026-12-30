@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { semSegredo } from './sem_segredo.ts';
+import { fetchT } from './fetch_seguro.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -51,7 +52,7 @@ Deno.serve(async (req: Request) => {
         if (d.length >= 12 && d.startsWith('55')) d = d.slice(2);
         return d.length >= 10 ? d.slice(0, 2) + d.slice(-8) : null;
       };
-      const dv = await fetch(`${base}/device`, { headers: zH });
+      const dv = await fetchT(`${base}/device`, { headers: zH });
       const device = await dv.json().catch(() => ({}));
       const fora = new Set<string>();
       const isa = nucleo(device?.phone);
@@ -68,8 +69,8 @@ Deno.serve(async (req: Request) => {
       for (const g of grupos) {
         let gm: Response;
         try {
-          gm = await fetch(`${base}/light-group-metadata/${encodeURIComponent(g)}`,
-                           { headers: zH, signal: AbortSignal.timeout(12000) });
+          gm = await fetchT(`${base}/light-group-metadata/${encodeURIComponent(g)}`,
+                           { headers: zH }, 12000);
         } catch (e) {
           saida.push({ grupo: g, ok: false, membros: 0, equipe: 0, lid: 0, numeros: [], resposta: 'sem resposta em 12 s: ' + String(e).slice(0, 60) });
           continue;
@@ -100,7 +101,7 @@ Deno.serve(async (req: Request) => {
     // cadastrado em alguma obra.
     if (body.convite) {
       const limpo = String(body.convite).split('?')[0].trim();
-      const r = await fetch(`${base}/group-invitation-metadata?url=${encodeURIComponent(limpo)}`, { headers: zH });
+      const r = await fetchT(`${base}/group-invitation-metadata?url=${encodeURIComponent(limpo)}`, { headers: zH });
       const meta = await r.json().catch(() => ({}));
       const gid = pickGroupId(meta);
       if (!r.ok || !gid) return json({ ok: false, resposta: JSON.stringify(meta).slice(0, 200) }, r.ok ? 200 : 502);
@@ -120,9 +121,9 @@ Deno.serve(async (req: Request) => {
           if (d.length >= 12 && d.startsWith('55')) d = d.slice(2);
           return d.length >= 10 ? d.slice(0, 2) + d.slice(-8) : null;
         };
-        const gm = await fetch(`${base}/group-metadata/${encodeURIComponent(id)}`, { headers: zH });
+        const gm = await fetchT(`${base}/group-metadata/${encodeURIComponent(id)}`, { headers: zH });
         const gmeta = await gm.json().catch(() => ({}));
-        const dv = await fetch(`${base}/device`, { headers: zH });
+        const dv = await fetchT(`${base}/device`, { headers: zH });
         const device = await dv.json().catch(() => ({}));
         const isabela = nucleo(device?.phone);
         const { data: eq } = await admin.from('equipe').select('nome, papel, telefone, telefones_extra, ativo, resp_posvenda, resp_alertas');
@@ -172,7 +173,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (body.so_status) {
-      const st = await fetch(`${base}/status`, { headers: zH });
+      const st = await fetchT(`${base}/status`, { headers: zH });
       const s = await st.json().catch(() => ({}));
       const { count } = await admin.from('obras').select('id', { count: 'exact', head: true }).like('whatsapp_grupo_id', 'http%');
       return json({ status: s, grupos_em_link: count });
@@ -194,7 +195,7 @@ Deno.serve(async (req: Request) => {
     const res: any[] = [];
     for (const o of alvo) {
       const limpo = String(o.whatsapp_grupo_id).split('?')[0].trim();
-      const r = await fetch(`${base}/group-invitation-metadata?url=${encodeURIComponent(limpo)}`, { headers: zH });
+      const r = await fetchT(`${base}/group-invitation-metadata?url=${encodeURIComponent(limpo)}`, { headers: zH });
       const meta = await r.json().catch(() => ({}));
       const gid = pickGroupId(meta);
       if (gid) {

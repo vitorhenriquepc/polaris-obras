@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { fetchR } from './fetch_seguro.ts';
 
 const BASE = 'https://api.solarview.com.br/v2';
 const UA = 'POLARISENERGIASOLAR (polarisenergiasolar; engenharia@polarisenergiasolar.com)';
@@ -13,7 +14,7 @@ function ymd(d: Date) {
 async function pegarToken(admin: any, C: Record<string, string>) {
   const idade = C.solarview_token_em ? (Date.now() - new Date(C.solarview_token_em).getTime()) / 86400000 : 999;
   if (C.solarview_token && idade < 6) return C.solarview_token;
-  const r = await fetch(`${BASE}/authenticate`, {
+  const r = await fetchR(`${BASE}/authenticate`, {
     headers: {
       'solarview-apikey': C.solarview_apikey,
       'Authorization': 'Basic ' + btoa(`${C.solarview_user}:${C.solarview_senha}`),
@@ -62,7 +63,7 @@ Deno.serve(async (req) => {
       const url = `${BASE}/consumerUnit/${u.id_externo}/generationEnergy/aggregated,${ymd(ini)},${ymd(fim)}`;
       let gerado: number | null = null, erro: string | null = null;
       try {
-        const r = await fetch(url, { headers: H });
+        const r = await fetchR(url, { headers: H });
         if (!r.ok) { erro = 'http ' + r.status; }
         else {
           const d = await r.json();

@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { avisarEquipe, destinoDoAviso, semSegredo } from './avisar_equipe.ts';
+import { fetchT } from './fetch_seguro.ts';
 
 // 12/12: a resposta passa pela semSegredo (avisar_equipe.ts): o erro de rede da Z-API traz o token na URL
 function json(b: unknown, s = 200) {
@@ -140,7 +141,7 @@ Deno.serve(async (req) => {
           if (!destinos.length) destinos = (C.alerta_credito_destinos || '').split(',').map((s) => s.trim()).filter(Boolean);
           for (const d of destinos) {
             try {
-              await fetch(`https://api.z-api.io/instances/${ZI}/token/${ZT}/send-text`, {
+              await fetchT(`https://api.z-api.io/instances/${ZI}/token/${ZT}/send-text`, {
                 method: 'POST', headers: { 'Content-Type': 'application/json', 'Client-Token': ZC },
                 body: JSON.stringify({ phone: d, message: texto }),
               });

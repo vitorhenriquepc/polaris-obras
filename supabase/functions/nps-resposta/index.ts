@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { avisarEquipe, semSegredo } from './avisar_equipe.ts';
+import { fetchT } from './fetch_seguro.ts';
 
 // 11/12: o pedido diz que o número sozinho é a nota. Pensando pouco, o Haiku 5.5 lia "10" sozinho
 // como "mensagem isolada, sem contexto de nota" e mandava para a equipe conferir (10 de 16 respostas
@@ -74,11 +75,11 @@ const FORMATO_NOTA = {
 // a leitura da mensagem pela IA: o mesmo pedido no ao vivo e no teste de modelo
 async function lerNota(chave: string, texto: string, modelo: string, esforco: string) {
   const t0 = Date.now();
-  const r = await fetch('https://api.anthropic.com/v1/messages', {
+  const r = await fetchT('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-api-key': chave, 'anthropic-version': '2023-06-01' },
     body: JSON.stringify(pedidoIA({ max_tokens: 300, system: SISTEMA, messages: [{ role: 'user', content: texto }] }, modelo, esforco, FORMATO_NOTA)),
-  });
+  }, 60000);
   if (!r.ok) return { erro: 'ia indisponivel', status: r.status };
   const d = await r.json();
   const bruto = (d.content || []).filter((c: any) => c.type === 'text').map((c: any) => c.text).join('');
@@ -271,7 +272,7 @@ Deno.serve(async (req) => {
       const msg = semRessalva && p.nota >= 9
         ? `💚 *${primeiro}, nota ${p.nota}! Muito obrigado.*\n\nVou levar isso para a equipe que trabalhou na sua obra — eles vão ficar felizes. 🙏`
         : `💚 *${primeiro}, obrigado pela sinceridade.*\n\nAnotei sua nota ${p.nota} e o que você apontou. Vou passar para a equipe e alguém te procura por aqui. 🙏`;
-      const rr = await fetch(`https://api.z-api.io/instances/${ZI}/token/${ZT}/send-text`, {
+      const rr = await fetchT(`https://api.z-api.io/instances/${ZI}/token/${ZT}/send-text`, {
         method: 'POST', headers: { 'Content-Type': 'application/json', 'Client-Token': ZC },
         body: JSON.stringify({ phone: obra.whatsapp_grupo_id, message: msg })
       });

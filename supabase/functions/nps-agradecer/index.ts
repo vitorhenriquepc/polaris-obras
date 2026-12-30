@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { semSegredo } from './sem_segredo.ts';
+import { fetchT } from './fetch_seguro.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -57,7 +58,7 @@ Deno.serve(async (req: Request) => {
 
     msg += `*Equipe Polaris Energia Solar* ☀️`;
 
-    const r = await fetch(`https://api.z-api.io/instances/${ZI}/token/${ZT}/send-text`, {
+    const r = await fetchT(`https://api.z-api.io/instances/${ZI}/token/${ZT}/send-text`, {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'Client-Token': ZC },
       body: JSON.stringify({ phone: obra.whatsapp_grupo_id, message: msg }),
     });

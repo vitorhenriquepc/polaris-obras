@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { avisarEquipe, semSegredo } from './avisar_equipe.ts';
+import { fetchT } from './fetch_seguro.ts';
 
 // Lembrete de autoleitura.
 //
@@ -81,7 +82,7 @@ Deno.serve(async (req: Request) => {
     const zH = { 'Content-Type': 'application/json', 'Client-Token': ZC };
 
     const enviar = async (destino: string, texto: string) => {
-      const r = await fetch(`${base}/send-text`, {
+      const r = await fetchT(`${base}/send-text`, {
         method: 'POST', headers: zH,
         body: JSON.stringify({ phone: destino, message: texto }),
       });

@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { semSegredo } from './sem_segredo.ts';
+import { fetchT } from './fetch_seguro.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -57,7 +58,7 @@ Deno.serve(async (req: Request) => {
 
       msg += `\n\n*Polaris Energia Solar*`;
 
-      const r = await fetch(`${base}/send-text`, {
+      const r = await fetchT(`${base}/send-text`, {
         method: 'POST', headers: zH,
         body: JSON.stringify({ phone: o.instalador_grupo, message: msg }),
       });

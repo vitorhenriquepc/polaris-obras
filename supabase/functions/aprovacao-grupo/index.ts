@@ -25,6 +25,7 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { semSegredo } from './sem_segredo.ts';
+import { fetchT } from './fetch_seguro.ts';
 
 // 12/12: a resposta passa pela semSegredo (sem_segredo.ts): o erro de rede da Z-API traz o token na URL
 function json(b: unknown, s = 200) {
@@ -92,7 +93,7 @@ Deno.serve(async (req: Request) => {
       // devolve o id da mensagem no WhatsApp (é ele que volta como referenceMessageId na resposta)
       const manda = async (corpo: Record<string, unknown>): Promise<string | null> => {
         try {
-          const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Client-Token': ZC }, body: JSON.stringify(corpo) });
+          const r = await fetchT(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Client-Token': ZC }, body: JSON.stringify(corpo) });
           const j = await r.json().catch(() => ({}));
           return r.ok ? (j?.messageId || j?.id || null) : null;
         } catch (_) {

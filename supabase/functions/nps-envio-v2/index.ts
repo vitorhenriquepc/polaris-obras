@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { semSegredo } from './sem_segredo.ts';
+import { fetchT } from './fetch_seguro.ts';
 
 // 12/12: a resposta passa pela semSegredo (sem_segredo.ts): o erro de rede da Z-API traz o token na URL
 function json(b: unknown, s = 200) {
@@ -34,7 +35,7 @@ Deno.serve(async (req: Request) => {
         `É rápido: responda aqui mesmo com uma *nota de 0 a 10* — de preferência por escrito, assim já registro na hora. ✍️\n\n` +
         `Ou, se preferir, pela tela: 👉 ${link}\n\n` +
         `*Equipe Polaris Energia Solar* ☀️`;
-      const r = await fetch(`${base}/send-text`, {
+      const r = await fetchT(`${base}/send-text`, {
         method: 'POST', headers: zHeaders,
         body: JSON.stringify({ phone: o.whatsapp_grupo_id, message: msg }),
       });

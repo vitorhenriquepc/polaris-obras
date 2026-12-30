@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { avisarEquipe, semSegredo } from './avisar_equipe.ts';
+import { fetchT } from './fetch_seguro.ts';
 
 // Resumo do mês do cliente modelo (config.resumo_mensal_obras) e, desde 02/12, de todo
 // cliente do pós-venda com usina (config.resumo_mensal_todos = 1; Vitor: "pode estender
@@ -216,7 +217,7 @@ Deno.serve(async (req) => {
         if (Date.now() - inicioRodada + espera > rodadaMaxMs) { adiados++; continue; }
         await new Promise((res) => setTimeout(res, espera));
       }
-      const r = await fetch(`${base}/send-text`, { method: 'POST', headers: zH,
+      const r = await fetchT(`${base}/send-text`, { method: 'POST', headers: zH,
         body: JSON.stringify({ phone: o.whatsapp_grupo_id, message: texto }) });
       if (!r.ok) { bloqueados.push(`${quem(o)} (Z-API ${r.status})`); continue; }
       await admin.rpc('regua_marcar_enviado', { p_id: c.id, p_texto: texto });
