@@ -1109,5 +1109,21 @@ Pedidos novos do mesmo dia (Vitor):
       7 parágrafos; Vitor pediu versão curta com "você liga seu sistema" em vez de "ligamos". Função de 8260 para 6523
       caracteres. ACL conferida: authenticated, postgres, service_role.
       `migrations/2026-12-21_cpfl_texto_antes_curto.sql`.
+- [x] **Reenvio de mensagens perdidas na desconexão da Z-API** (28-29/12, resolvido em 30/12). A instância
+      PÓS-VENDA desconectou em 28/12 às 08:03. 8 mensagens aceitas pela Z-API (HTTP 200) não chegaram ao WhatsApp.
+      Edge function `reenvio-desconexao` criada com modo simular e modo envio; função SQL
+      `reenvio_desconexao_lista()` retorna a lista. Migração aplicada, edge function publicada (v4). Em 30/12 o
+      Vitor reconectou a Z-API e autorizou o disparo. Envio real às 09:44 Brasília: 26.5s, HTTP 200, 3 relatórios
+      (abertura + fotos + link) + 5 mensagens de etapa. `net.http_post` deu timeout na resposta (normal para >26s),
+      mas a edge function completou. Commit `e04c1a6`.
+- [x] **Aviso da conta de 2027: preparação e liberação** (17-30/12, pronto em 30/12). 114 mensagens preparadas
+      (57 em 04/01, 57 em 06/01). 4 modelos de texto (padrão, andamento, ata, tays). 6 indicações da semana adiadas
+      para 11/01. Cron `aviso-2027-disparo` (`*/5 12-13 4,6 1 *`) disparará automaticamente. ECR confirmado (sem
+      liminar). `config.aviso2027_liberado = '1'`.
+- [x] **Auditoria do sistema** (30/12). sem_segredo.ts (21 cópias, md5 idêntico) e avisar_equipe.ts (21 cópias,
+      md5 idêntico) conferidos. 43 crons com 19.381 execuções em 7 dias e zero falhas. 51 edge functions ativas,
+      nenhuma órfã. 13 funções SECURITY DEFINER acessíveis ao anon, todas com token ou validação interna. 17 tabelas
+      internas com RLS correto (bloqueiam client-side de propósito). 180 chaves de config sem órfãs. Recomendações
+      registradas em pendencias.md: foto-obra checar Z-API, foto-obra gravar em envios_grupo, alerta de desconexão.
 
 ---
