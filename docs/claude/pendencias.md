@@ -1244,25 +1244,26 @@ parte está hoje.
       financeiro). Uma obra ficou 25 dias na etapa sem ninguem perceber. A automacao roda diariamente e avisa quem
       cuida da logistica (`config.avisos_destino`). Pedido do Vitor em 29/12.
 
-- [ ] **Reenvio de mensagens perdidas na desconexão da Z-API (28-29/12).** A instância PÓS-VENDA da Z-API
-      desconectou em 28/12 às 08:03. Desde então, mensagens aceitas pela API (HTTP 200) não chegaram ao WhatsApp
-      (armadilha 47). Três situações:
-      - **3 relatórios** enviados pelo `foto-obra`: a trava `relatorio_enviado_em` ficou, mas o cliente não recebeu
-        nada (abertura + fotos + link). O `foto-obra` envia direto pela Z-API, sem passar pelo `notificar-grupo` e
-        sem gravar no `envios_grupo`.
-      - **5 mensagens de etapa** via `notificar-grupo`: têm `envios_grupo` com `ok: true`, mas a Z-API não entregou.
-        A dedup de 24h bloqueia o reenvio do texto idêntico.
-      - **6 obras sem grupo** (link de convite ou `whatsapp_grupo_id` nulo): não há como enviar sem resolver o link
-        primeiro, e a resolução também precisa da Z-API conectada.
-      **Solução:** edge function `reenvio-desconexao` com modo `simular` e modo envio. Para os relatórios, reenvia
-      abertura + fotos + link; para as etapas, reconstrói o texto a partir da tabela `etapas` e dos dados da obra,
-      enviando direto pela Z-API (sem dedup). Função SQL `reenvio_desconexao_lista()` retorna a lista dos 8 itens.
-      **Pronto e testado em 29/12:** migração aplicada, edge function publicada (v4), simulação conferida.
-      Falta reconectar a Z-API e disparar com `simular: false`. Pedido do Vitor em 29/12.
+- [x] **Reenvio de mensagens perdidas na desconexão da Z-API (28-29/12).** Resolvido em 30/12. Z-API reconectada
+      pelo Vitor, envio real disparado às 09:44 Brasília (12:44 UTC). Edge function `reenvio-desconexao` executou
+      em 26.5 segundos, retorno HTTP 200. As 8 mensagens (3 relatórios com fotos + 5 de etapa) foram enviadas.
+      O `net.http_post` deu timeout na resposta (esperado para >26s), mas a função terminou normalmente.
+      Logs do Supabase confirmam: function_id `8be0712d`, execution_time_ms 26576, status_code 200.
 
 - [ ] **Melhoria futura: foto-obra registrar no envios_grupo.** Hoje o `foto-obra` envia direto pela Z-API, sem
       gravar no `envios_grupo`. Quando a Z-API aceita mas não entrega, não há rastreio. Registrar o envio no
       `envios_grupo` permitiria detectar a perda e reenviar. Identificado em 29/12.
+
+- [ ] **foto-obra checar conexão da Z-API antes de enviar.** O `zapi-status` já registra o estado da instância.
+      Se a Z-API estiver desconectada, o `foto-obra` deveria recusar o envio e avisar a equipe, em vez de aceitar
+      e perder as mensagens. Evita repetir o problema de 28/12. Identificado na auditoria de 30/12.
+
+- [ ] **Alerta automático de desconexão da Z-API.** Hoje a rotina `zapi-status` registra o estado, mas ninguém
+      é avisado automaticamente quando desconecta. Avisar a `resp_alertas` (Vitor) e a `resp_posvenda` (Lívia)
+      imediatamente quando o status muda de conectado para desconectado. Identificado na auditoria de 30/12.
+
+- [ ] **Esquema local desatualizado.** `esquema/conferir.sql` aponta funções e tabelas que não estão no diretório
+      `esquema/`. Em 26/10 eram 8 funções e 5 tabelas. Identificado na auditoria de 30/12.
 
 Próximos módulos: garantia e nota fiscal · tela de indicação com o funil novo ·
 comercial (o mapa do Ploomes está a caminho; ver acima).

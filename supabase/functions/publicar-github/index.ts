@@ -30,7 +30,7 @@ Deno.serve(async (req) => {
 
     const segredo = req.headers.get('x-deploy-secret') || '';
     if (!mapa.deploy_secret || segredo !== mapa.deploy_secret) {
-      return new Response(JSON.stringify({ erro: 'segredo invalido' }), { status: 401 });
+      return new Response(JSON.stringify({ erro: 'segredo invalido' }), { status: 403 });
     }
     const tk = mapa.github_token;
     if (!tk) return new Response(JSON.stringify({ erro: 'sem github_token' }), { status: 500 });

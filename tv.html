@@ -91,7 +91,7 @@ border-radius:11px;padding:10px 11px;animation:fade .5s ease}
 var sb=supabase.createClient('https://dakubhcgohiwzyqiegqf.supabase.co','sb_publishable_hue0wC6DINtAaxTPlSIOIg_X1Tr0vJx');
 var ET={}, OBRAS=[];
 
-function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 // última etapa da trilha da obra (manutenção termina na 4, não na 8): obra que
 // chegou nela não está "em obra" — era assim que a manutenção concluída contava
 function ultimaEtapa(o){

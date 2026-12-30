@@ -104,7 +104,7 @@ document.getElementById('bTema').onclick=function(){tema(document.documentElemen
 try{tema(localStorage.getItem('polaris-tema')||'dark')}catch(e){tema('dark')}
 
 var ETAPAS={}, PER='mes', HR=null;
-function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 function n(v){return v==null?'—':String(v).replace('.',',');}
 function num(v){var x=Number(v);return isFinite(x)?x:0;}
 function iso(d){return d.toISOString().slice(0,10);}
