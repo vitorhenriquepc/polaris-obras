@@ -1133,15 +1133,17 @@ Pedidos novos do mesmo dia (Vitor):
       circuit breaker na Z-API, retry com `@std/async` do Deno.
       **Pesquisa GitHub:** 25+ repos em 6 categorias. Quick wins: (1) pgrls para lint de RLS em CI,
       (2) pgmq para fila de mensagens, (3) Apexcharts para dashboards. Referência UI: SOLECTRUS, emoncms.
-- [x] **Timeout e retry em todas as edge functions** (30/12). Utilitário `fetch_seguro.ts` criado (43 cópias,
+- [x] **Timeout e retry em todas as edge functions** (30/12). Utilitário `fetch_seguro.ts` criado (44 cópias,
       md5 `579c07a8645ba49501cfb1610bf0e871`), no mesmo padrão do `sem_segredo.ts`. Duas funções:
-      `fetchT` (só timeout, 30s padrão) para envios Z-API e chamadas Anthropic (sem retry para não duplicar);
+      `fetchT` (só timeout, 30s padrão) para envios Z-API e chamadas Anthropic/OpenAI (sem retry para não duplicar);
       `fetchR` (timeout + retry com backoff exponencial, 3 tentativas) para leituras idempotentes.
-      42 index.ts modificados: 9 funções SolarView/clima/GitHub com `fetchR`; 33 funções Z-API/Anthropic com
-      `fetchT`. Chamadas Anthropic usam timeout de 60s. Chamadas internas Supabase→Supabase ficaram como `fetch`
-      nativo. 81 chamadas externas protegidas (63 fetchT + 18 fetchR). Verificação final: zero `fetch(` raw para
-      APIs externas. `isabela-grupo` já tinha retry pelo SDK Anthropic (`maxRetries: 2, timeout: 120000`), não
-      precisou de mudança. `resolver-grupos-lote` linha 72 já tinha `AbortSignal.timeout(12000)`, preservado.
-      Commit `d6737e3`.
+      Todas as edge functions cobertas: 9 com `fetchR` (SolarView ×6, Open-Meteo ×2, GitHub ×1); as demais com
+      `fetchT` (Z-API, Anthropic, OpenAI Whisper). Chamadas Anthropic/OpenAI usam timeout de 60s. Chamadas internas
+      Supabase→Supabase ficaram como `fetch` nativo. Verificação final: zero `fetch(` raw para APIs externas em
+      todos os 46 index.ts. `isabela-grupo` já tinha retry pelo SDK Anthropic (`maxRetries: 2, timeout: 120000`),
+      Z-API dela ganhou `fetchT`. `resolver-grupos-lote` linha 72 tinha `AbortSignal.timeout(12000)`, migrado
+      para `fetchT(url, opts, 12000)`. `wifi-resposta` tinha `AbortSignal.timeout(8000)` redundante com `fetchT`,
+      corrigido para `fetchT(url, opts, 8000)`. `transcrever` ganhou `fetchT` para download de áudio e
+      OpenAI Whisper (60s). Commits `d6737e3`, `54a7d53`.
 
 ---
