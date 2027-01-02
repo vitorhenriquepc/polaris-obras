@@ -1155,5 +1155,11 @@ Pedidos novos do mesmo dia (Vitor):
       4,1 pessoas no grupo. Das 146 automáticas: 145 lidas (99,3%), mas só **26% geraram resposta em 24 h** — o
       gargalo está na resposta, não na leitura. Webhook desligado (`zapi_status_guardar = 0`), tarefa agendada
       apagada. Dados em `zapi_status` para consulta futura. Resultado registrado em `mensagens.md`.
+- [x] **Deploy das 6 funções restantes** (31/12–02/01). As 6 edge functions que ficaram fora do lote de 30/12 foram
+      deploiadas: `lembrete-instalacao` v13, `autoleitura-aviso` v8, `zapi-status` v3, `aviso-conta-2027` v3 (31/12),
+      `isabela-atendimento` v22 e `mensagens-usina-auto` v15 (02/01). Todas com `verify_jwt: false`. As 53 edge
+      functions do sistema estão agora publicadas com `fetchT`/`fetchR` e `avisar_equipe.ts` atualizados.
+      **Não testado:** execução real de cada cron que chama as funções — o código é o mesmo que estava no disco, o
+      deploy só garante que o Supabase está servindo a versão mais recente.
 
 ---
